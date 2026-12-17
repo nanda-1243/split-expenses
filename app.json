@@ -34,7 +34,14 @@
         }
       ],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Hisaab uses your photos only when you attach a receipt to an expense.",
+          "cameraPermission": "Hisaab uses the camera only when you photograph a receipt."
+        }
+      ]
     ],
     "scheme": "hisaab"
   }

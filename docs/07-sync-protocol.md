@@ -1,0 +1,72 @@
+# M2 — Accounts & Sync protocol
+
+Types and RPC names live in `src/sync/protocol.ts`. This document explains the decisions behind them.
+
+## Principles
+- **The app never needs an account.** Signed out, it behaves exactly like M1/M1.5. Signing in turns on sync. Signing out keeps every local row.
+- **The local SQLite file is the source of truth for the UI.** Sync is a background reconciliation, never a request on the UI path.
+- **Sync is driven only by the server.** No peer-to-peer. Supabase Postgres with RLS is the only authority on who may see what.
+
+## What syncs
+| Table | Scope | Unit |
+|---|---|---|
+| people, groups, group_members, settlements, activity_log | shared with group members (RLS `can_access` / `is_group_member`) | row |
+| expenses (+ expense_payers, expense_splits) | shared with group members, or owner-only when personal | **aggregate doc**: children replaced wholesale |
+| categories | system rows are seeded identically on both sides; custom rows are owner-only, plus read access when a shared expense uses them | row |
+| incomes, rules, recurring_rules | owner only | row |
+| drafts, settings, fx_rates | **never** (raw SMS text never leaves the phone) | n/a |
+
+## Push
+1. Select `dirty = 1` rows per table in `ROW_TABLES` order, plus dirty expenses as `ExpenseDoc`s. Batches hold at most 200 items.
+2. `sync_push` applies each item in its own savepoint using **last-writer-wins by (rev, updated_at)**:
+   - **applied:** the item is written.
+   - **stale:** the server copy is newer. It is kept, and the losing version is written to `activity_log`, so nothing is silently lost and the UI can show "edited by someone else at the same time".
+   - **rejected:** RLS, a constraint or a foreign key failed.
+3. The client clears `dirty` **only when the local `rev` is still the one it sent**. An edit made while the push was in flight stays dirty.
+4. Rejected rows stay dirty and are counted in `SyncStatus.rejected`. Every later sync retries them.
+
+## Pull
+- `sync_pull(cursor, max_rows)` returns rows with `server_seq > cursor`, ordered by `server_seq`.
+- **Gap safety:** each synced table stores the writing transaction's id (`server_txid`). Pull only returns rows whose `server_txid < pg_snapshot_xmin(pg_current_snapshot())`. A plain sequence cursor can skip a row whose transaction took a lower `server_seq` but committed after a higher one was already read; this filter prevents that. Such a row is returned by a later pull instead.
+- Steps on the client, in one SQLite transaction:
+  1. Apply aliases (person merges).
+  2. Upsert rows with `dirty = 0`. A dirty local row that is newer by (rev, updated_at) is kept and pushed later.
+  3. Store `next_cursor`.
+  4. Emit one change event.
+- A category another user created (`owner_user_id ≠ me`, not system) is stored with `external = 1`. It is shown on the expenses that use it, never offered in pickers, and never pushed.
+
+## Identity
+- **Canonical person:** each account owns exactly one canonical person (`people.user_id = auth.uid()`).
+- **`sync_register(self)`** runs on every sign-in:
+  - If the account already has a canonical person (for example, signing in on a second phone), the client remaps its local self id to that person everywhere.
+  - Otherwise the device's self person becomes canonical.
+- **Invites:**
+  - A group member shares `hisaab://join?t=<token>` for a placeholder person ("Asha", added by name).
+  - When Asha opens the link and signs in, `claim_invite` links the placeholder to her account.
+  - If she already had a canonical person, it is **merged into the placeholder**: every reference is repointed, a duplicate membership in the same group is soft-deleted, and a `person_aliases` row is written.
+  - Every client applies the alias on its next pull, so balances on all phones converge on one identity.
+- **Token storage:** only `sha256(token)` is stored. Tokens are single-use and expire after 14 days. `claim_invite` is `SECURITY DEFINER` with its search path pinned and validates everything itself.
+
+## Triggers
+- **When the engine runs:** on app foreground, 2 s after any local write (debounced), every 60 s while in the foreground, on "Sync now", and right after sign-in or an invite claim.
+- **Overlap and backoff:** runs never overlap; a request during a run schedules exactly one follow-up. Failures back off exponentially (5 s up to 5 min) and are reported in `SyncStatus.lastError`.
+- **Realtime:** Supabase Realtime (`group:<id>` broadcast) is a later addition. The 60 s poll plus foreground sync is correct without it.
+
+## Switching accounts
+`sync_user_id` records which account this device's data belongs to. Signing in with a *different* account is refused. The user must sign back in as the original account, or explicitly erase local data first. Two people's ledgers are never silently mixed.
+
+## Receipts
+- **Capture:** a photo is resized to 1280 px JPEG at quality 0.6 and stored under the app's document directory.
+- **Upload:** files upload after a successful push to the Storage bucket `receipts` at `<group_id or 'personal'>/<expense_id>.jpg`. The bucket policies use the same membership checks as the rows.
+- **Pending uploads:** the expense keeps `receipt_uri` (local file) until the upload succeeds. Then `receipt_uri` becomes `sb://receipts/<path>`, which is the server's `receipt_path`.
+
+## Testing
+- `test/sync-engine.test.ts` runs two SQLite clients against an in-memory `FakeTransport` with the same LWW, alias and seq semantics.
+- `test/sync-pg.test.ts` runs two or three SQLite clients against **real Postgres with the real migrations and RLS**, through `PgTransport`. That transport impersonates users with `set local role authenticated` plus `request.jwt.claim.sub`. Scenarios covered:
+  - invite and claim;
+  - concurrent offline edits;
+  - offline delete;
+  - second-device merge;
+  - isolation of a third user.
+
+  Without `HISAAB_PG_URL` it skips, so `npm test` stays hermetic. `npm run test:sync` sets up the database and runs it.

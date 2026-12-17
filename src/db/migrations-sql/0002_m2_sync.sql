@@ -1,0 +1,1 @@
+ALTER TABLE `categories` ADD `external` integer DEFAULT false NOT NULL;

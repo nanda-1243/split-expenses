@@ -75,6 +75,11 @@ export const categories = sqliteTable('categories', {
   parentId: text('parent_id'),
   sortOrder: integer('sort_order').notNull().default(0),
   isSystem: integer('is_system', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * 1 = another user's custom category, pulled only because a shared expense uses it (M2 sync).
+   * Shown on those expenses, never offered in pickers, never pushed.
+   */
+  external: integer('external', { mode: 'boolean' }).notNull().default(false),
   ...syncColumns,
 });
 

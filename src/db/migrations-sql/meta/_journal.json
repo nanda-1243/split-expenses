@@ -15,6 +15,13 @@
       "when": 1797536072744,
       "tag": "0001_v2_money_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797537937402,
+      "tag": "0002_m2_sync",
+      "breakpoints": true
     }
   ]
 }

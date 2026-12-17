@@ -9,7 +9,7 @@ export function listCategories(db: AppDB, kind: 'expense' | 'income' = 'expense'
   return db
     .select()
     .from(categories)
-    .where(and(isNull(categories.deletedAt), eq(categories.kind, kind)))
+    .where(and(isNull(categories.deletedAt), eq(categories.kind, kind), eq(categories.external, false)))
     .orderBy(asc(categories.sortOrder), asc(categories.name))
     .all();
 }

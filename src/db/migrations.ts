@@ -45,4 +45,7 @@ export const migrations: Migration[] = [
       "ALTER TABLE `recurring_rules` ADD `mode` text DEFAULT 'auto' NOT NULL;",
       "ALTER TABLE `recurring_rules` ADD `last_run_on` text;"
   ] },
+  { version: 3, name: "0002_m2_sync.sql", statements: [
+      "ALTER TABLE `categories` ADD `external` integer DEFAULT false NOT NULL;"
+  ] },
 ];
