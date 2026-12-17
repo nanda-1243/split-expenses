@@ -34,6 +34,8 @@ import { computeSplits, describeSplitError, validatePayers, type SplitInput, typ
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate, todayIso, yesterdayIso } from '../../lib/dates';
 import { Button, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
+import { ReceiptPicker } from '../../features/receipts/ReceiptPicker';
+import { ConflictBanner } from '../../features/sync/ConflictBanner';
 import { font, radius, space, useTheme } from '../../ui/theme';
 
 const SPLIT_LABELS: Record<SplitType, string> = { equal: 'Equal', exact: 'Exact ₹', percent: '%', shares: 'Shares', adjustment: '±' };
@@ -198,6 +200,7 @@ export default function ExpenseEditor() {
   };
   const isEdit = !!params.id;
   const [s, setS] = useState<Init>(() => initialState(params));
+  const [receiptUri, setReceiptUri] = useState<string | null>(() => (params.id ? getExpense(getDb().db, params.id)?.receiptUri ?? null : null));
   const set = (patch: Partial<Init>) => setS((prev) => ({ ...prev, ...patch }));
 
   const { groups, categories, me, rules, fromRecurringDraft, linkedRuleId } = useDbQuery(
@@ -292,6 +295,7 @@ export default function ExpenseEditor() {
       splitInputs: s.groupId ? splitInputs : [{ personId: me }],
       // An entry confirmed from a recurring reminder belongs to that rule.
       ...(fromRecurringDraft && linkedRuleId ? { recurringRuleId: linkedRuleId } : {}),
+      receiptUri,
     };
     const res = saveExpense(db, draft);
     if (!res.ok) {
@@ -351,6 +355,8 @@ export default function ExpenseEditor() {
           ),
         }}
       />
+
+      {isEdit && <ConflictBanner expenseId={params.id!} />}
 
       {/* Group selector */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: space.md }}>
@@ -510,6 +516,8 @@ export default function ExpenseEditor() {
             ? `✓ ${s.splitType === 'equal' && splitResult?.ok ? `Split equally · ${fmt(splitResult.value[0]?.amountMinor ?? 0)}/person` : 'Split adds up'}`
             : '✓ Personal expense: only you, counted in your insights')}
       </T>
+
+      <ReceiptPicker value={receiptUri} onChange={setReceiptUri} expenseId={params.id} />
 
       <Button title={isEdit ? 'Save changes' : 'Save'} onPress={save} disabled={!!problem} style={{ marginTop: space.lg }} />
       {isEdit && <Button title="Delete expense" variant="ghost" onPress={remove} style={{ marginTop: space.sm }} />}

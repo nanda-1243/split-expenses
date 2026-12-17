@@ -1,0 +1,171 @@
+/**
+ * Accounts (M2): email-code sign-in via Supabase, the "whose data is this
+ * phone's" guard, and wiring the sync engine's transport to the session.
+ *
+ * Signed out (or in a build without a backend) the app is fully local; sign-in
+ * only ever ADDS sync. Signing out keeps every local row.
+ */
+import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
+import { useSyncExternalStore } from 'react';
+import { getDb } from '../db/client';
+import { uploadPendingReceipts } from '../features/receipts/upload';
+import { getSupabase, isSyncConfigured } from '../lib/supabase';
+import { bindAccount, checkAccount, eraseLocalDataAndReset } from './account';
+import { configureSync, startSync, stopSync, syncNow } from './index';
+import { createSupabaseTransport } from './supabaseTransport';
+
+export interface AuthState {
+  /** False when this build has no Supabase URL/key: everything stays local. */
+  configured: boolean;
+  /** False until the stored session has been read once. */
+  ready: boolean;
+  session: Session | null;
+  user: User | null;
+  /** Signed in, but this phone's data belongs to another account (docs/07 "Switching accounts"). */
+  blocked: { boundEmail: string | null } | null;
+}
+
+let state: AuthState = { configured: isSyncConfigured(), ready: !isSyncConfigured(), session: null, user: null, blocked: null };
+const listeners = new Set<() => void>();
+function setState(patch: Partial<AuthState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export const getAuthState = () => state;
+export function useAuth(): AuthState {
+  return useSyncExternalStore(subscribe, getAuthState, getAuthState);
+}
+export const getSessionUser = (): User | null => state.user;
+
+// ---------------------------------------------------------------------------
+// Sign-in with a 6-digit email code (no passwords, no SMS cost).
+// ---------------------------------------------------------------------------
+
+export type AuthError = 'not_configured' | 'invalid_email' | 'invalid_code' | 'expired_code' | 'rate_limited' | 'network' | 'unknown';
+
+export const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+
+function classify(e: unknown): AuthError {
+  const err = e as { status?: number; code?: string; message?: string; name?: string } | null;
+  const msg = `${err?.code ?? ''} ${err?.message ?? ''}`.toLowerCase();
+  if (err?.status === 429 || msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) return 'rate_limited';
+  if (msg.includes('expired')) return 'expired_code';
+  if (msg.includes('otp') || msg.includes('token') || msg.includes('invalid')) return 'invalid_code';
+  if (err?.name === 'AuthRetryableFetchError' || msg.includes('network') || msg.includes('fetch')) return 'network';
+  return 'unknown';
+}
+
+export async function sendEmailCode(email: string): Promise<{ ok: true } | { ok: false; error: AuthError }> {
+  const client = getSupabase();
+  if (!client) return { ok: false, error: 'not_configured' };
+  if (!isValidEmail(email)) return { ok: false, error: 'invalid_email' };
+  try {
+    const { error } = await client.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } });
+    return error ? { ok: false, error: classify(error) } : { ok: true };
+  } catch (e) {
+    return { ok: false, error: classify(e) };
+  }
+}
+
+export async function verifyEmailCode(email: string, code: string): Promise<{ ok: true } | { ok: false; error: AuthError }> {
+  const client = getSupabase();
+  if (!client) return { ok: false, error: 'not_configured' };
+  const token = code.replace(/\D/g, '');
+  if (token.length < 6) return { ok: false, error: 'invalid_code' };
+  try {
+    const { data, error } = await client.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: 'email' });
+    if (error) return { ok: false, error: classify(error) };
+    applySession(data.session);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: classify(e) };
+  }
+}
+
+/** Ends the session on this phone. Local data, and which account owns it, are kept. */
+export async function signOut(): Promise<void> {
+  stopSync();
+  const client = getSupabase();
+  // 'local' scope: sign out this device only, never the user's other phones.
+  if (client) await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  applySession(null);
+}
+
+/**
+ * The blocked-account escape hatch: wipe this phone's ledger and let the
+ * signed-in account own it. The caller must have obtained a typed confirmation.
+ */
+export function eraseAndUseCurrentAccount(): void {
+  const user = state.user;
+  if (!user) return;
+  const { db } = getDb();
+  stopSync();
+  eraseLocalDataAndReset(db);
+  bindAccount(db, user.id, user.email ?? null);
+  setState({ blocked: null });
+  startSync();
+  void syncNow().catch(() => undefined);
+}
+
+// ---------------------------------------------------------------------------
+// Session → sync engine wiring
+// ---------------------------------------------------------------------------
+
+function applySession(session: Session | null) {
+  const user = session?.user ?? null;
+  if (!user) {
+    setState({ session: null, user: null, blocked: null, ready: true });
+    stopSync();
+    return;
+  }
+  const { db } = getDb();
+  const check = checkAccount(db, user.id);
+  if (!check.ok) {
+    setState({ session, user, blocked: { boundEmail: check.boundEmail }, ready: true });
+    stopSync();
+    return;
+  }
+  bindAccount(db, user.id, user.email ?? null);
+  const wasSignedIn = state.user?.id === user.id && !state.blocked;
+  setState({ session, user, blocked: null, ready: true });
+  if (!wasSignedIn) {
+    startSync();
+    void syncNow().catch(() => undefined);
+  }
+}
+
+let initialized = false;
+
+/** Call once from the root layout, after the database is ready. Safe to call again. */
+export function initAccountSync(): void {
+  if (initialized) return;
+  initialized = true;
+  const client: SupabaseClient | null = getSupabase();
+  configureSync({
+    // A transport exists only for a signed-in, non-blocked session; otherwise the engine idles as signed_out/disabled.
+    transportFactory: () => (client && state.session && !state.blocked ? createSupabaseTransport(client) : null),
+    hooks: {
+      afterPush: async () => {
+        if (client && state.session && state.user) await uploadPendingReceipts(getDb().db, client, state.user.id);
+      },
+    },
+  });
+  if (!client) {
+    setState({ ready: true });
+    return;
+  }
+  client.auth
+    .getSession()
+    .then(({ data }) => applySession(data.session))
+    .catch(() => setState({ ready: true }));
+  client.auth.onAuthStateChange((event, session) => {
+    // Supabase: never await other client calls inside this callback (it holds a lock). Defer.
+    if (event === 'INITIAL_SESSION') return;
+    setTimeout(() => applySession(session), 0);
+  });
+}

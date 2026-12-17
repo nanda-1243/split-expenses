@@ -5,6 +5,7 @@ import { Platform, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initDb, isDbReady } from '../db/client';
 import { useForegroundJobs } from '../hooks/useForegroundJobs';
+import { initAccountSync } from '../sync/auth';
 import { useTheme } from '../ui/theme';
 
 // Native: open + migrate + seed synchronously before the first render (a few ms).
@@ -17,6 +18,10 @@ export default function RootLayout() {
   useForegroundJobs();
   useEffect(() => {
     if (!ready) initDb().then(() => setReady(true), (e: unknown) => setError(String(e)));
+  }, [ready]);
+  // Sync is opt-in: does nothing unless Supabase env vars are set and the user signs in.
+  useEffect(() => {
+    if (ready) initAccountSync();
   }, [ready]);
 
   if (!ready) {
@@ -49,6 +54,8 @@ export default function RootLayout() {
         <Stack.Screen name="categories" options={{ title: 'Categories' }} />
         <Stack.Screen name="balances" options={{ title: 'Balances' }} />
         <Stack.Screen name="search" options={{ title: 'Search' }} />
+        <Stack.Screen name="account" options={{ title: 'Account & sync' }} />
+        <Stack.Screen name="join" options={{ title: 'Join group' }} />
       </Stack>
     </SafeAreaProvider>
   );

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Share, Switch, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { groupCsv } from '../../db/queries/groupReports';
 import {
@@ -20,6 +20,9 @@ import { todayIso } from '../../lib/dates';
 import { Avatar, Button, Card, Chip, Field, Row, SectionHeader, T } from '../../ui/components';
 import { space, useTheme } from '../../ui/theme';
 import { confirmAction, SmallButton, type GroupCtx } from './shared';
+import { inviteMessage } from '../sync/inviteText';
+import { useAuth } from '../../sync/auth';
+import { getTransport } from '../../sync/index';
 
 const TYPES = ['trip', 'home', 'couple', 'event', 'other'] as const;
 type EditableType = (typeof TYPES)[number];
@@ -35,6 +38,34 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
   const [deleteState, setDeleteState] = useState<'idle' | 'confirm'>('idle');
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const auth = useAuth();
+  const canInvite = auth.configured && !!auth.user && !auth.blocked;
+  const [inviting, setInviting] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+
+  // Invite a placeholder member (added by name) to claim their spot with their own account.
+  const invite = async (personId: string) => {
+    if (!canInvite) {
+      router.push('/account');
+      return;
+    }
+    const transport = getTransport();
+    if (!transport) {
+      setInviteError('Sync is still starting. Try again in a moment.');
+      return;
+    }
+    setInviteError(null);
+    setInviting(personId);
+    try {
+      const { token } = await transport.createInvite(group.id, personId);
+      const fromName = people.get(me)?.displayName ?? 'A friend';
+      await Share.share({ message: inviteMessage(fromName === 'You' ? 'A friend' : fromName, group.name, token) });
+    } catch (e) {
+      setInviteError(`Couldn’t create an invite: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setInviting(null);
+    }
+  };
 
   const remove = (personId: string) => {
     const who = people.get(personId)?.displayName ?? 'this person';
@@ -108,6 +139,13 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
                 // on web and makes screen readers merge the two actions.
                 right={
                   <View style={{ flexDirection: 'row', gap: space.xs }}>
+                    {m.id !== me && !m.userId && auth.configured ? (
+                      <SmallButton
+                        title={inviting === m.id ? 'Inviting…' : 'Invite'}
+                        accessibilityLabel={`Invite ${m.displayName} to join`}
+                        onPress={() => void invite(m.id)}
+                      />
+                    ) : null}
                     <SmallButton title="Edit" accessibilityLabel={`Edit ${m.displayName}`} onPress={() => router.push(`/person/${m.id}`)} />
                     {m.id === me ? null : (
                       <SmallButton title="Remove" tone="danger" accessibilityLabel={`Remove ${m.displayName}`} onPress={() => remove(m.id)} />
@@ -120,6 +158,16 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
           {memberError ? (
             <T color={t.danger} style={{ marginTop: space.sm }}>
               {memberError}
+            </T>
+          ) : null}
+          {inviteError ? (
+            <T color={t.danger} style={{ marginTop: space.sm }}>
+              {inviteError}
+            </T>
+          ) : null}
+          {auth.configured && !canInvite && ctx.members.some((m) => m.id !== me && !m.userId) ? (
+            <T variant="small" muted style={{ marginTop: space.sm }}>
+              Sign in (Settings → Account & sync) to invite people, so they see this group on their own phone.
             </T>
           ) : null}
           <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>

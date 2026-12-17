@@ -18,11 +18,18 @@ import { shareTextFile } from '../lib/share';
 import { Avatar, Button, Card, Chip, Row, SectionHeader, Screen, T } from '../ui/components';
 import { notify } from '../ui/confirm';
 import { space } from '../ui/theme';
+import { accountSubtitle } from '../features/sync/statusText';
+import { useNow } from '../features/sync/useNow';
+import { useAuth } from '../sync/auth';
+import { useSyncStatus } from '../sync/index';
 
 type ExportKind = 'expenses' | 'incomes' | 'backup';
 
 export default function SettingsScreen() {
   const [busy, setBusy] = useState<ExportKind | null>(null);
+  const auth = useAuth();
+  const syncStatus = useSyncStatus();
+  const now = useNow();
   const { self, counts, base } = useDbQuery((db, me) => ({
     self: getPerson(db, me)!,
     counts: dataCounts(db),
@@ -54,6 +61,19 @@ export default function SettingsScreen() {
 
   return (
     <Screen edges={['bottom']}>
+      <Card style={{ paddingVertical: 0, marginBottom: space.sm }}>
+        <Row
+          left={<T variant="h2">{auth.user && !auth.blocked ? '☁️' : '📱'}</T>}
+          title="Account & sync"
+          subtitle={accountSubtitle(
+            { configured: auth.configured, signedIn: !!auth.user, blocked: !!auth.blocked, email: auth.user?.email ?? null },
+            syncStatus,
+            now,
+          )}
+          onPress={() => router.push('/account')}
+          right={<T muted>›</T>}
+        />
+      </Card>
       <Card style={{ paddingVertical: 0 }}>
         <Row
           left={<Avatar name={self.displayName} size={44} />}
@@ -92,7 +112,7 @@ export default function SettingsScreen() {
       <SectionHeader title="Your data" />
       <Card>
         <T>
-          {counts.expenses} expenses · {counts.incomes} incomes · {counts.groups} groups · {counts.people} people
+          {plural(counts.expenses, 'expense')} · {plural(counts.incomes, 'income')} · {plural(counts.groups, 'group')} · {plural(counts.people, 'person', 'people')}
         </T>
         <T muted style={{ marginTop: space.sm }}>
           Everything is stored on this device. No account, no ads, no tracking. Export it any time, in full.
@@ -109,4 +129,8 @@ export default function SettingsScreen() {
       <T muted>Hisaab {Constants.expoConfig?.version ?? ''} · free forever. Every feature is unlocked: analytics, search, exports, recurring bills. No premium tier.</T>
     </Screen>
   );
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
