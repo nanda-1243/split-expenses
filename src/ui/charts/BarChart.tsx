@@ -39,6 +39,7 @@ export function BarChart({
   const max = Math.max(0, ...data.map((d) => d.value));
   const maxDatum = data.find((d) => d.value === max && max > 0);
   const focus = data.find((d) => d.key === selected) ?? null;
+  const highlightIdx = highlightKey ? data.findIndex((d) => d.key === highlightKey) : -1;
   const futureIdx = emptyAfterKey ? data.findIndex((d) => d.key === emptyAfterKey) : -1;
 
   return (
@@ -78,16 +79,34 @@ export function BarChart({
         })}
       </View>
       <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.textMuted, opacity: 0.6 }} />
-      <View style={{ flexDirection: 'row', gap: 2, marginTop: 4 }}>
-        {data.map((d, i) => (
-          <View key={d.key} style={{ flex: 1, alignItems: 'center', overflow: 'visible' }}>
-            {i % tickEvery === 0 || d.key === highlightKey ? (
-              <T variant="caption" muted style={{ fontSize: 9, width: 24, textAlign: 'center', fontWeight: d.key === highlightKey ? '700' : '400' }} numberOfLines={1}>
-                {d.label}
-              </T>
-            ) : null}
-          </View>
-        ))}
+      {/* Axis labels are absolutely positioned at each bar's centre: a 31-day month gives each
+          column ~10px, far too narrow to hold "15" without clipping. Regular ticks that would
+          collide with the highlighted day (today) are dropped so the two never overlap. */}
+      <View style={{ height: 14, marginTop: 4 }}>
+        {data.map((d, i) => {
+          const hi = highlightIdx >= 0 && i === highlightIdx;
+          const tick = i % tickEvery === 0 && (highlightIdx < 0 || Math.abs(i - highlightIdx) >= 3);
+          if (!hi && !tick) return null;
+          return (
+            <T
+              key={d.key}
+              variant="caption"
+              muted
+              numberOfLines={1}
+              style={{
+                position: 'absolute',
+                left: `${((i + 0.5) / data.length) * 100}%`,
+                width: 28,
+                marginLeft: -14,
+                fontSize: 9,
+                textAlign: 'center',
+                fontWeight: hi ? '700' : '400',
+              }}
+            >
+              {d.label}
+            </T>
+          );
+        })}
       </View>
     </View>
   );

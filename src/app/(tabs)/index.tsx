@@ -41,12 +41,14 @@ export default function Home() {
 
   const { dash, people } = data;
   const fmt = (v: number) => formatMoney(v, data.base);
+  // Stat tiles are a third of the screen wide: whole rupees fit, paise get cut off ("₹85,000....").
+  const fmtTile = (v: number) => formatMoney(v, data.base, { compact: true });
   const totals = [...dash.totals.entries()];
   const friends = [...dash.friends.entries()].sort(
     (a, b) => Math.abs([...b[1].values()][0] ?? 0) - Math.abs([...a[1].values()][0] ?? 0),
   );
   const change = pctChange(data.now.my_share, data.prev.my_share);
-  const monthShort = data.monthLabel.split(' ')[0];
+  const monthShort = data.monthLabel.split(' ')[0].slice(0, 3); // "Dec spend" fits a third-width tile
 
   return (
     <Screen>
@@ -99,20 +101,20 @@ export default function Home() {
       <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.sm }}>
         <Stat
           label={`${monthShort} spend`}
-          value={fmt(data.now.my_share)}
+          value={fmtTile(data.now.my_share)}
           hint={change === null ? 'your share' : `${formatPct(change)} vs last month`}
           onPress={() => router.navigate('/insights')}
           a11y={`${data.monthLabel} spend ${fmt(data.now.my_share)}. Open insights`}
         />
         <Stat
           label={`${monthShort} income`}
-          value={fmt(data.income)}
+          value={fmtTile(data.income)}
           valueColor={data.income > 0 ? t.owed : undefined}
-          hint={data.income > 0 ? `kept ${fmt(Math.max(0, data.income - data.now.my_share))}` : 'tap to add'}
+          hint={data.income > 0 ? `kept ${fmtTile(Math.max(0, data.income - data.now.my_share))}` : 'tap to add'}
           onPress={() => (data.income > 0 ? router.navigate('/insights') : router.push('/income/new'))}
           a11y={`${data.monthLabel} income ${fmt(data.income)}`}
         />
-        <Stat label="Today" value={fmt(data.today.my_share)} hint={data.topCategory ? `Top: ${data.topCategory.icon} ${data.topCategory.name}` : 'spent today'} />
+        <Stat label="Today" value={fmtTile(data.today.my_share)} a11y={`Today ${fmt(data.today.my_share)}`} hint={data.topCategory ? `Top: ${data.topCategory.icon} ${data.topCategory.name}` : 'spent today'} />
       </View>
 
       {/* Primary actions */}

@@ -167,7 +167,7 @@ export default function AddIncome() {
       />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: space.lg }}>
-        <T variant="h1" color={t.owed}>
+        <T variant="h1" color={t.owed} style={{ flexShrink: 0 }}>
           {currency === 'INR' ? '+₹' : `+${currency} `}
         </T>
         <TextInput
@@ -178,7 +178,7 @@ export default function AddIncome() {
           placeholder="0"
           placeholderTextColor={t.textMuted}
           autoFocus={!isEdit && !s.amountText}
-          style={{ fontSize: 44, fontWeight: '700', color: t.text, minWidth: 120, textAlign: 'center', ...font.money }}
+          style={{ fontSize: 44, fontWeight: '700', color: t.text, minWidth: 120, flexShrink: 1, textAlign: 'center', ...font.money }}
         />
       </View>
 

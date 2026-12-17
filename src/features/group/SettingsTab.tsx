@@ -103,9 +103,17 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
                 key={m.id}
                 left={<Avatar name={m.displayName} size={32} />}
                 title={m.id === me ? `${m.displayName} (you)` : m.displayName}
-                subtitle={m.upiVpa ?? 'No UPI ID · tap to add'}
-                onPress={() => router.push(`/person/${m.id}`)}
-                right={m.id === me ? undefined : <SmallButton title="Remove" tone="danger" accessibilityLabel={`Remove ${m.displayName}`} onPress={() => remove(m.id)} />}
+                subtitle={m.upiVpa ?? 'No UPI ID yet'}
+                // Separate buttons rather than a pressable row: a button inside a button is invalid
+                // on web and makes screen readers merge the two actions.
+                right={
+                  <View style={{ flexDirection: 'row', gap: space.xs }}>
+                    <SmallButton title="Edit" accessibilityLabel={`Edit ${m.displayName}`} onPress={() => router.push(`/person/${m.id}`)} />
+                    {m.id === me ? null : (
+                      <SmallButton title="Remove" tone="danger" accessibilityLabel={`Remove ${m.displayName}`} onPress={() => remove(m.id)} />
+                    )}
+                  </View>
+                }
               />
             ))}
           </Card>

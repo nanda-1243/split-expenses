@@ -6,10 +6,23 @@
  * never colour-alone: callers render a legend list with names and values.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { T } from '../components';
 import { font, useTheme } from '../theme';
+
+/**
+ * react-native-svg on web forwards RN responder props to the DOM (React warns
+ * "Unknown event handler property"). Use a plain DOM click there; native keeps onPress.
+ */
+function pressProps(fn: () => void): object {
+  return Platform.OS === 'web' ? { onClick: fn } : { onPress: fn };
+}
+
+/** Same story for a11y: the DOM wants aria-label/role, native wants accessible + accessibilityLabel. */
+function a11yProps(label: string): object {
+  return Platform.OS === 'web' ? { 'aria-label': label, role: 'img' } : { accessible: true, accessibilityLabel: label };
+}
 
 export interface DonutSegment {
   key: string;
@@ -95,9 +108,8 @@ export function Donut({
             stroke={live[0].color}
             strokeWidth={thickness}
             fill="none"
-            onPress={() => toggle(live[0].key)}
-            accessible
-            accessibilityLabel={`${live[0].label}: ${formatValue(live[0].value)}, 100%`}
+            {...pressProps(() => toggle(live[0].key))}
+            {...a11yProps(`${live[0].label}: ${formatValue(live[0].value)}, 100%`)}
           />
         ) : (
           <G>
@@ -111,9 +123,8 @@ export function Donut({
                   opacity={dim ? 0.3 : 1}
                   stroke={t.card}
                   strokeWidth={2}
-                  onPress={() => toggle(s.key)}
-                  accessible
-                  accessibilityLabel={`${s.label}: ${formatValue(s.value)}, ${Math.round((s.value / total) * 100)}%`}
+                  {...pressProps(() => toggle(s.key))}
+                  {...a11yProps(`${s.label}: ${formatValue(s.value)}, ${Math.round((s.value / total) * 100)}%`)}
                 />
               );
             })}
