@@ -7,7 +7,7 @@ A free, offline-first expense tracker and bill splitter. Every feature is unlock
 ```bash
 npm install
 npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlite is native)
-npm run verify           # typecheck + lint + 160 unit/integration tests
+npm run verify           # typecheck + lint + ~200 unit/integration tests
 ```
 
 Installable Android APK (cloud build, no Android Studio needed):
@@ -21,6 +21,22 @@ npx eas-cli@latest build -p android --profile preview
 
 **M1.5 (Splitkaro parity, everything free):** incomes and money flow · Bills tab (paste bank SMS → drafts, recurring bills/income, auto-categorize rules) · group tabs with Remind, day-wise and A/B/C/D summaries, trip checklist, member management and CSV export · global Balances · Insights with donut, daily bars, 6-month trend, comparisons and forecast · natural-language search · custom categories.
 
+## Turn on sync (optional)
+
+The app is complete without an account. To add backup, use on several phones, and shared groups with friends:
+
+1. Create a free project at supabase.com.
+2. Apply the schema: `npx supabase link --project-ref <ref>`, then `npx supabase db push` (runs everything in `supabase/migrations/`, including RLS, sync RPCs and the private `receipts` bucket policies). Create the bucket `receipts` (private) in Storage if your project doesn't have it.
+3. Auth → Providers → Email: enable it, and make the *Magic Link* email template include `{{ .Token }}` so users get a 6-digit code.
+4. Create `.env.local` with:
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon public key>
+   ```
+5. Rebuild the app. *You & settings → Account & sync* now offers sign-in. Group settings get an **Invite** button for friends you added by name; they open the `hisaab://join?t=…` link, sign in, and see the same group.
+
+How sync works (LWW per row, expense aggregates, gap-safe cursor, identity merge on invite): [docs/07-sync-protocol.md](docs/07-sync-protocol.md).
+
 ## Project layout
 
 ```
@@ -33,6 +49,8 @@ src/
   db/             schema.ts (Drizzle) → migrations-sql/ (generated) → migrations.ts (bundled)
     repo/         transactional writes + read models (same code runs on expo-sqlite and better-sqlite3)
     queries/      analytics, group reports, search
+  sync/           M2 sync: protocol (contract), engine, mapping, remap, transports, scheduler, auth
+  features/       group tabs, receipts (capture + upload), sync banners
   hooks/          useDbQuery (useSyncExternalStore), useForegroundJobs (recurring materialization on resume)
   ui/             theme, components, Segmented, charts/ (react-native-svg donut, bars, line)
 supabase/migrations/   Postgres schema, RLS, integrity triggers, sync RPC, analytics functions (M2 backend)
@@ -50,6 +68,7 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 | `npm run typecheck` / `npm run lint` | `tsc --noEmit` / `expo lint` |
 | `npm run db:generate` | After editing `src/db/schema.ts`: generate SQL migration and re-bundle |
 | `npm run test:pg` | Apply Supabase migrations to a throwaway local Postgres and check RLS, integrity, sync and analytics |
+| `npm run test:sync` | Two/three simulated phones syncing through real local Postgres with the real migrations + RLS |
 | `npm run e2e:web` | With `npx expo start --web` running: drive the full flow in Chromium (needs `playwright`) |
 
 ### Notes
@@ -63,3 +82,4 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 4. [UI/UX blueprint](docs/04-ux-blueprint.md)
 5. [Roadmap](docs/05-roadmap.md)
 6. [Splitkaro parity plan](docs/06-parity-plan.md)
+7. [Sync protocol (M2)](docs/07-sync-protocol.md)

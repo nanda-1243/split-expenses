@@ -32,20 +32,21 @@ Built from the reference screenshots. Feature-by-feature mapping is in [06-parit
 | Data | Custom categories (emoji, colour, hide), CSV export of expenses and incomes, JSON backup v2 (incomes, rules, recurring; raw SMS text never exported) |
 | Quality | 160 tests (incl. property tests: group statements reconcile with ledger balances over 150 random ledgers), SQLite migration 0001 + Postgres migration with RLS for incomes/rules, browser E2E over 24 screens with a nested-interactive-element a11y gate and zero console errors |
 
-## M2 — Accounts & Sync (≈3–4 weeks)
+## ✅ M2 — Accounts & Sync
 
-1. **Supabase project**: `supabase init`, apply `supabase/migrations`, and enable the email-OTP and Google providers (avoid phone OTP, since SMS costs money).
-2. **Auth screens**: optional sign-in from Settings. The app keeps working signed out.
-3. **Claiming identities**: on first sign-in, set `people.user_id` on the device's self person. Share an invite link `hisaab://join/<groupId>?p=<personId>&t=<token>` so a friend can claim their placeholder; the Edge Function `claim_person` validates the token.
-4. **Sync engine** (`src/sync/`):
-   - Push: `select … where dirty = 1` per table → RPC (`sync_upsert_expense`, and plain upserts for people/groups/members/settlements/activity) → mark `dirty = 0`, store `server_seq`.
-   - Pull: `*_since(cursor)` → apply in one transaction → `emitChange()`.
-   - Triggers: app foreground, NetInfo back online, 2 s debounce after writes, Supabase Realtime broadcast `group:<id>`.
-   - Tests: two in-memory clients plus local Supabase (`supabase start`) in CI, covering concurrent edits, offline deletes and claim merges.
-5. **Receipts**: `expo-image-picker` → `expo-image-manipulator` (1280 px, JPEG 0.6) → local file → upload queue → Storage `receipts/<group>/<expense>.jpg`.
-6. **Conflict UX**: "Edited by Asha while you were offline" banner, using the activity entry written by the server.
+Design: [07-sync-protocol.md](07-sync-protocol.md).
 
-**Exit criteria:** two phones edit the same group offline, reconnect, and converge. RLS tests prove isolation.
+| Area | Delivered |
+|---|---|
+| Auth | Optional email-code sign-in (Supabase, free tier). Signed out = M1.5 behaviour. One account per device's data; a different account is refused unless local data is erased (typed confirmation) |
+| Server | `sync_register`, `sync_push` (per-row savepoints, LWW by rev/updated_at, losers audited), `sync_pull` (gap-safe via `pg_snapshot_xmin`), identity guard trigger, one canonical person per account, system categories seeded, shared-expense categories readable |
+| Invites | `create_invite` / `claim_invite`: sha256-only, single-use, 14-day tokens; claim merges an existing identity into the placeholder (references repointed, alias propagated to every phone) |
+| Client engine | Batched push, rev-guarded dirty clearing, paged pull in one transaction per page, alias remap, FK placeholders, external categories, refused-edit revert, re-pull on gaining access, scheduler (foreground, 2 s after writes, 60 s poll, backoff) |
+| Receipts | Camera/library → 1280 px JPEG → upload after push to a private bucket with membership-checked policies; signed-URL viewing |
+| Conflicts | "Someone else edited this at the same time" banner from the server's audit entry |
+| Quality | Real-Postgres convergence suite (`npm run test:sync`): invite+claim, concurrent offline edits, deletes, second-device merge, third-user isolation, forged pushes; FakeTransport suite mirrors it; generic dirty/rev audit of every repo mutation; `pg` kept out of the app bundle |
+
+**Next for sync:** Supabase Realtime nudges (`group:<id>` broadcast) to replace the 60 s poll latency; Google sign-in; a per-user invite rate limit.
 
 ## M3 — Analytics, Multi-currency & Power Features (≈3 weeks)
 

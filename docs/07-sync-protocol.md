@@ -46,6 +46,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
   - If she already had a canonical person, it is **merged into the placeholder**: every reference is repointed, a duplicate membership in the same group is soft-deleted, and a `person_aliases` row is written.
   - Every client applies the alias on its next pull, so balances on all phones converge on one identity.
 - **Token storage:** only `sha256(token)` is stored. Tokens are single-use and expire after 14 days. `claim_invite` is `SECURITY DEFINER` with its search path pinned and validates everything itself.
+- **Identity can't be forged:** `people.user_id` is set only by `sync_register` and `claim_invite`, and a trigger rejects any client write that sets or changes it, or changes `owner_user_id` on any table. Pushes also resolve person ids through `person_aliases`, so a phone that hasn't pulled a merge yet can't bring the old identity back.
 
 ## Triggers
 - **When the engine runs:** on app foreground, 2 s after any local write (debounced), every 60 s while in the foreground, on "Sync now", and right after sign-in or an invite claim.
@@ -57,7 +58,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 
 ## Receipts
 - **Capture:** a photo is resized to 1280 px JPEG at quality 0.6 and stored under the app's document directory.
-- **Upload:** files upload after a successful push to the Storage bucket `receipts` at `<group_id or 'personal'>/<expense_id>.jpg`. The bucket policies use the same membership checks as the rows.
+- **Upload:** files upload after a successful push to the private Storage bucket `receipts` at `<group_id>/<expense_id>.jpg`, or `personal-<auth uid>/<expense_id>.jpg` for personal expenses. The bucket policies (`supabase/migrations/20261219000100_storage.sql`) use the same membership checks as the rows: group folders are open to group members, personal folders only to their owner.
 - **Pending uploads:** the expense keeps `receipt_uri` (local file) until the upload succeeds. Then `receipt_uri` becomes `sb://receipts/<path>`, which is the server's `receipt_path`.
 
 ## Testing

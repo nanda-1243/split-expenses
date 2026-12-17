@@ -1,7 +1,7 @@
 // Usage: npx expo start --web (port 8081), then: node e2e/web-flow.cjs
 // Requires the `playwright` package with Chromium (npm i -D playwright && npx playwright install chromium).
 // End-to-end: create group -> multi-payer expense -> shares expense -> balances -> settle -> insights
-// -> group tabs -> bills SMS inbox -> income -> search -> balances -> money flow.
+// -> group tabs -> bills SMS inbox -> income -> search -> balances -> money flow -> account (local-only).
 const { chromium } = require('playwright');
 const OUT = process.env.OUT ?? 'e2e/screenshots';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -230,6 +230,11 @@ const BASE = 'http://localhost:8081';
   await page.goto(`${BASE}/settings`);
   await page.waitForTimeout(600);
   await shot('24-settings');
+
+  step('Account & sync: local-only build explains itself, app keeps working');
+  await page.getByText('Account & sync').first().click();
+  await page.getByText('Sync isn’t set up in this build').waitFor();
+  await shot('25-account-local');
 
   console.log('ERRORS:', errors.filter((e) => !e.includes('DevTools') && !e.includes('LOCAL_NETWORK_ACCESS')).slice(0, 10).join('\n') || 'none');
   console.log('E2E PASSED');
