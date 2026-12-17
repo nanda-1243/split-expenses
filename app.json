@@ -41,6 +41,19 @@
           "photosPermission": "Hisaab uses your photos only when you attach a receipt to an expense.",
           "cameraPermission": "Hisaab uses the camera only when you photograph a receipt."
         }
+      ],
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "color": "#0F766E"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Hisaab uses Face ID to unlock your ledger."
+        }
       ]
     ],
     "scheme": "hisaab"
