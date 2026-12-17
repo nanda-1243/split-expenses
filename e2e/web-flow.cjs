@@ -1,6 +1,7 @@
 // Usage: npx expo start --web (port 8081), then: node e2e/web-flow.cjs
 // Requires the `playwright` package with Chromium (npm i -D playwright && npx playwright install chromium).
-// End-to-end: create group -> multi-payer expense -> shares expense -> balances -> settle -> insights.
+// End-to-end: create group -> multi-payer expense -> shares expense -> balances -> settle -> insights
+// -> group tabs -> bills SMS inbox -> income -> search -> balances -> money flow.
 const { chromium } = require('playwright');
 const OUT = process.env.OUT ?? 'e2e/screenshots';
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -20,7 +21,17 @@ const BASE = 'http://localhost:8081';
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('dialog', (d) => d.accept());
 
-  const shot = (n) => page.screenshot({ path: `${OUT}/${n}.png` });
+  // Every screenshot doubles as an a11y gate: no interactive element nested inside another
+  // (invalid HTML on web, and screen readers merge the two actions).
+  const shot = async (n) => {
+    const nested = await page.evaluate(() =>
+      [...document.querySelectorAll('button button, button [role="button"], [role="button"] button, [role="button"] [role="button"], a button, button a')]
+        .filter((el) => el.offsetParent !== null)
+        .map((el) => el.getAttribute('aria-label') || el.textContent.slice(0, 40)),
+    );
+    if (nested.length) throw new Error(`${n}: nested interactive elements: ${nested.slice(0, 5).join(' | ')}`);
+    await page.screenshot({ path: `${OUT}/${n}.png` });
+  };
   const step = (s) => console.log('STEP', s);
   const body = () => page.innerText('body');
 
@@ -116,7 +127,111 @@ const BASE = 'http://localhost:8081';
   await page.getByText('Ravi → You').waitFor();
   await shot('10-reopened');
 
-  console.log('ERRORS:', errors.filter((e) => !e.includes('DevTools')).slice(0, 10).join('\n') || 'none');
+
+  // ---------- M1.5 ----------
+  const tab = (name) => page.getByRole('tab', { name: new RegExp('^' + name) }).first().click();
+
+  step('group Balances tab: remind + settle on each simplified debt');
+  await tab('Balances');
+  await page.locator('text="Remind" >> visible=true').first().waitFor();
+  const bal = await body();
+  if ((bal.match(/₹100\.00/g) ?? []).length < 2) throw new Error('expected two ₹100.00 debts\n' + bal.slice(0, 800));
+  await shot('11-group-balances');
+
+  step('group Summary tab: total + A/B/C/D statement');
+  await tab('Summary');
+  await page.getByText('Total group spending').waitFor();
+  const sum = await body();
+  if (!sum.includes('₹10,800.00')) throw new Error('expected group total ₹10,800.00\n' + sum.slice(0, 800));
+  if (!sum.includes('Final balance')) throw new Error('expected final balance statement');
+  await shot('12-group-summary');
+
+  step('group Settings tab: delete is blocked while unsettled');
+  await tab('Settings');
+  await page.getByLabel('Delete group', { exact: true }).click();
+  await page.getByLabel('Confirm delete group').click();
+  await page.getByText('This group still has open balances', { exact: false }).waitFor();
+  await shot('13-group-settings');
+
+  step('Bills: paste bank SMS (2 txns + OTP) -> drafts -> add one as expense');
+  const d = new Date();
+  const smsDate = [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('/');
+  await page.goto(`${BASE}/bills`);
+  await page.getByLabel('Paste bank SMS').fill(
+    'Sent Rs.250.00\nFrom HDFC Bank A/C *4321\nTo SWIGGY\nOn ' + smsDate + '\nRef 434512345678\n\n' +
+    'Your A/C XXXXX123 Credited INR 85,000.00 on ' + smsDate + ' -Deposit by transfer from ACME TECHNOLOGIES PVT LTD. Avl Bal INR 1,23,456.00-SBI\n\n' +
+    '482913 is the OTP for trxn of INR 2,499.00 at FLIPKART with your HDFC Bank Card ending 9876. OTP valid for 5 mins. Do not share.');
+  await page.getByText('Find transactions').click();
+  await page.locator('text=/₹250\\.00/ >> visible=true').first().waitFor();
+  await page.locator('text=/₹85,000\\.00/ >> visible=true').first().waitFor();
+  await shot('14-bills-inbox');
+  // re-pasting the same SMS must not duplicate
+  await page.getByLabel('Paste bank SMS').fill('Sent Rs.250.00\nFrom HDFC Bank A/C *4321\nTo SWIGGY\nOn ' + smsDate + '\nRef 434512345678');
+  await page.getByText('Find transactions').click();
+  await page.waitForTimeout(400);
+  const inbox = await body();
+  if ((inbox.match(/₹250\.00/g) ?? []).length !== 1) throw new Error('duplicate draft created\n' + inbox.slice(0, 900));
+  await page.locator('text="Add expense" >> visible=true').first().click();
+  await page.getByLabel('Amount').waitFor();
+  const amt = await page.getByLabel('Amount').inputValue();
+  if (Number(amt.replace(/,/g, '')) !== 250) throw new Error('draft amount not prefilled: ' + JSON.stringify(amt));
+  await shot('15-expense-from-sms');
+  await page.getByText('Save', { exact: true }).last().click();
+  await page.locator('text=/₹85,000\\.00/ >> visible=true').first().waitFor();
+  if ((await body()).match(/₹250\.00/)) throw new Error('added draft should leave the inbox');
+
+  step('Bills: salary credit -> Add as income');
+  await page.locator('text="Add as income" >> visible=true').first().click();
+  await page.getByLabel('Income amount').waitFor();
+  const inc = await page.getByLabel('Income amount').inputValue();
+  if (Number(inc.replace(/,/g, '')) !== 85000) throw new Error('income not prefilled: ' + JSON.stringify(inc));
+  await shot('16-income');
+  await page.getByLabel('Save income').first().click();
+  await page.getByText('Inbox is clear').waitFor();
+
+  step('Home reflects income + personal spend');
+  await page.goto(BASE);
+  await page.getByText('Recent activity'.toUpperCase()).waitFor();
+  const home2 = await body();
+  if (!/income\s*\n\s*₹85,000\b/i.test(home2)) throw new Error('expected December income ₹85,000.00\n' + home2.slice(0, 600));
+  await shot('17-home-income');
+
+  step('Search: natural language');
+  await page.goto(`${BASE}/search`);
+  await page.getByLabel('Search expenses').fill('paid by me');
+  await page.locator('text="Villa stay" >> visible=true').first().waitFor();
+  const srch = await body();
+  if (srch.includes('Swiggy dinner')) throw new Error('"paid by me" must exclude Ravi\'s dinner');
+  await shot('18-search');
+
+  step('Global balances');
+  await page.goto(`${BASE}/balances`);
+  await page.locator('text="Asha" >> visible=true').first().waitFor();
+  await shot('19-balances');
+
+  step('Insights money flow');
+  await page.goto(`${BASE}/insights`);
+  await page.getByText('BY CATEGORY').waitFor();
+  await shot('20-insights-spending');
+  await tab('Money flow');
+  await page.waitForTimeout(400);
+  const flow = await body();
+  if (!flow.includes('₹85,000.00')) throw new Error('money flow should include income\n' + flow.slice(0, 800));
+  await shot('21-insights-flow');
+
+  step('Groups list + categories + settings render');
+  await page.goto(BASE);
+  await page.getByText('Groups', { exact: true }).last().click();
+  await page.locator('text="Goa Trip" >> visible=true').first().waitFor();
+  await shot('22-groups');
+  await page.goto(`${BASE}/categories`);
+  await page.waitForTimeout(600);
+  await shot('23-categories');
+  await page.goto(`${BASE}/settings`);
+  await page.waitForTimeout(600);
+  await shot('24-settings');
+
+  console.log('ERRORS:', errors.filter((e) => !e.includes('DevTools') && !e.includes('LOCAL_NETWORK_ACCESS')).slice(0, 10).join('\n') || 'none');
   console.log('E2E PASSED');
   await browser.close();
 })().catch(async (e) => { console.error('E2E FAILED:', e.message.slice(0, 1500)); process.exit(1); });
