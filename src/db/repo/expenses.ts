@@ -1,0 +1,257 @@
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { formatMoney } from '../../domain/money';
+import {
+  computeSplits,
+  validatePayers,
+  type PayerError,
+  type PayerInput,
+  type Result,
+  type SplitError,
+  type SplitInput,
+  type SplitType,
+} from '../../domain/splits';
+import { nowIso } from '../../lib/dates';
+import { uuidv7 } from '../../lib/id';
+import { emitChange } from '../events';
+import { categories, expensePayers, expenseSplits, expenses, groupMembers, groups, people, type Expense, type Person } from '../schema';
+import type { AppDB } from '../types';
+import { getSelfPersonId, logActivity, type DbOrTx } from './common';
+
+export interface ExpenseDraft {
+  id?: string; // present => edit
+  groupId: string | null; // null => personal expense
+  description: string;
+  merchant?: string | null;
+  notes?: string | null;
+  categoryId: string;
+  currency: string;
+  amountMinor: number;
+  spentOn: string; // YYYY-MM-DD
+  payers: PayerInput[];
+  splitType: SplitType;
+  splitInputs: SplitInput[];
+  /** Set when created by (or linked to) a recurring rule. Omit on edit to keep the current link. */
+  recurringRuleId?: string | null;
+}
+
+export interface ExpenseDetail extends Expense {
+  payers: { personId: string; amountMinor: number }[];
+  splits: { personId: string; amountMinor: number; inputValue: number | null }[];
+}
+
+export type SaveError = SplitError | PayerError | { code: 'NOT_FOUND' } | { code: 'EMPTY_DESCRIPTION' } | { code: 'PERSONAL_WITH_OTHERS' };
+
+/**
+ * Create or edit an expense as one atomic aggregate:
+ *   expense row + payers[] + splits[] + activity_log entry.
+ * Editing replaces the child rows wholesale and bumps `rev`; the previous
+ * version is preserved in activity_log.before_json (audit + undo).
+ * Edits to expenses that predate a settlement are allowed: balances are
+ * derived, so the group simply shows the new outstanding amount.
+ */
+export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string }, SaveError> {
+  const me = getSelfPersonId(db);
+  const description = draft.description.trim();
+  if (!description) return { ok: false, error: { code: 'EMPTY_DESCRIPTION' } };
+
+  if (draft.groupId === null) {
+    const everyone = [...draft.payers.map((p) => p.personId), ...draft.splitInputs.map((s) => s.personId)];
+    if (everyone.some((id) => id !== me)) return { ok: false, error: { code: 'PERSONAL_WITH_OTHERS' } };
+  }
+
+  const payers = validatePayers(draft.amountMinor, draft.payers);
+  if (!payers.ok) return payers;
+  const splits = computeSplits(draft.amountMinor, draft.splitType, draft.splitInputs);
+  if (!splits.ok) return splits;
+  const inputById = new Map(draft.splitInputs.map((s) => [s.personId, s.value ?? null]));
+
+  const isEdit = !!draft.id;
+  const id = draft.id ?? uuidv7();
+  const before = isEdit ? getExpense(db, id) : undefined;
+  if (isEdit && !before) return { ok: false, error: { code: 'NOT_FOUND' } };
+
+  const row = {
+    groupId: draft.groupId,
+    description,
+    merchant: draft.merchant?.trim() || null,
+    notes: draft.notes?.trim() || null,
+    categoryId: draft.categoryId,
+    amountMinor: draft.amountMinor,
+    currency: draft.currency,
+    spentOn: draft.spentOn,
+    splitType: draft.splitType,
+    ...(draft.recurringRuleId !== undefined ? { recurringRuleId: draft.recurringRuleId } : {}),
+  };
+
+  db.transaction((tx) => {
+    if (isEdit) {
+      tx.update(expenses)
+        .set({ ...row, updatedAt: nowIso(), dirty: 1, rev: sql`${expenses.rev} + 1` })
+        .where(eq(expenses.id, id))
+        .run();
+      tx.delete(expensePayers).where(eq(expensePayers.expenseId, id)).run();
+      tx.delete(expenseSplits).where(eq(expenseSplits.expenseId, id)).run();
+    } else {
+      tx.insert(expenses).values({ id, ...row, createdBy: me }).run();
+    }
+    for (const p of payers.value) {
+      tx.insert(expensePayers).values({ id: uuidv7(), expenseId: id, personId: p.personId, amountMinor: p.amountMinor }).run();
+    }
+    for (const s of splits.value) {
+      tx.insert(expenseSplits)
+        .values({ id: uuidv7(), expenseId: id, personId: s.personId, amountMinor: s.amountMinor, inputValue: inputById.get(s.personId) ?? null })
+        .run();
+    }
+    const after = getExpense(tx, id);
+    logActivity(tx, {
+      entityType: 'expense',
+      entityId: id,
+      groupId: draft.groupId,
+      action: isEdit ? 'update' : 'create',
+      actorPersonId: me,
+      summary: `${isEdit ? 'Edited' : 'Added'} “${description}” · ${formatMoney(draft.amountMinor, draft.currency)}`,
+      before,
+      after,
+    });
+  });
+  emitChange('expenses');
+  return { ok: true, value: { id } };
+}
+
+export function deleteExpense(db: AppDB, id: string) {
+  setDeleted(db, id, true);
+}
+export function restoreExpense(db: AppDB, id: string) {
+  setDeleted(db, id, false);
+}
+
+function setDeleted(db: AppDB, id: string, deleted: boolean) {
+  const me = getSelfPersonId(db);
+  const before = getExpense(db, id);
+  if (!before) throw new Error('Expense not found');
+  db.transaction((tx) => {
+    tx.update(expenses)
+      .set({ deletedAt: deleted ? nowIso() : null, updatedAt: nowIso(), dirty: 1, rev: sql`${expenses.rev} + 1` })
+      .where(eq(expenses.id, id))
+      .run();
+    logActivity(tx, {
+      entityType: 'expense',
+      entityId: id,
+      groupId: before.groupId,
+      action: deleted ? 'delete' : 'restore',
+      actorPersonId: me,
+      summary: `${deleted ? 'Deleted' : 'Restored'} “${before.description}” · ${formatMoney(before.amountMinor, before.currency)}`,
+      before,
+    });
+  });
+  emitChange('expenses');
+}
+
+export function getExpense(db: DbOrTx, id: string): ExpenseDetail | undefined {
+  const e = db.select().from(expenses).where(eq(expenses.id, id)).get();
+  if (!e) return undefined;
+  const payers = db
+    .select({ personId: expensePayers.personId, amountMinor: expensePayers.amountMinor })
+    .from(expensePayers)
+    .where(eq(expensePayers.expenseId, id))
+    .all();
+  const splits = db
+    .select({ personId: expenseSplits.personId, amountMinor: expenseSplits.amountMinor, inputValue: expenseSplits.inputValue })
+    .from(expenseSplits)
+    .where(eq(expenseSplits.expenseId, id))
+    .all();
+  return { ...e, payers, splits };
+}
+
+export interface ExpenseListItem {
+  id: string;
+  groupId: string | null;
+  groupName: string | null;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  spentOn: string;
+  categoryIcon: string;
+  categoryColor: string;
+  /** What I paid minus my share: + I lent, - I borrowed. */
+  myNetMinor: number;
+  myShareMinor: number;
+  payerIds: string[];
+}
+
+/** Expense list for a group (or personal = null, or all = undefined), newest first. */
+export function listExpenses(
+  db: AppDB,
+  me: string,
+  opts: { groupId?: string | null; limit?: number } = {},
+): ExpenseListItem[] {
+  const conds = [isNull(expenses.deletedAt)];
+  if (opts.groupId === null) conds.push(isNull(expenses.groupId));
+  else if (opts.groupId !== undefined) conds.push(eq(expenses.groupId, opts.groupId));
+
+  const rows = db
+    .select({
+      id: expenses.id,
+      groupId: expenses.groupId,
+      groupName: groups.name,
+      description: expenses.description,
+      amountMinor: expenses.amountMinor,
+      currency: expenses.currency,
+      spentOn: expenses.spentOn,
+      categoryIcon: categories.icon,
+      categoryColor: categories.color,
+    })
+    .from(expenses)
+    .innerJoin(categories, eq(categories.id, expenses.categoryId))
+    .leftJoin(groups, eq(groups.id, expenses.groupId))
+    .where(and(...conds))
+    .orderBy(desc(expenses.spentOn), desc(expenses.createdAt))
+    .limit(opts.limit ?? 500)
+    .all();
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => r.id);
+  const paid = new Map<string, number>();
+  const payerIds = new Map<string, string[]>();
+  for (const p of db.select().from(expensePayers).where(inArray(expensePayers.expenseId, ids)).all()) {
+    if (p.personId === me) paid.set(p.expenseId, p.amountMinor);
+    payerIds.set(p.expenseId, [...(payerIds.get(p.expenseId) ?? []), p.personId]);
+  }
+  const share = new Map<string, number>();
+  for (const s of db
+    .select()
+    .from(expenseSplits)
+    .where(and(inArray(expenseSplits.expenseId, ids), eq(expenseSplits.personId, me)))
+    .all()) {
+    share.set(s.expenseId, s.amountMinor);
+  }
+  return rows.map((r) => ({
+    ...r,
+    myShareMinor: share.get(r.id) ?? 0,
+    myNetMinor: (paid.get(r.id) ?? 0) - (share.get(r.id) ?? 0),
+    payerIds: payerIds.get(r.id) ?? [],
+  }));
+}
+
+/**
+ * People the expense editor offers for a group: the current members, plus,
+ * when editing an existing expense of that group, anyone already on its
+ * payers/splits who has since left (so editing never silently drops them).
+ * `formerIds` marks the latter for labelling.
+ */
+export function editorPeople(db: AppDB, groupId: string, editingExpenseId?: string): { members: Person[]; formerIds: Set<string> } {
+  const current = db
+    .select({ p: people })
+    .from(groupMembers)
+    .innerJoin(people, eq(people.id, groupMembers.personId))
+    .where(and(eq(groupMembers.groupId, groupId), isNull(groupMembers.deletedAt)))
+    .orderBy(asc(people.displayName))
+    .all()
+    .map((r) => r.p);
+  const e = editingExpenseId ? getExpense(db, editingExpenseId) : undefined;
+  if (!e || e.groupId !== groupId) return { members: current, formerIds: new Set() };
+  const have = new Set(current.map((m) => m.id));
+  const missing = [...new Set([...e.payers, ...e.splits].map((x) => x.personId))].filter((id) => !have.has(id));
+  const former = missing.length ? db.select().from(people).where(inArray(people.id, missing)).orderBy(asc(people.displayName)).all() : [];
+  return { members: [...current, ...former], formerIds: new Set(former.map((p) => p.id)) };
+}

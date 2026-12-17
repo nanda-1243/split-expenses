@@ -1,0 +1,112 @@
+/**
+ * You & settings: profile, preferences, categories, and data export.
+ * Every export is free: CSV for spreadsheets, JSON for a full backup.
+ */
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { getDb } from '../db/client';
+import { dataCounts, expensesCsv, exportBackup, incomesCsv } from '../db/repo/backup';
+import { getSetting, setSetting } from '../db/repo/common';
+import { getPerson } from '../db/repo/people';
+import { emitChange } from '../db/events';
+import { SUPPORTED_CURRENCIES } from '../domain/money';
+import { useDbQuery } from '../hooks/useDbQuery';
+import { todayIso } from '../lib/dates';
+import { shareTextFile } from '../lib/share';
+import { Avatar, Button, Card, Chip, Row, SectionHeader, Screen, T } from '../ui/components';
+import { notify } from '../ui/confirm';
+import { space } from '../ui/theme';
+
+type ExportKind = 'expenses' | 'incomes' | 'backup';
+
+export default function SettingsScreen() {
+  const [busy, setBusy] = useState<ExportKind | null>(null);
+  const { self, counts, base } = useDbQuery((db, me) => ({
+    self: getPerson(db, me)!,
+    counts: dataCounts(db),
+    base: getSetting(db, 'base_currency') ?? 'INR',
+  }));
+  // The base currency labels every analytics total. Stored amounts carry an
+  // FX snapshot relative to it, so it can only change before money is recorded.
+  const canChangeBase = counts.expenses === 0 && counts.incomes === 0;
+
+  const runExport = async (kind: ExportKind) => {
+    setBusy(kind);
+    try {
+      const { db } = getDb();
+      const stamp = todayIso();
+      if (kind === 'expenses') await shareTextFile(`hisaab-expenses-${stamp}.csv`, expensesCsv(db));
+      if (kind === 'incomes') await shareTextFile(`hisaab-income-${stamp}.csv`, incomesCsv(db));
+      if (kind === 'backup') await shareTextFile(`hisaab-backup-${stamp}.json`, JSON.stringify(exportBackup(db), null, 2), 'application/json');
+    } catch (e) {
+      notify('Export failed', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const setBase = (cur: string) => {
+    setSetting(getDb().db, 'base_currency', cur);
+    emitChange('settings');
+  };
+
+  return (
+    <Screen edges={['bottom']}>
+      <Card style={{ paddingVertical: 0 }}>
+        <Row
+          left={<Avatar name={self.displayName} size={44} />}
+          title={self.displayName === 'You' ? 'Set your name' : self.displayName}
+          subtitle={self.upiVpa ? `UPI: ${self.upiVpa}` : 'Add your UPI ID so friends can pay you in one tap'}
+          onPress={() => router.push(`/person/${self.id}`)}
+          right={<T muted>›</T>}
+        />
+      </Card>
+
+      <SectionHeader title="Preferences" />
+      <Card style={{ paddingVertical: 0 }}>
+        <Row title="Categories" subtitle="Add your own, rename, pick emoji & colour" onPress={() => router.push('/categories')} right={<T muted>›</T>} />
+        <Row title="Bills, recurring & rules" subtitle="Inbox, repeating bills, auto-categorise rules" onPress={() => router.navigate('/bills')} right={<T muted>›</T>} />
+      </Card>
+      <Card style={{ marginTop: space.sm }}>
+        <T variant="h3">Base currency: {base}</T>
+        {canChangeBase ? (
+          <>
+            <T variant="small" muted style={{ marginBottom: space.sm }}>
+              Totals and insights are shown in this currency. Pick it before you start; it’s fixed once you record money.
+            </T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {SUPPORTED_CURRENCIES.map((c) => (
+                <Chip key={c} label={c} active={c === base} onPress={() => setBase(c)} />
+              ))}
+            </View>
+          </>
+        ) : (
+          <T variant="small" muted>
+            Totals and insights are shown in {base}. Expenses in other currencies keep the exchange rate from the day you added them.
+          </T>
+        )}
+      </Card>
+
+      <SectionHeader title="Your data" />
+      <Card>
+        <T>
+          {counts.expenses} expenses · {counts.incomes} incomes · {counts.groups} groups · {counts.people} people
+        </T>
+        <T muted style={{ marginTop: space.sm }}>
+          Everything is stored on this device. No account, no ads, no tracking. Export it any time, in full.
+        </T>
+        <Button title="Export expenses (CSV)" variant="secondary" loading={busy === 'expenses'} onPress={() => runExport('expenses')} style={{ marginTop: space.md }} />
+        <Button title="Export income (CSV)" variant="secondary" loading={busy === 'incomes'} onPress={() => runExport('incomes')} style={{ marginTop: space.sm }} />
+        <Button title="Export full backup (JSON)" variant="secondary" loading={busy === 'backup'} onPress={() => runExport('backup')} style={{ marginTop: space.sm }} />
+        <T variant="small" muted style={{ marginTop: space.sm }}>
+          CSV opens in Excel, Google Sheets or Numbers. The JSON backup has every group, expense, payment and edit, but leaves out raw SMS text, which never leaves your phone.
+        </T>
+      </Card>
+
+      <SectionHeader title="About" />
+      <T muted>Hisaab {Constants.expoConfig?.version ?? ''} · free forever. Every feature is unlocked: analytics, search, exports, recurring bills. No premium tier.</T>
+    </Screen>
+  );
+}

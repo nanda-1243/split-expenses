@@ -1,0 +1,261 @@
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { getDb } from '../../db/client';
+import { groupSummary, type MemberStatement } from '../../db/queries/groupReports';
+import { getTripChecklist, setTripChecklistItem } from '../../db/repo/groups';
+import { formatMoney } from '../../domain/money';
+import { dayWiseTotals, DEFAULT_TRIP_CHECKLIST, validateTripDates, type DayRange, type TripDatesError } from '../../domain/trip';
+import { useDbQuery } from '../../hooks/useDbQuery';
+import { todayIso } from '../../lib/dates';
+import { Card, Chip, Field, Money, SectionHeader, T } from '../../ui/components';
+import { Segmented } from '../../ui/Segmented';
+import { space, useTheme } from '../../ui/theme';
+import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
+
+type RangeKind = DayRange['kind'];
+const RANGE_ERROR: Record<TripDatesError, string> = {
+  INVALID_START: '“From” should look like 2026-12-01.',
+  INVALID_END: '“To” should look like 2026-12-31.',
+  END_BEFORE_START: '“To” is before “From”.',
+  END_WITHOUT_START: 'Add a “From” date.',
+  TOO_LONG: 'Pick a range of at most a year.',
+};
+/** "All time" can span years; show the most recent days unless expanded. */
+const ALL_TIME_VISIBLE_DAYS = 31;
+
+export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
+  const t = useTheme();
+  const { group, me, name } = ctx;
+  const [currency, setCurrency] = useState<string | undefined>(undefined);
+  const hasTripDates = !!group.startOn;
+  const [pickedKind, setRangeKind] = useState<RangeKind>(hasTripDates ? 'trip' : 'all');
+  // Trip dates can be cleared in Settings while this tab remembers 'trip'.
+  const rangeKind: RangeKind = pickedKind === 'trip' && !hasTripDates ? 'all' : pickedKind;
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [showAllDays, setShowAllDays] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const data = useDbQuery(
+    (db) => ({ summary: groupSummary(db, group.id, currency), checklist: getTripChecklist(db, group.id) }),
+    [group.id, currency],
+  );
+  const s = data.summary;
+  if (!s) return null;
+  const cur = s.currency;
+
+  // Trip range: start..end; an open-ended trip runs to today (or just the start day if it hasn't begun).
+  const tripTo = group.endOn ?? (todayIso() > (group.startOn ?? '') ? todayIso() : group.startOn);
+  const customError = rangeKind === 'custom' && (from || to) ? validateTripDates(from, to || null) : null;
+  const range: DayRange =
+    rangeKind === 'trip'
+      ? { kind: 'trip', from: group.startOn, to: tripTo }
+      : rangeKind === 'custom'
+        ? { kind: 'custom', from: customError ? null : from, to: customError ? null : to || from }
+        : { kind: 'all' };
+  const days = dayWiseTotals(s.dayRows, range);
+  const visibleDays = rangeKind === 'all' && !showAllDays ? days.slice(-ALL_TIME_VISIBLE_DAYS) : days;
+  const maxDay = Math.max(1, ...days.map((d) => d.amountMinor));
+  const rangeTotal = days.reduce((a, d) => a + d.amountMinor, 0);
+  const mine = s.members.find((m) => m.personId === me);
+  const others = s.members.filter((m) => m.personId !== me);
+  const maxCat = Math.max(1, ...s.byCategory.map((c) => c.amountMinor));
+
+  return (
+    <View>
+      {s.currencies.length > 1 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md }}>
+          {s.currencies.map((c) => (
+            <Chip key={c} label={c} active={c === cur} onPress={() => setCurrency(c)} />
+          ))}
+        </View>
+      )}
+
+      <Card style={{ marginTop: space.md }}>
+        <T variant="small" muted>
+          Total group spending
+        </T>
+        <Money minor={s.totalSpendMinor} currency={cur} variant="h1" colored={false} />
+        <T variant="small" muted>
+          {s.expenseCount} {s.expenseCount === 1 ? 'expense' : 'expenses'} · settle-up payments aren’t spending, so they’re not counted
+        </T>
+      </Card>
+
+      {/* Day-wise totals */}
+      <SectionHeader title="Day-wise spending" />
+      <Segmented<RangeKind>
+        options={[...(hasTripDates ? [{ key: 'trip' as const, label: 'Trip days' }] : []), { key: 'all', label: 'All time' }, { key: 'custom', label: 'Custom' }]}
+        value={rangeKind}
+        onChange={(k) => {
+          setRangeKind(k);
+          setShowAllDays(false);
+        }}
+      />
+      {rangeKind === 'custom' && (
+        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
+          <View style={{ flex: 1 }}>
+            <Field label="From" placeholder="YYYY-MM-DD" value={from} onChangeText={setFrom} autoCapitalize="none" accessibilityLabel="From date" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field label="To" placeholder="YYYY-MM-DD" value={to} onChangeText={setTo} autoCapitalize="none" accessibilityLabel="To date" />
+          </View>
+        </View>
+      )}
+      {customError && (from.length >= 10 || to.length >= 10) ? <T color={t.danger}>{RANGE_ERROR[customError]}</T> : null}
+      <Card style={{ marginTop: space.md }}>
+        {days.length === 0 ? (
+          <T muted>{rangeKind === 'custom' ? 'Pick a date range to see daily totals.' : 'No spending yet.'}</T>
+        ) : (
+          <>
+            <T variant="small" muted style={{ marginBottom: space.sm }}>
+              {formatMoney(rangeTotal, cur)} over {days.length} {days.length === 1 ? 'day' : 'days'}
+            </T>
+            {visibleDays.map((d, i) => (
+              <View key={d.date} style={{ paddingVertical: 6 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T variant="small">{rangeKind === 'trip' ? `Day ${i + 1} · ${dayLabel(d.date)}` : dayLabel(d.date)}</T>
+                  <T variant="small" muted={d.amountMinor === 0}>
+                    {formatMoney(d.amountMinor, cur)}
+                  </T>
+                </View>
+                <Bar ratio={d.amountMinor / maxDay} style={{ marginTop: 4 }} />
+              </View>
+            ))}
+            {rangeKind === 'all' && days.length > ALL_TIME_VISIBLE_DAYS && (
+              <Pressable accessibilityRole="button" onPress={() => setShowAllDays((v) => !v)} style={{ paddingTop: space.sm }}>
+                <T variant="small" color={t.primary}>
+                  {showAllDays ? 'Show recent days only' : `Show all ${days.length} days`}
+                </T>
+              </Pressable>
+            )}
+          </>
+        )}
+      </Card>
+
+      {/* Your statement */}
+      {mine && (
+        <>
+          <SectionHeader title="Your spending" />
+          <Card>
+            <Statement m={mine} currency={cur} isMe />
+          </Card>
+        </>
+      )}
+
+      {others.length > 0 && (
+        <>
+          <SectionHeader title="Others’ spending" />
+          <Card style={{ paddingVertical: space.xs }}>
+            {others.map((m) => {
+              const open = expanded === m.personId;
+              return (
+                <View key={m.personId} style={{ paddingVertical: space.sm }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                    accessibilityLabel={`${name(m.personId)}, ${memberBalancePhrase(m.finalBalanceMinor, cur, false)}`}
+                    onPress={() => setExpanded(open ? null : m.personId)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}
+                  >
+                    <T variant="h3" style={{ flex: 1 }} numberOfLines={1}>
+                      {m.name}
+                      {m.isMember ? '' : ' (left)'}
+                    </T>
+                    <T color={m.finalBalanceMinor > 0 ? t.owed : m.finalBalanceMinor < 0 ? t.owe : t.settled}>
+                      {memberBalancePhrase(m.finalBalanceMinor, cur, false)}
+                    </T>
+                    <T muted>{open ? '▾' : '▸'}</T>
+                  </Pressable>
+                  {open && (
+                    <View style={{ marginTop: space.sm }}>
+                      <Statement m={m} currency={cur} isMe={false} />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </Card>
+        </>
+      )}
+
+      {/* Categories */}
+      <SectionHeader title="By category" />
+      <Card>
+        {s.byCategory.length === 0 ? (
+          <T muted>No spending yet.</T>
+        ) : (
+          s.byCategory.map((c) => (
+            <View key={c.categoryId} style={{ paddingVertical: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                <T>{c.emoji}</T>
+                <T style={{ flex: 1 }} numberOfLines={1}>
+                  {c.name}
+                </T>
+                <T variant="small" muted>
+                  {s.totalSpendMinor > 0 ? `${Math.round((c.amountMinor / s.totalSpendMinor) * 100)}%` : ''}
+                </T>
+                <T variant="h3">{formatMoney(c.amountMinor, cur)}</T>
+              </View>
+              <Bar ratio={c.amountMinor / maxCat} color={c.color} style={{ marginTop: 4 }} />
+            </View>
+          ))
+        )}
+      </Card>
+
+      {group.type === 'trip' && (
+        <>
+          <SectionHeader title={`Trip checklist · ${data.checklist.size}/${DEFAULT_TRIP_CHECKLIST.length}`} />
+          <Card style={{ paddingVertical: space.sm }}>
+            {DEFAULT_TRIP_CHECKLIST.map((item) => (
+              <CheckRow
+                key={item.id}
+                label={item.label}
+                checked={data.checklist.has(item.id)}
+                onToggle={() => setTripChecklistItem(getDb().db, group.id, item.id, !data.checklist.has(item.id))}
+              />
+            ))}
+          </Card>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** A − B + C − D statement, the parts of one person's balance. */
+function Statement({ m, currency, isMe }: { m: MemberStatement; currency: string; isMe: boolean }) {
+  const t = useTheme();
+  const who = isMe ? 'You' : m.name;
+  const lines: [string, string, number, string][] = [
+    ['A', `${who} paid for the group`, m.paidMinor, '+'],
+    ['B', `${isMe ? 'Your' : `${m.name}’s`} share of expenses`, m.shareMinor, '−'],
+    ['C', `Settle-up payments ${isMe ? 'you' : 'they'} made`, m.settledPaidMinor, '+'],
+    ['D', `Settle-up payments ${isMe ? 'you' : 'they'} received`, m.settledReceivedMinor, '−'],
+  ];
+  return (
+    <View>
+      {lines.map(([k, label, v, sign]) => (
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: space.sm }}>
+          <T variant="caption" muted style={{ width: 16 }}>
+            {k}
+          </T>
+          <T style={{ flex: 1 }} variant="small">
+            {label}
+          </T>
+          <T variant="small" muted={v === 0}>
+            {sign} {formatMoney(v, currency)}
+          </T>
+        </View>
+      ))}
+      <View style={{ height: 1, backgroundColor: t.border, marginVertical: space.sm }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <T variant="h3" style={{ flex: 1 }}>
+          Final balance (A − B + C − D)
+        </T>
+        <Money minor={m.finalBalanceMinor} currency={currency} signed />
+      </View>
+      <T variant="small" muted style={{ marginTop: 2 }}>
+        {who} {memberBalancePhrase(m.finalBalanceMinor, currency, isMe)}
+      </T>
+    </View>
+  );
+}

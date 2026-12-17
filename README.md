@@ -1,0 +1,59 @@
+# Hisaab
+
+A free, offline-first expense tracker and bill splitter. Every feature is unlocked: analytics, multi-payer splits, debt simplification and UPI settle-up. No ads, no subscriptions, and your data stays on your phone unless you choose to sync.
+
+## Quick start
+
+```bash
+npm install
+npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlite is native)
+npm run verify           # typecheck + lint + 39 unit/integration tests
+```
+
+Installable Android APK (cloud build, no Android Studio needed):
+```bash
+npx eas-cli@latest build -p android --profile preview
+```
+
+## What's in M1
+
+Groups, 1:1 friends, personal expenses · equal / exact / % / shares / ± splits · multiple payers · edit, delete and restore with a full audit log · optimal debt simplification · UPI deep-link and cash settle-up · free Insights (spend vs cash-out, categories, 12-month trend, top merchants) · JSON backup.
+
+## Project layout
+
+```
+src/
+  app/            expo-router screens: (tabs)/ index, groups, insights, settings; expense/new; group/[id]; settle; person/[id]
+  domain/         pure TypeScript with no RN imports: money, splits, balances, simplify, upi, categorize
+  db/             schema.ts (Drizzle) → migrations-sql/ (generated) → migrations.ts (bundled)
+    repo/         transactional writes + read models (same code runs on expo-sqlite and better-sqlite3)
+    queries/      analytics SQL
+  hooks/          useDbQuery: reactive reads via useSyncExternalStore
+  ui/             theme + components
+supabase/migrations/   Postgres schema, RLS, integrity triggers, sync RPC, analytics functions (M2 backend)
+test/                  vitest: domain + real-SQLite repository tests
+scripts/               bundle-migrations.mjs, pg-smoke-test.sh
+e2e/web-flow.cjs       Playwright script for the full user flow on Expo web
+docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roadmap
+```
+
+## Scripts
+
+| Command | What |
+|---|---|
+| `npm test` | Domain + database tests (vitest, in-memory SQLite) |
+| `npm run typecheck` / `npm run lint` | `tsc --noEmit` / `expo lint` |
+| `npm run db:generate` | After editing `src/db/schema.ts`: generate SQL migration and re-bundle |
+| `npm run test:pg` | Apply Supabase migrations to a throwaway local Postgres and check RLS, integrity, sync and analytics |
+| `npm run e2e:web` | With `npx expo start --web` running: drive the full flow in Chromium (needs `playwright`) |
+
+### Notes
+- **Web** is a dev and testing target only. expo-sqlite on web needs cross-origin isolation. `metro.config.js` adds the headers to bundles, but the Expo dev server doesn't add them to the HTML document, so the E2E script injects them. Real web hosting must send `COEP: credentialless` and `COOP: same-origin`.
+- Money is always an integer of minor units (paise). Balances are always derived, never stored.
+
+## Docs
+1. [Product research & feature spec](docs/01-product-spec.md)
+2. [Architecture & stack](docs/02-architecture.md)
+3. [Schema & core logic](docs/03-schema-and-logic.md)
+4. [UI/UX blueprint](docs/04-ux-blueprint.md)
+5. [Roadmap](docs/05-roadmap.md)
