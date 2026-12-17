@@ -7,7 +7,7 @@ A free, offline-first expense tracker and bill splitter. Every feature is unlock
 ```bash
 npm install
 npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlite is native)
-npm run verify           # typecheck + lint + 39 unit/integration tests
+npm run verify           # typecheck + lint + 160 unit/integration tests
 ```
 
 Installable Android APK (cloud build, no Android Studio needed):
@@ -15,26 +15,31 @@ Installable Android APK (cloud build, no Android Studio needed):
 npx eas-cli@latest build -p android --profile preview
 ```
 
-## What's in M1
+## What's in it
 
-Groups, 1:1 friends, personal expenses · equal / exact / % / shares / ± splits · multiple payers · edit, delete and restore with a full audit log · optimal debt simplification · UPI deep-link and cash settle-up · free Insights (spend vs cash-out, categories, 12-month trend, top merchants) · JSON backup.
+**M1:** groups, 1:1 friends, personal expenses · equal / exact / % / shares / ± splits · multiple payers · edit, delete and restore with a full audit log · optimal debt simplification · UPI deep-link and cash settle-up · JSON backup.
+
+**M1.5 (Splitkaro parity, everything free):** incomes and money flow · Bills tab (paste bank SMS → drafts, recurring bills/income, auto-categorize rules) · group tabs with Remind, day-wise and A/B/C/D summaries, trip checklist, member management and CSV export · global Balances · Insights with donut, daily bars, 6-month trend, comparisons and forecast · natural-language search · custom categories.
 
 ## Project layout
 
 ```
 src/
-  app/            expo-router screens: (tabs)/ index, groups, insights, settings; expense/new; group/[id]; settle; person/[id]
-  domain/         pure TypeScript with no RN imports: money, splits, balances, simplify, upi, categorize
+  app/            expo-router screens: (tabs)/ index, groups, insights, bills; expense/new; income/new; group/[id]; settle;
+                  person/[id]; balances; search; settings; categories
+  features/group/ group screen tabs (Expenses, Balances, Summary, Settings)
+  domain/         pure TypeScript with no RN imports: money, splits, balances, simplify, upi, categorize, csv, sms,
+                  recurring, rules, search, forecast, remind, trip
   db/             schema.ts (Drizzle) → migrations-sql/ (generated) → migrations.ts (bundled)
     repo/         transactional writes + read models (same code runs on expo-sqlite and better-sqlite3)
-    queries/      analytics SQL
-  hooks/          useDbQuery: reactive reads via useSyncExternalStore
-  ui/             theme + components
+    queries/      analytics, group reports, search
+  hooks/          useDbQuery (useSyncExternalStore), useForegroundJobs (recurring materialization on resume)
+  ui/             theme, components, Segmented, charts/ (react-native-svg donut, bars, line)
 supabase/migrations/   Postgres schema, RLS, integrity triggers, sync RPC, analytics functions (M2 backend)
 test/                  vitest: domain + real-SQLite repository tests
 scripts/               bundle-migrations.mjs, pg-smoke-test.sh
 e2e/web-flow.cjs       Playwright script for the full user flow on Expo web
-docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roadmap
+docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roadmap, Splitkaro parity plan
 ```
 
 ## Scripts
@@ -57,3 +62,4 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 3. [Schema & core logic](docs/03-schema-and-logic.md)
 4. [UI/UX blueprint](docs/04-ux-blueprint.md)
 5. [Roadmap](docs/05-roadmap.md)
+6. [Splitkaro parity plan](docs/06-parity-plan.md)
