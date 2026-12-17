@@ -19,6 +19,11 @@ import { getSelfPersonId, logActivity, type DbOrTx } from './common';
 
 export interface ExpenseDraft {
   id?: string; // present => edit
+  /**
+   * Create (not edit) with this id. Used for recurring occurrences, whose id is derived from
+   * (rule, date) so two devices of the same user converge on ONE expense after sync.
+   */
+  newId?: string;
   groupId: string | null; // null => personal expense
   description: string;
   merchant?: string | null;
@@ -32,6 +37,8 @@ export interface ExpenseDraft {
   splitInputs: SplitInput[];
   /** Set when created by (or linked to) a recurring rule. Omit on edit to keep the current link. */
   recurringRuleId?: string | null;
+  /** Local file URI or sb://receipts/<path>. Omit on edit to keep the current receipt; null removes it. */
+  receiptUri?: string | null;
 }
 
 export interface ExpenseDetail extends Expense {
@@ -66,7 +73,7 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
   const inputById = new Map(draft.splitInputs.map((s) => [s.personId, s.value ?? null]));
 
   const isEdit = !!draft.id;
-  const id = draft.id ?? uuidv7();
+  const id = draft.id ?? draft.newId ?? uuidv7();
   const before = isEdit ? getExpense(db, id) : undefined;
   if (isEdit && !before) return { ok: false, error: { code: 'NOT_FOUND' } };
 
@@ -81,6 +88,7 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
     spentOn: draft.spentOn,
     splitType: draft.splitType,
     ...(draft.recurringRuleId !== undefined ? { recurringRuleId: draft.recurringRuleId } : {}),
+    ...(draft.receiptUri !== undefined ? { receiptUri: draft.receiptUri } : {}),
   };
 
   db.transaction((tx) => {

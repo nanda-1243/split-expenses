@@ -243,6 +243,30 @@ function remindDraft(db: AppDB, rule: RecurringRule, template: RecurringTemplate
   return 1;
 }
 
+/**
+ * Deterministic UUID (RFC 9562 version 8) for one occurrence of a rule. Recurring rules sync to
+ * all of a user's devices; if two phones materialize the same due bill before syncing, they create
+ * the SAME id and sync merges them (LWW) instead of producing a duplicate expense.
+ */
+export function occurrenceId(ruleId: string, date: string): string {
+  const input = `${ruleId}|${date}`;
+  // Four independent 32-bit FNV-1a lanes (different offset bases) give 128 well-mixed bits.
+  const lanes = [0x811c9dc5, 0x050c5d1f, 0x1b873593, 0x7feb352d].map((seed) => {
+    let h = seed >>> 0;
+    for (let i = 0; i < input.length; i++) {
+      h ^= input.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    h ^= h >>> 16;
+    h = Math.imul(h, 0x85ebca6b) >>> 0;
+    h ^= h >>> 13;
+    return h >>> 0;
+  });
+  const hex = lanes.map((n) => n.toString(16).padStart(8, '0')).join('');
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 function materializeOne(db: AppDB, rule: RecurringRule, template: RecurringTemplate, date: string): number {
   if (rule.mode === 'remind') return remindDraft(db, rule, template, date);
   if (template.kind === 'expense') {
@@ -252,7 +276,7 @@ function materializeOne(db: AppDB, rule: RecurringRule, template: RecurringTempl
       .where(and(eq(expenses.recurringRuleId, rule.id), eq(expenses.spentOn, date)))
       .get();
     if (exists) return 0;
-    const res = saveExpense(db, { ...template.draft, spentOn: date, recurringRuleId: rule.id });
+    const res = saveExpense(db, { ...template.draft, newId: occurrenceId(rule.id, date), spentOn: date, recurringRuleId: rule.id });
     // A template can go stale (e.g. a member left the group): ask the user instead of dropping it.
     return res.ok ? 1 : remindDraft(db, rule, template, date);
   }
@@ -263,7 +287,7 @@ function materializeOne(db: AppDB, rule: RecurringRule, template: RecurringTempl
     .get();
   if (exists) return 0;
   try {
-    saveIncome(db, { ...template.income, receivedOn: date, recurringRuleId: rule.id });
+    saveIncome(db, { ...template.income, id: occurrenceId(rule.id, date), receivedOn: date, recurringRuleId: rule.id });
     return 1;
   } catch {
     return remindDraft(db, rule, template, date);
@@ -297,7 +321,7 @@ export function materializeDue(db: AppDB, today: string): number {
     if (!template || dates.length === 0) {
       // Unreadable template or nothing actually due: move the cursor past today so we don't rescan forever.
       db.update(recurringRules)
-        .set({ nextRunOn: nextOccurrenceUnbounded(spec, today), ...touched() })
+        .set({ nextRunOn: nextOccurrenceUnbounded(spec, today), ...touched(), rev: sql`${recurringRules.rev} + 1` })
         .where(eq(recurringRules.id, rule.id))
         .run();
     }

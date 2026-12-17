@@ -1,0 +1,270 @@
+/**
+ * Sync scenarios shared by the FakeTransport suite (test/sync-engine.test.ts) and the real-Postgres
+ * suite (test/sync-pg.test.ts): the same expectations must hold against both servers.
+ */
+import { and, eq, isNull } from 'drizzle-orm';
+import { expect, it } from 'vitest';
+import { listCategories, createCategory } from '../../src/db/repo/categories';
+import { getSelfPersonId } from '../../src/db/repo/common';
+import { deleteExpense, getExpense, saveExpense } from '../../src/db/repo/expenses';
+import { createGroup, getGroup, listGroupMembers, listGroups } from '../../src/db/repo/groups';
+import { groupBalanceView } from '../../src/db/repo/ledger';
+import { updatePerson } from '../../src/db/repo/people';
+import { expenses, groups, people } from '../../src/db/schema';
+import type { AppDB } from '../../src/db/types';
+import { createSyncEngine, pendingCount, type SyncEngineOptions } from '../../src/sync/engine';
+import type { SyncTransport } from '../../src/sync/protocol';
+import { makeDb } from '../helpers';
+
+export interface Backend {
+  newUser(): Promise<string>;
+  transport(uid: string): SyncTransport;
+}
+
+export interface Device {
+  db: AppDB;
+  uid: string;
+  transport: SyncTransport;
+  me(): string;
+  sync(): ReturnType<ReturnType<typeof createSyncEngine>['syncOnce']>;
+}
+
+export function device(backend: Backend, uid: string, opts: Partial<SyncEngineOptions> = {}): Device {
+  const { db } = makeDb();
+  const transport = opts.transport ?? backend.transport(uid);
+  const engine = createSyncEngine({ db, transport, userId: uid, emit: () => undefined, ...opts });
+  return { db, uid, transport, me: () => getSelfPersonId(db), sync: () => engine.syncOnce() };
+}
+
+/** Net balances as plain sorted data, for cross-device equality. */
+export function balances(d: Device, groupId: string) {
+  const g = getGroup(d.db, groupId);
+  if (!g) return null;
+  const v = groupBalanceView(d.db, g);
+  return [...v.net.entries()].map(([cur, m]) => [cur, [...m.entries()].filter(([, n]) => n !== 0).sort()]).sort();
+}
+
+export function liveExpenseIds(d: Device, groupId: string) {
+  return d.db
+    .select({ id: expenses.id })
+    .from(expenses)
+    .where(and(eq(expenses.groupId, groupId), isNull(expenses.deletedAt)))
+    .all()
+    .map((r) => r.id)
+    .sort();
+}
+
+/** Everything that matters about an expense, for equality across devices. */
+export function expenseShape(d: Device, id: string) {
+  const e = getExpense(d.db, id);
+  if (!e) return null;
+  return {
+    description: e.description,
+    amountMinor: e.amountMinor,
+    rev: e.rev,
+    deleted: !!e.deletedAt,
+    categoryId: e.categoryId,
+    payers: [...e.payers].sort((a, b) => a.personId.localeCompare(b.personId)),
+    splits: [...e.splits].map((s) => ({ personId: s.personId, amountMinor: s.amountMinor })).sort((a, b) => a.personId.localeCompare(b.personId)),
+  };
+}
+
+/** A shared trip: Nanda (device A) creates it with placeholder Bob; Bob claims on device B. */
+export async function sharedTrip(backend: Backend) {
+  const a = device(backend, await backend.newUser());
+  const b = device(backend, await backend.newUser());
+  const groupId = createGroup(a.db, { name: 'Goa', type: 'trip', newMembers: [{ displayName: 'Bob' }, { displayName: 'Ravi' }] });
+  const members = listGroupMembers(a.db, groupId);
+  const bob = members.find((m) => m.displayName === 'Bob')!.id;
+  const ravi = members.find((m) => m.displayName === 'Ravi')!.id;
+  await a.sync();
+  await b.sync(); // registers B's own person first: the claim below must merge it
+  const { token } = await a.transport.createInvite(groupId, bob);
+  const claim = await b.transport.claimInvite(token);
+  await b.sync();
+  return { a, b, groupId, bob, ravi, claim };
+}
+
+export function equalExpense(d: Device, groupId: string, payer: string, people3: string[], amount: number, description: string) {
+  const r = saveExpense(d.db, {
+    groupId,
+    description,
+    categoryId: 'cat_food',
+    currency: 'INR',
+    amountMinor: amount,
+    spentOn: '2026-12-10',
+    payers: [{ personId: payer, amountMinor: amount }],
+    splitType: 'equal',
+    splitInputs: people3.map((personId) => ({ personId })),
+  });
+  if (!r.ok) throw new Error(JSON.stringify(r.error));
+  return r.value.id;
+}
+
+export function defineSyncScenarios(getBackend: () => Backend) {
+  it('invite + claim: the placeholder becomes B, both phones see one Bob and identical balances', async () => {
+    const { a, b, groupId, bob, claim } = await sharedTrip(getBackend());
+    expect(claim.person_id).toBe(bob);
+    expect(claim.merged_from).not.toBeNull();
+    expect(b.me()).toBe(bob); // B's self was remapped onto the placeholder
+    expect(listGroups(b.db).map((g) => g.id)).toContain(groupId);
+    const names = (d: Device) => listGroupMembers(d.db, groupId).map((m) => m.displayName).sort();
+    expect(names(b)).toEqual(names(a));
+    expect(names(b).filter((n) => n === 'Bob')).toHaveLength(1);
+    // B's own old person is gone (soft-deleted) and nothing references it.
+    const old = b.db.select().from(people).where(eq(people.id, claim.merged_from!)).get();
+    expect(old?.deletedAt ?? 'missing').not.toBeNull();
+  });
+
+  it('offline creates on both phones converge, with identical balances', async () => {
+    const { a, b, groupId, bob, ravi } = await sharedTrip(getBackend());
+    const e1 = equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 90000, 'Villa');
+    const e2 = equalExpense(b, groupId, bob, [a.me(), bob], 30000, 'Scooter');
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    expect(liveExpenseIds(a, groupId)).toEqual([e1, e2].sort());
+    expect(liveExpenseIds(b, groupId)).toEqual(liveExpenseIds(a, groupId));
+    expect(balances(b, groupId)).toEqual(balances(a, groupId));
+    expect(expenseShape(b, e1)).toEqual(expenseShape(a, e1));
+    // idempotent: another round moves nothing
+    const again = await a.sync();
+    expect(again.pushed).toBe(0);
+    expect(again.pulled).toBe(0);
+    expect(pendingCount(a.db)).toBe(0);
+  });
+
+  it('concurrent edits of one expense end identical on both phones (LWW)', async () => {
+    const { a, b, groupId, bob, ravi } = await sharedTrip(getBackend());
+    const e1 = equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 90000, 'Villa');
+    await a.sync();
+    await b.sync();
+    const base = getExpense(a.db, e1)!;
+    const edit = (d: Device, patch: { amountMinor?: number; description?: string }) => {
+      const cur = getExpense(d.db, e1)!;
+      const amount = patch.amountMinor ?? cur.amountMinor;
+      const r = saveExpense(d.db, {
+        id: e1,
+        groupId,
+        description: patch.description ?? cur.description,
+        categoryId: cur.categoryId,
+        currency: 'INR',
+        amountMinor: amount,
+        spentOn: cur.spentOn,
+        payers: [{ personId: cur.payers[0].personId, amountMinor: amount }],
+        splitType: 'equal',
+        splitInputs: cur.splits.map((s) => ({ personId: s.personId })),
+      });
+      expect(r.ok).toBe(true);
+    };
+    edit(a, { amountMinor: 93000 });
+    edit(b, { description: 'Villa (2 nights)' });
+    await a.sync();
+    const rb = await b.sync();
+    await a.sync();
+    expect(expenseShape(b, e1)).toEqual(expenseShape(a, e1));
+    expect(expenseShape(a, e1)!.rev).toBe(base.rev + 1);
+    // Exactly one of the two edits survived, whole (no field-level mixing).
+    const s = expenseShape(a, e1)!;
+    expect([s.amountMinor === 93000 && s.description === 'Villa', s.amountMinor === 90000 && s.description === 'Villa (2 nights)']).toContain(true);
+    expect(rb.pushed + rb.stale).toBeGreaterThan(0);
+    expect(balances(b, groupId)).toEqual(balances(a, groupId));
+  });
+
+  it('a delete propagates and balances follow', async () => {
+    const { a, b, groupId, bob, ravi } = await sharedTrip(getBackend());
+    const e1 = equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 90000, 'Villa');
+    const e2 = equalExpense(a, groupId, bob, [a.me(), bob], 20000, 'Fuel');
+    await a.sync();
+    await b.sync();
+    deleteExpense(b.db, e2);
+    await b.sync();
+    await a.sync();
+    expect(getExpense(a.db, e2)!.deletedAt).not.toBeNull();
+    expect(liveExpenseIds(a, groupId)).toEqual([e1]);
+    expect(balances(a, groupId)).toEqual(balances(b, groupId));
+  });
+
+  it('a third user sees nothing of the group', async () => {
+    const backend = getBackend();
+    const { a, groupId, bob, ravi } = await sharedTrip(backend);
+    equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 90000, 'Villa');
+    await a.sync();
+    const c = device(backend, await backend.newUser());
+    await c.sync();
+    expect(getGroup(c.db, groupId)).toBeUndefined();
+    expect(c.db.select().from(expenses).all()).toHaveLength(0);
+    expect(c.db.select().from(groups).all()).toHaveLength(0);
+    const names = c.db.select().from(people).all().map((p) => p.displayName);
+    expect(names).not.toContain('Bob');
+    expect(names).not.toContain('Ravi');
+  });
+
+  it('second device of the same account adopts the canonical person and the same ledger', async () => {
+    const backend = getBackend();
+    const { a, groupId, bob, ravi } = await sharedTrip(backend);
+    equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 60000, 'Dinner');
+    await a.sync();
+    const a2 = device(backend, a.uid);
+    const firstSelf = a2.me();
+    const r = await a2.sync();
+    expect(r.remappedSelf).toBe(true);
+    expect(a2.me()).toBe(a.me());
+    expect(a2.db.select().from(people).where(eq(people.id, firstSelf)).get()?.deletedAt).not.toBeNull();
+    expect(balances(a2, groupId)).toEqual(balances(a, groupId));
+    expect(listGroupMembers(a2.db, groupId).map((m) => m.displayName).sort()).toEqual(listGroupMembers(a.db, groupId).map((m) => m.displayName).sort());
+  });
+
+  it("another user's custom category arrives as external: shown on the expense, not offered in pickers", async () => {
+    const { a, b, groupId, bob } = await sharedTrip(getBackend());
+    const cat = createCategory(a.db, { name: 'Beach shacks', icon: '🏖️', color: '#0EA5E9' });
+    const r = saveExpense(a.db, {
+      groupId,
+      description: 'Shack lunch',
+      categoryId: cat,
+      currency: 'INR',
+      amountMinor: 1000,
+      spentOn: '2026-12-11',
+      payers: [{ personId: a.me(), amountMinor: 1000 }],
+      splitType: 'equal',
+      splitInputs: [{ personId: a.me() }, { personId: bob }],
+    });
+    expect(r.ok).toBe(true);
+    await a.sync();
+    await b.sync();
+    expect(getExpense(b.db, r.ok ? r.value.id : '')!.categoryId).toBe(cat);
+    expect(listCategories(b.db).map((c) => c.id)).not.toContain(cat);
+    expect(listCategories(a.db).map((c) => c.id)).toContain(cat);
+    expect(pendingCount(b.db)).toBe(0);
+  });
+
+  it('a refused edit (renaming a co-member who has an account) reverts to the server copy and stops retrying', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(getBackend());
+    await a.sync(); // A learns that Bob is now B's claimed account
+    updatePerson(a.db, bob, { displayName: 'Bobby' });
+    const r1 = await a.sync();
+    expect(r1.rejected).toBe(1);
+    const row = a.db.select().from(people).where(eq(people.id, bob)).get()!;
+    expect(row.displayName).toBe('Bob');
+    expect(row.dirty).toBe(0);
+    const r2 = await a.sync();
+    expect(r2.rejected).toBe(0);
+    expect(pendingCount(a.db)).toBe(0);
+    // B can rename themself; A gets it.
+    updatePerson(b.db, bob, { displayName: 'Bob B' });
+    await b.sync();
+    await a.sync();
+    expect(listGroupMembers(a.db, groupId).map((m) => m.displayName)).toContain('Bob B');
+  });
+
+  it('small pages deliver the same state as one big page', async () => {
+    const backend = getBackend();
+    const { a, groupId, bob, ravi } = await sharedTrip(backend);
+    for (let i = 0; i < 12; i++) equalExpense(a, groupId, i % 2 ? bob : a.me(), [a.me(), bob, ravi], 3000 + i * 100, `Item ${i}`);
+    await a.sync();
+    const a2 = device(backend, a.uid, { pageSize: 3 });
+    await a2.sync();
+    expect(liveExpenseIds(a2, groupId)).toEqual(liveExpenseIds(a, groupId));
+    expect(balances(a2, groupId)).toEqual(balances(a, groupId));
+  });
+}
