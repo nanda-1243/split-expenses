@@ -15,6 +15,16 @@ create function auth.uid() returns uuid language sql stable as
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
+-- Minimal stand-in for Supabase Storage, so the receipts policies are created and exercised.
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id),
+                              name text not null, owner uuid default auth.uid(), unique (bucket_id, name));
+create function storage.foldername(name text) returns text[] language sql immutable as
+  $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+alter table storage.objects enable row level security;
+grant usage on schema storage to authenticated;
+grant select, insert, update, delete on storage.objects to authenticated;
 SQL
 
 for f in supabase/migrations/*.sql; do $PSQL -d "$DB" -f "$f"; done
@@ -23,15 +33,16 @@ $PSQL -d "$DB" <<'SQL'
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant usage on all sequences in schema public to authenticated;
-insert into auth.users values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000b2');
-insert into public.categories (id, name, icon, color, is_system) values ('cat_food','Food','🍽️','#F97316', true);
+insert into auth.users values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000b2'),
+                              ('00000000-0000-0000-0000-0000000000c3');
+insert into public.categories (id, name, icon, color, is_system) values ('cat_food','Food','🍽️','#F97316', true)
+  on conflict (id) do nothing;
 
 -- ===== user A =====
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
-insert into people (id, display_name, user_id) values
-  ('11111111-0000-7000-8000-000000000001', 'Me', auth.uid()),
-  ('11111111-0000-7000-8000-000000000002', 'Asha', null);
+select public.sync_register('{"id":"11111111-0000-7000-8000-000000000001","display_name":"Me"}') ->> 'person_id' as registered;
+insert into people (id, display_name, user_id) values ('11111111-0000-7000-8000-000000000002', 'Asha', null);
 insert into groups (id, name, type) values ('22222222-0000-7000-8000-000000000001', 'Goa', 'trip');
 insert into group_members (id, group_id, person_id) values
   ('33333333-0000-7000-8000-000000000001', '22222222-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001'),
@@ -94,7 +105,8 @@ SQL
 
 # v2 checks: income is private to its owner
 $PSQL -d "$DB" <<'SQL'
-insert into public.categories (id, name, icon, color, is_system, kind) values ('inc_salary','Salary','💼','#16A34A', true, 'income');
+insert into public.categories (id, name, icon, color, is_system, kind) values ('inc_salary','Salary','💼','#16A34A', true, 'income')
+  on conflict (id) do nothing;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
 insert into incomes (id, description, category_id, amount_minor, currency, received_on)
@@ -105,3 +117,274 @@ do $$ begin
 end $$;
 select 'V2 CHECKS PASSED' as result;
 SQL
+
+# ---------------------------------------------------------------------------
+# M2: register, push/pull, RLS isolation, invites + merge, LWW, alias resolution, guards, storage
+# ---------------------------------------------------------------------------
+A=00000000-0000-0000-0000-0000000000a1
+$PSQL -d "$DB" <<'SQL'
+create function pg_temp.check(ok boolean, what text) returns void language plpgsql as
+  $$ begin if ok is not true then raise exception 'CHECK FAILED: %', what; end if; end $$;
+create function pg_temp.eq(actual text, expected text, what text) returns void language plpgsql as
+  $$ begin if actual is distinct from expected then raise exception 'CHECK FAILED: %: got % expected %', what, actual, expected; end if; end $$;
+create function pg_temp.statuses(r jsonb) returns text language sql as
+  $$ select string_agg(x->>'table' || ':' || (x->>'status'), ',' order by ord) from jsonb_array_elements(r->'results') with ordinality t(x, ord) $$;
+create function pg_temp.pulled_ids(p jsonb) returns text[] language sql as
+  $$ select coalesce(array_agg(coalesce(c->'row'->>'id', c->'doc'->'expense'->>'id')), '{}') from jsonb_array_elements(p->'changes') c $$;
+set role authenticated;
+
+-- ===== B: own identity, own group, a personal expense =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.check(public.sync_register('{"id":"bbbbbbbb-0000-7000-8000-000000000001","display_name":"Bee"}')
+  = '{"person_id":"bbbbbbbb-0000-7000-8000-000000000001","remapped":false}'::jsonb, 'B register');
+select pg_temp.eq(pg_temp.statuses(public.sync_push('{
+  "rows": {
+    "groups": [{"id":"22222222-0000-7000-8000-0000000000b1","name":"Bee flat","type":"home","simplify_debts":1,
+                "created_by":"bbbbbbbb-0000-7000-8000-000000000001","rev":1,"updated_at":"2026-12-01T00:00:00Z"}],
+    "group_members": [{"id":"33333333-0000-7000-8000-0000000000b1","group_id":"22222222-0000-7000-8000-0000000000b1",
+                "person_id":"bbbbbbbb-0000-7000-8000-000000000001","role":"admin","rev":1,"updated_at":"2026-12-01T00:00:00Z"}]},
+  "expenses": [{"expense":{"id":"44444444-0000-7000-8000-0000000000b1","group_id":null,"description":"Books","category_id":"cat_shopping",
+                "amount_minor":50000,"currency":"INR","spent_on":"2026-12-01","split_type":"equal","rev":1,"updated_at":"2026-12-01T00:00:00Z",
+                "receipt_uri":"file:///local/should-be-ignored.jpg"},
+                "payers":[{"id":"55555555-0000-7000-8000-0000000000b1","person_id":"bbbbbbbb-0000-7000-8000-000000000001","amount_minor":50000}],
+                "splits":[{"id":"66666666-0000-7000-8000-0000000000b1","person_id":"bbbbbbbb-0000-7000-8000-000000000001","amount_minor":50000,"input_value":null}]}]
+}')), 'groups:applied,group_members:applied,expenses:applied', 'B push');
+
+-- ===== A: canonical identity, a second device remaps =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.check(public.sync_register('{"id":"11111111-0000-7000-8000-000000000001","display_name":"Me"}')->>'remapped' = 'false', 'A register same id');
+select pg_temp.check(public.sync_register('{"id":"11111111-0000-7000-8000-0000000000ff","display_name":"Me on phone 2"}')
+  = '{"person_id":"11111111-0000-7000-8000-000000000001","remapped":true}'::jsonb, 'A second device remaps');
+
+-- A pushes a group with placeholder Asha2 (+ a forged user_id that must be ignored), an expense,
+-- one row RLS must reject (settlement in B's group), one FK failure, one integrity failure, and a system category edit.
+select pg_temp.eq(pg_temp.statuses(public.sync_push('{
+  "rows": {
+    "people": [{"id":"11111111-0000-7000-8000-000000000003","display_name":"Asha2","user_id":"00000000-0000-0000-0000-0000000000b2","rev":1,"updated_at":"2026-12-02T00:00:00Z"},
+               {"id":"11111111-0000-7000-8000-000000000004","display_name":"Ravi2","rev":1,"updated_at":"2026-12-02T00:00:00Z"}],
+    "groups": [{"id":"22222222-0000-7000-8000-000000000002","name":"Kerala","type":"trip","simplify_debts":true,"start_on":"2026-12-01","end_on":"2026-12-05","rev":1,"updated_at":"2026-12-02T00:00:00Z"}],
+    "group_members": [
+      {"id":"33333333-0000-7000-8000-000000000003","group_id":"22222222-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000001","rev":1,"updated_at":"2026-12-02T00:00:00Z"},
+      {"id":"33333333-0000-7000-8000-000000000004","group_id":"22222222-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000003","rev":1,"updated_at":"2026-12-02T00:00:00Z"},
+      {"id":"33333333-0000-7000-8000-000000000005","group_id":"22222222-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000004","rev":1,"updated_at":"2026-12-02T00:00:00Z"}],
+    "categories": [{"id":"cat_food","name":"Hacked","icon":"x","color":"#000000","is_system":true,"rev":99,"updated_at":"2030-01-01T00:00:00Z"}],
+    "recurring_rules": [{"id":"88888888-0000-7000-8000-000000000001","kind":"expense","mode":"remind","template_json":"{\"kind\":\"expense\",\"draft\":{\"description\":\"Rent\"}}",
+                         "freq":"monthly","interval":1,"starts_on":"2026-12-01","next_run_on":"2027-01-01","rev":1,"updated_at":"2026-12-02T00:00:00Z"}],
+    "settlements": [{"id":"99999999-0000-7000-8000-000000000001","group_id":"22222222-0000-7000-8000-0000000000b1","from_person_id":"11111111-0000-7000-8000-000000000001",
+                     "to_person_id":"bbbbbbbb-0000-7000-8000-000000000001","amount_minor":100,"currency":"INR","settled_on":"2026-12-02","rev":1,"updated_at":"2026-12-02T00:00:00Z"}],
+    "incomes": [{"id":"77777777-0000-7000-8000-000000000002","description":"Bad","category_id":"inc_nope","amount_minor":1,"currency":"INR","received_on":"2026-12-02","rev":1,"updated_at":"2026-12-02T00:00:00Z"}],
+    "activity_log": [{"id":"aaaaaaaa-0000-7000-8000-000000000001","entity_type":"group","entity_id":"22222222-0000-7000-8000-000000000002","group_id":"22222222-0000-7000-8000-000000000002",
+                      "action":"create","summary":"Created group","before_json":null,"after_json":"{\"name\":\"Kerala\"}","created_at":"2026-12-02T00:00:00Z"}]},
+  "expenses": [
+    {"expense":{"id":"44444444-0000-7000-8000-000000000002","group_id":"22222222-0000-7000-8000-000000000002","description":"Houseboat","category_id":"cat_travel",
+                "amount_minor":200000,"currency":"INR","spent_on":"2026-12-02","split_type":"equal","rev":1,"updated_at":"2026-12-02T00:00:00Z"},
+     "payers":[{"id":"55555555-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":200000}],
+     "splits":[{"id":"66666666-0000-7000-8000-000000000012","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":100000,"input_value":null},
+               {"id":"66666666-0000-7000-8000-000000000013","person_id":"11111111-0000-7000-8000-000000000003","amount_minor":100000,"input_value":null}]},
+    {"expense":{"id":"44444444-0000-7000-8000-000000000003","group_id":"22222222-0000-7000-8000-000000000002","description":"Bad sums","category_id":"cat_food",
+                "amount_minor":1000,"currency":"INR","spent_on":"2026-12-02","split_type":"equal","rev":1,"updated_at":"2026-12-02T00:00:00Z"},
+     "payers":[{"id":"55555555-0000-7000-8000-000000000003","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":1000}],
+     "splits":[{"id":"66666666-0000-7000-8000-000000000014","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":999,"input_value":null}]}]
+}')), 'people:applied,people:applied,groups:applied,group_members:applied,group_members:applied,group_members:applied,categories:stale,recurring_rules:applied,settlements:rejected,incomes:rejected,activity_log:applied,expenses:applied,expenses:rejected',
+  'A push: per-item statuses');
+
+select pg_temp.check((select user_id is null from people where id = '11111111-0000-7000-8000-000000000003'), 'forged user_id ignored');
+select pg_temp.check((select name = 'Food & Dining' and is_system from categories where id = 'cat_food'), 'system category untouched');
+select pg_temp.check((select jsonb_typeof(template) = 'object' and template->'draft'->>'description' = 'Rent'
+                        from recurring_rules where id = '88888888-0000-7000-8000-000000000001'), 'template_json string stored as jsonb');
+select pg_temp.check((select after_json->>'name' = 'Kerala' from activity_log where id = 'aaaaaaaa-0000-7000-8000-000000000001'), 'activity json parsed');
+select pg_temp.eq(pg_temp.statuses(public.sync_push('{"rows":{"activity_log":[{"id":"aaaaaaaa-0000-7000-8000-000000000001","entity_type":"group",
+  "entity_id":"x","action":"create","summary":"dup","created_at":"2026-12-02T00:00:00Z"}]},"expenses":[]}')), 'activity_log:stale', 'activity append-only');
+select pg_temp.check(not exists (select 1 from expenses where id = '44444444-0000-7000-8000-000000000003'), 'integrity reject rolled back');
+
+-- Direct table access can't forge identity.
+do $$ begin
+  begin
+    update people set user_id = auth.uid() where id = '11111111-0000-7000-8000-000000000004';
+    raise exception 'guard missing: user_id update';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into people (id, display_name, user_id) values (gen_random_uuid(), 'Fake', '00000000-0000-0000-0000-0000000000b2');
+    raise exception 'guard missing: user_id insert';
+  exception when insufficient_privilege then null; end;
+  begin
+    update groups set owner_user_id = '00000000-0000-0000-0000-0000000000b2' where id = '22222222-0000-7000-8000-000000000002';
+    raise exception 'guard missing: owner change';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- Pull shape, pagination and stripping.
+do $$
+declare p jsonb; cur bigint := 0; total int := 0; pages int := 0; one jsonb := public.sync_pull(0, 5000);
+begin
+  perform pg_temp.check(not (one->'changes'->0->'row' ? 'server_txid'), 'server_txid stripped');
+  perform pg_temp.check(one->>'has_more' = 'false', 'single page complete');
+  perform pg_temp.check((select bool_and(c ? 'doc' and jsonb_array_length(c->'doc'->'splits') > 0) from jsonb_array_elements(one->'changes') c
+                          where c->>'table' = 'expenses' and c->'doc'->'expense'->>'deleted_at' is null), 'expense docs carry children');
+  loop
+    p := public.sync_pull(cur, 3);
+    total := total + jsonb_array_length(p->'changes') + jsonb_array_length(p->'aliases');
+    pages := pages + 1;
+    perform pg_temp.check((p->>'next_cursor')::bigint >= cur, 'cursor monotonic');
+    cur := (p->>'next_cursor')::bigint;
+    exit when p->>'has_more' = 'false' or pages > 100;
+  end loop;
+  perform pg_temp.check(total = jsonb_array_length(one->'changes') + jsonb_array_length(one->'aliases'), 'pagination sees every item exactly once');
+end $$;
+
+-- Invites
+select pg_temp.check(true, 'start invites');
+do $$ begin
+  perform public.create_invite('22222222-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000001');
+  raise exception 'invite for a claimed person allowed';
+exception when invalid_parameter_value then null; end $$;
+select public.create_invite('22222222-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000003') ->> 'token' as tok \gset
+select public.create_invite('22222222-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000004') ->> 'token' as tok_ravi \gset
+select pg_temp.check(length(:'tok') >= 40 and :'tok' ~ '^[A-Za-z0-9_-]+$', 'token is base64url');
+select pg_temp.check((select count(*) from invites) = 0, 'invites hidden from clients');
+
+-- ===== B can't see A's group yet, can't invite into it =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.check(not ('22222222-0000-7000-8000-000000000002' = any (pg_temp.pulled_ids(public.sync_pull(0))))
+                 and not ('44444444-0000-7000-8000-000000000002' = any (pg_temp.pulled_ids(public.sync_pull(0)))), 'B isolated before invite');
+do $$ begin
+  perform public.create_invite('22222222-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000004');
+  raise exception 'non-member created an invite';
+exception when insufficient_privilege then null; end $$;
+
+-- ===== C: bogus token =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+do $$ begin
+  perform public.claim_invite('not-a-token');
+  raise exception 'bogus token accepted';
+exception when invalid_parameter_value then null; end $$;
+
+-- ===== B claims Asha2: B's existing identity merges into the placeholder =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select pg_temp.check(public.claim_invite(:'tok') = '{"group_id":"22222222-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000003",
+  "merged_from":"bbbbbbbb-0000-7000-8000-000000000001"}'::jsonb, 'claim merges B');
+select pg_temp.check((public.claim_invite(:'tok')->>'merged_from') is null, 'claim is idempotent for the same account');
+select pg_temp.check(array(select public.my_person_ids()) = array['11111111-0000-7000-8000-000000000003'::uuid], 'B has one identity');
+select pg_temp.check((select person_id = '11111111-0000-7000-8000-000000000003' from expense_payers where id = '55555555-0000-7000-8000-0000000000b1'), 'B personal payer repointed');
+select pg_temp.check((select person_id = '11111111-0000-7000-8000-000000000003' from expense_splits where id = '66666666-0000-7000-8000-0000000000b1'), 'B personal split repointed');
+select pg_temp.check((select person_id = '11111111-0000-7000-8000-000000000003' from group_members where id = '33333333-0000-7000-8000-0000000000b1'), 'B membership repointed');
+select public.sync_pull(0) as bpull \gset
+select pg_temp.check('22222222-0000-7000-8000-000000000002' = any (pg_temp.pulled_ids(:'bpull')), 'B pulls the group after claiming');
+select pg_temp.check('44444444-0000-7000-8000-000000000002' = any (pg_temp.pulled_ids(:'bpull')), 'B pulls the shared expense');
+select pg_temp.check((:'bpull'::jsonb)->'aliases' @> '[{"old_id":"bbbbbbbb-0000-7000-8000-000000000001","new_id":"11111111-0000-7000-8000-000000000003"}]', 'B receives alias');
+select pg_temp.check((select bool_and((a->>'server_seq')::bigint < (c->>'server_seq')::bigint)
+                        from jsonb_array_elements((:'bpull'::jsonb)->'aliases') a,
+                             jsonb_array_elements((:'bpull'::jsonb)->'changes') c
+                       where c->'doc'->'expense'->>'id' = '44444444-0000-7000-8000-0000000000b1'), 'alias precedes repointed aggregates');
+
+-- ===== C: used + expired tokens =====
+select set_config('hisaab.tok', :'tok', false), set_config('hisaab.tok_ravi', :'tok_ravi', false);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+do $$ begin
+  perform public.claim_invite(current_setting('hisaab.tok'));
+  raise exception 'reused token accepted';
+exception when invalid_parameter_value then
+  if sqlerrm <> 'invite_used' then raise; end if;
+end $$;
+reset role;
+update invites set expires_at = now() - interval '1 minute' where person_id = '11111111-0000-7000-8000-000000000004';
+set role authenticated;
+do $$ begin
+  perform public.claim_invite(current_setting('hisaab.tok_ravi'));
+  raise exception 'expired token accepted';
+exception when invalid_parameter_value then
+  if sqlerrm <> 'invite_expired' then raise; end if;
+end $$;
+select pg_temp.check(not ('22222222-0000-7000-8000-000000000002' = any (pg_temp.pulled_ids(public.sync_pull(0)))), 'C still isolated');
+
+-- ===== Last-writer-wins on a shared expense =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.eq(pg_temp.statuses(public.sync_push('{"rows":{},"expenses":[
+  {"expense":{"id":"44444444-0000-7000-8000-000000000002","group_id":"22222222-0000-7000-8000-000000000002","description":"Houseboat (A edit)","category_id":"cat_travel",
+              "amount_minor":200000,"currency":"INR","spent_on":"2026-12-02","split_type":"equal","rev":2,"updated_at":"2026-12-03T10:00:00Z"},
+   "payers":[{"id":"55555555-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":200000}],
+   "splits":[{"id":"66666666-0000-7000-8000-000000000012","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":100000,"input_value":null},
+             {"id":"66666666-0000-7000-8000-000000000013","person_id":"11111111-0000-7000-8000-000000000003","amount_minor":100000,"input_value":null}]}]}')), 'expenses:applied', 'A edit applied');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+-- Same rev, older timestamp: loses, and is audited.
+select pg_temp.eq(pg_temp.statuses(public.sync_push('{"rows":{},"expenses":[
+  {"expense":{"id":"44444444-0000-7000-8000-000000000002","group_id":"22222222-0000-7000-8000-000000000002","description":"Houseboat (B edit)","category_id":"cat_travel",
+              "amount_minor":200000,"currency":"INR","spent_on":"2026-12-02","split_type":"equal","rev":2,"updated_at":"2026-12-03T09:00:00Z"},
+   "payers":[{"id":"55555555-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":200000}],
+   "splits":[{"id":"66666666-0000-7000-8000-000000000012","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":100000,"input_value":null},
+             {"id":"66666666-0000-7000-8000-000000000013","person_id":"11111111-0000-7000-8000-000000000003","amount_minor":100000,"input_value":null}]}]}')), 'expenses:stale', 'B older edit is stale');
+select pg_temp.check((select description = 'Houseboat (A edit)' from expenses where id = '44444444-0000-7000-8000-000000000002'), 'server copy kept');
+select pg_temp.check((select count(*) = 1 from activity_log where entity_id = '44444444-0000-7000-8000-000000000002' and summary like 'Concurrent edit%'), 'stale edit audited');
+
+-- A client that hasn't pulled the merge yet pushes B's OLD person id: it's resolved, and the
+-- duplicate it creates (old id + placeholder in one split) is folded into one row.
+select pg_temp.eq(pg_temp.statuses(public.sync_push('{"rows":{
+    "settlements":[{"id":"99999999-0000-7000-8000-000000000002","group_id":"22222222-0000-7000-8000-000000000002",
+                    "from_person_id":"bbbbbbbb-0000-7000-8000-000000000001","to_person_id":"11111111-0000-7000-8000-000000000001",
+                    "amount_minor":100000,"currency":"INR","settled_on":"2026-12-04","method":"upi","rev":1,"updated_at":"2026-12-04T00:00:00Z"}]},
+  "expenses":[
+  {"expense":{"id":"44444444-0000-7000-8000-000000000002","group_id":"22222222-0000-7000-8000-000000000002","description":"Houseboat (B v3)","category_id":"cat_travel",
+              "amount_minor":200000,"currency":"INR","spent_on":"2026-12-02","split_type":"shares","rev":3,"updated_at":"2026-12-03T11:00:00Z"},
+   "payers":[{"id":"55555555-0000-7000-8000-000000000002","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":200000}],
+   "splits":[{"id":"66666666-0000-7000-8000-000000000012","person_id":"11111111-0000-7000-8000-000000000001","amount_minor":100000,"input_value":1},
+             {"id":"66666666-0000-7000-8000-000000000013","person_id":"11111111-0000-7000-8000-000000000003","amount_minor":50000,"input_value":0.5},
+             {"id":"66666666-0000-7000-8000-000000000015","person_id":"bbbbbbbb-0000-7000-8000-000000000001","amount_minor":50000,"input_value":0.5}]}]}')), 'settlements:applied,expenses:applied', 'B v3 with stale person id');
+select pg_temp.check((select from_person_id = '11111111-0000-7000-8000-000000000003' from settlements where id = '99999999-0000-7000-8000-000000000002'), 'settlement person resolved');
+select pg_temp.check((select count(*) = 2 and sum(amount_minor) = 200000
+                        and bool_and(person_id <> 'bbbbbbbb-0000-7000-8000-000000000001')
+                        and max(input_value) filter (where person_id = '11111111-0000-7000-8000-000000000003') = 1
+                        from expense_splits where expense_id = '44444444-0000-7000-8000-000000000002'), 'stale id folded into placeholder split');
+
+-- ===== Storage: receipts follow group membership =====
+insert into storage.objects (bucket_id, name) values ('receipts', '22222222-0000-7000-8000-000000000002/44444444-0000-7000-8000-000000000002.jpg');
+insert into storage.objects (bucket_id, name) values ('receipts', 'personal-00000000-0000-0000-0000-0000000000b2/44444444-0000-7000-8000-0000000000b1.jpg');
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('receipts', 'personal-00000000-0000-0000-0000-0000000000a1/x.jpg');
+  raise exception 'wrote into another user''s personal folder';
+exception when insufficient_privilege then null; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.check((select count(*) = 1 from storage.objects), 'A sees the group receipt only');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c3';
+select pg_temp.check((select count(*) = 0 from storage.objects), 'C sees no receipts');
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('receipts', '22222222-0000-7000-8000-000000000002/evil.jpg');
+  raise exception 'non-member wrote a group receipt';
+exception when insufficient_privilege then null; end $$;
+
+-- ===== A sees the merge too =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.check(public.sync_pull(0)->'aliases' @> '[{"old_id":"bbbbbbbb-0000-7000-8000-000000000001"}]', 'co-member receives alias');
+select pg_temp.check((select user_id = '00000000-0000-0000-0000-0000000000b2' from people where id = '11111111-0000-7000-8000-000000000003'), 'placeholder claimed');
+select pg_temp.check((select count(*) = 1 from categories where id = 'cat_food'), 'categories visible');
+SQL
+
+# ---- Gap safety: a row committed by a LATER transaction must not be returned while an
+#      EARLIER transaction (lower server_seq) is still open, or the cursor would skip it.
+SUB="set role authenticated; set request.jwt.claim.sub = '$A';"
+psql -X -q -d "$DB" -c "begin; $SUB insert into groups (id, name) values ('22222222-0000-7000-8000-00000000000a', 'Slow tx'); select pg_sleep(3); commit;" >/dev/null &
+SLOW=$!
+sleep 1
+$PSQL -d "$DB" <<SQL
+$SUB
+insert into groups (id, name) values ('22222222-0000-7000-8000-00000000000b', 'Fast tx');
+do \$\$
+declare ids text[] := (select array_agg(c->'row'->>'id') from jsonb_array_elements(public.sync_pull(0)->'changes') c);
+begin
+  if '22222222-0000-7000-8000-00000000000a' = any (ids) then raise exception 'uncommitted row pulled'; end if;
+  if '22222222-0000-7000-8000-00000000000b' = any (ids) then raise exception 'row past an in-flight transaction pulled (cursor gap)'; end if;
+end \$\$;
+SQL
+wait $SLOW
+$PSQL -d "$DB" <<SQL
+$SUB
+do \$\$
+declare ids text[] := (select array_agg(c->'row'->>'id') from jsonb_array_elements(public.sync_pull(0)->'changes') c);
+begin
+  if not ('22222222-0000-7000-8000-00000000000a' = any (ids) and '22222222-0000-7000-8000-00000000000b' = any (ids)) then
+    raise exception 'rows missing after the slow transaction committed';
+  end if;
+end \$\$;
+select 'M2 CHECKS PASSED' as result;
+SQL
+

@@ -52,6 +52,7 @@
     "lint": "expo lint",
     "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.mjs",
     "test:pg": "bash scripts/pg-smoke-test.sh",
+    "test:sync": "bash scripts/pg-sync-db.sh && HISAAB_PG_URL=postgresql:///hisaab_sync_test?host=/var/run/postgresql vitest run test/sync-pg.test.ts",
     "e2e:web": "node e2e/web-flow.cjs",
     "verify": "npm run typecheck && npm run lint && npm test"
   },
