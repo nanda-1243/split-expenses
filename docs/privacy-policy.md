@@ -84,4 +84,4 @@ If this policy changes, the new version is published at this address and the dat
 
 ## 10. Contact
 
-Questions or deletion requests: **<contact email>**
+Questions or deletion requests: **nandagopal1000gb@gmail.com**

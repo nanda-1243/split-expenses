@@ -55,7 +55,7 @@ Made for India, useful everywhere.
 **Tags** (choose up to 5 in the Console): Budgeting, Personal finance, Expense tracker, Bill splitting, Money management
 
 ## Contact details (required)
-- Email: `<contact email>`
+- Email: `nandagopal1000gb@gmail.com`
 - Website (optional): `https://github.com/nanda-1243/split-expenses`
 - Privacy policy: `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`
 

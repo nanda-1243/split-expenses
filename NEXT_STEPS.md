@@ -74,7 +74,7 @@ Play Console → *Create app*:
 ## 6. App content (Policy → App content), required before testers outside internal
 
 - [ ] **Privacy policy URL:** `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`.
-      First replace every `<contact email>` in `docs/privacy-policy.md` and `docs/play/listing.md` with a real address, then commit.
+  - [x] Contact email filled in `docs/privacy-policy.md` and `docs/play/listing.md`.
 - [ ] **Ads:** No.
 - [ ] **App access:** all functionality is available without special access (no login needed).
 - [ ] **Content rating:** questionnaire → category *Utility / productivity*, every answer "No" → rating *Everyone / 3+*.
