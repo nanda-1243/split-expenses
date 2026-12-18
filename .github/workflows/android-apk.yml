@@ -111,12 +111,13 @@ jobs:
           echo "autocapture=$BASE-autocapture.apk" >> "$GITHUB_OUTPUT"
           echo "sha_standard=$(sha256sum "$BASE.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "sha_autocapture=$(sha256sum "$BASE-autocapture.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "smoke=$(cat out/smoke/smoke-result.txt 2>/dev/null || echo 'not run')" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Hisaab APK build ${{ github.run_number }}
+          name: Hisaab APK build ${{ github.run_number }}${{ startsWith(steps.apk.outputs.smoke, 'ALIVE') && '' || ' (smoke test FAILED, do not install)' }}
           prerelease: true
           files: |
             ${{ steps.apk.outputs.standard }}
@@ -135,4 +136,4 @@ jobs:
 
             Everything works offline. Sync is off in these builds (no Supabase keys are bundled).
 
-            Emulator smoke test (Android 14 x86_64): see `smoke-result.txt`; logcat in `smoke-logcat.txt`.
+            **Emulator smoke test (Android 14 x86_64): ${{ steps.apk.outputs.smoke }}**. Evidence: `smoke-result.txt`, `smoke-errors.txt`, `smoke-logcat.txt`, `smoke-screen.png`.

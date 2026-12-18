@@ -54,6 +54,16 @@
         {
           "faceIDPermission": "Hisaab uses Face ID to unlock your ledger."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "# Room databases are created by reflection (WorkManager's WorkDatabase_Impl crashed at startup when R8 removed its constructor).\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.** { *; }"
+          }
+        }
       ]
     ],
     "scheme": "hisaab"
