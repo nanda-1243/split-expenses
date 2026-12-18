@@ -7,9 +7,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../features/notifications/backgroundTask';
 import { initDb, isDbReady } from '../db/client';
 import { useAutocapture } from '../features/autocapture/native';
+import { useSmsCapture } from '../features/smscapture/native';
 import { CrashScreen } from '../features/diagnostics/CrashScreen';
 import { AppLockGate } from '../features/lock/AppLockGate';
 import { useOnboardingRedirect } from '../features/onboarding/useOnboardingRedirect';
+import { useShareIntent } from '../features/share/useShareIntent';
 import { useForegroundJobs } from '../hooks/useForegroundJobs';
 import { checkpoint } from '../lib/logger';
 import { useReducedMotion } from '../lib/motion';
@@ -37,7 +39,9 @@ export default function RootLayout() {
   const reducedMotion = useReducedMotion();
   useForegroundJobs();
   useAutocapture(); // Android: drain captured payment notifications on start and on resume
+  useSmsCapture(); // Android Play build: bank SMS → Bills inbox
   useOnboardingRedirect(ready);
+  useShareIntent(ready); // Android: text shared into Hisaab becomes a Bills inbox draft
   useEffect(() => {
     if (!ready)
       initDb().then(
@@ -97,7 +101,9 @@ export default function RootLayout() {
           <Stack.Screen name="statement" options={{ title: 'Statement' }} />
           <Stack.Screen name="security" options={{ title: 'Privacy & security' }} />
           <Stack.Screen name="autocapture" options={{ title: 'Auto-capture' }} />
+          <Stack.Screen name="sms-capture" options={{ title: 'Bank SMS' }} />
           <Stack.Screen name="import" options={{ title: 'Import expenses' }} />
+          <Stack.Screen name="shared" options={{ title: 'Shared to Hisaab' }} />
         </Stack>
       </AppLockGate>
     </SafeAreaProvider>

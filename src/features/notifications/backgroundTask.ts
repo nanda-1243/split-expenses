@@ -16,6 +16,7 @@ import { getDb } from '../../db/client';
 import { runStartupJobs } from '../../db/jobs';
 import { todayIso } from '../../lib/dates';
 import { runAutocapture } from '../autocapture/native';
+import { runSmsCapture } from '../smscapture/native';
 import { DAILY_TASK } from './backgroundRegistration';
 import { syncScheduledNotifications } from './service';
 
@@ -25,6 +26,7 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(DAILY_TASK)) {
       const { db } = getDb(); // first open also runs startup jobs; running them again is a no-op
       runStartupJobs(db, todayIso());
       runAutocapture(db); // drain captured payment notifications into the Bills inbox (Android)
+      runSmsCapture(db); // drain bank SMS received while the app was closed (Play build)
       await syncScheduledNotifications();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch (e) {

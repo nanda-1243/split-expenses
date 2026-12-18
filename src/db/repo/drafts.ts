@@ -86,7 +86,8 @@ export function ingestSmsText(db: AppDB, text: string, today: string, source: 'p
         .find((d) => {
           try {
             const p = d.payloadJson ? (JSON.parse(d.payloadJson) as { via?: string; pairedWith?: string[] }) : {};
-            return p.via === 'notification' && !p.pairedWith?.length;
+            // Captured automatically (payment-app notification or bank SMS) or shared into Hisaab.
+            return (p.via === 'notification' || p.via === 'sms' || p.via === 'share') && !p.pairedWith?.length;
           } catch {
             return false;
           }

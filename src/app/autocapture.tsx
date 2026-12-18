@@ -126,6 +126,16 @@ export default function AutocaptureScreen() {
         </T>
       </Card>
 
+      <SectionHeader title="Bank messages too" />
+      <Card style={{ paddingVertical: 0 }}>
+        <Row
+          title="Bank SMS"
+          subtitle="Read your bank’s transaction texts directly, including the last 90 days"
+          onPress={() => router.push('/sms-capture')}
+          right={<T muted>›</T>}
+        />
+      </Card>
+
       {__DEV__ ? (
         <Button title="Simulate a notification" variant="ghost" onPress={simulate} style={{ marginTop: space.md }} />
       ) : null}

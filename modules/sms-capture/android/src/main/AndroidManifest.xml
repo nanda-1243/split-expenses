@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!--
+    Bank / UPI transaction SMS → Bills inbox drafts. Only in the Play build (the standard APK
+    excludes this module: Play Protect blocks sideloaded apps that ask for SMS access).
+    Both permissions are runtime permissions: nothing is read until the user allows it on the
+    "Bank SMS" screen. Messages are filtered on the phone (bank sender + amount + debit/credit
+    wording, OTPs dropped) and never leave it.
+  -->
+  <uses-permission android:name="android.permission.READ_SMS" />
+  <uses-permission android:name="android.permission.RECEIVE_SMS" />
+  <application>
+    <receiver
+      android:name="expo.modules.smscapture.SmsReceiver"
+      android:exported="true"
+      android:permission="android.permission.BROADCAST_SMS">
+      <intent-filter>
+        <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

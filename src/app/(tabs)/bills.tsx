@@ -149,7 +149,7 @@ function DraftCard({ d, onDismiss }: { d: DraftListItem; onDismiss: () => void }
   const meta = [
     prettyDate(d.occurredOn),
     d.account ? `A/c ••${d.account}` : null,
-    d.source === 'recurring' ? '🔁 Recurring' : '✉️ SMS',
+    draftSourceLabel(d),
     d.reference ? `Ref ${d.reference}` : null,
   ].filter(Boolean);
 
@@ -399,4 +399,18 @@ function RuleRow({ rule, category, group }: { rule: Rule; category?: Category; g
       </View>
     </Card>
   );
+}
+
+/** Where a draft came from, for its card: recurring rule, share, payment-app notification or SMS. */
+function draftSourceLabel(d: DraftListItem): string {
+  if (d.source === 'recurring') return '🔁 Recurring';
+  if (d.source === 'share') return '📤 Shared';
+  try {
+    const p = d.payloadJson ? (JSON.parse(d.payloadJson) as { via?: string; app?: string; sender?: string }) : {};
+    if (p.via === 'notification') return `🔔 ${p.app ?? 'Notification'}`;
+    if (p.via === 'sms') return `📩 Bank SMS${p.sender ? ` (${p.sender})` : ''}`;
+  } catch {
+    // Old or hand-edited payloads: fall through to the plain label.
+  }
+  return '✉️ SMS';
 }
