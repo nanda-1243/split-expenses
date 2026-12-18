@@ -1,10 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { getDb } from '../../db/client';
 import { getPerson, updatePerson } from '../../db/repo/people';
 import { isValidVpa } from '../../domain/upi';
 import { Button, Field, Screen, T } from '../../ui/components';
 import { space, useTheme } from '../../ui/theme';
+import { goBack } from '../../lib/nav';
 
 export default function EditPerson() {
   const t = useTheme();
@@ -28,7 +29,7 @@ export default function EditPerson() {
         style={{ marginTop: space.lg }}
         onPress={() => {
           updatePerson(getDb().db, id, { displayName: name, upiVpa: upi || null, phone: phone || null });
-          router.back();
+          goBack();
         }}
       />
     </Screen>

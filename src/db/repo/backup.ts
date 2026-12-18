@@ -30,6 +30,7 @@ export function exportBackup(db: AppDB) {
     incomes: db.select().from(schema.incomes).all(),
     recurringRules: db.select().from(schema.recurringRules).all(),
     rules: db.select().from(schema.rules).all(),
+    budgets: db.select().from(schema.budgets).all(),
     drafts: db
       .select()
       .from(schema.drafts)

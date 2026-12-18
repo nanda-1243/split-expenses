@@ -20,6 +20,7 @@ import { todayIso } from '../../lib/dates';
 import { Avatar, Button, Card, Chip, Field, Row, SectionHeader, T } from '../../ui/components';
 import { space, useTheme } from '../../ui/theme';
 import { confirmAction, SmallButton, type GroupCtx } from './shared';
+import { GroupCurrencyRow } from './GroupCurrencyRow';
 import { inviteMessage } from '../sync/inviteText';
 import { useAuth } from '../../sync/auth';
 import { getTransport } from '../../sync/index';
@@ -311,6 +312,7 @@ function DetailsForm({ ctx, saved, onSaved, onEdit }: { ctx: GroupCtx; saved: bo
             </View>
           </View>
         )}
+        <GroupCurrencyRow group={group} />
         {error ? <T color={t.danger}>{error}</T> : null}
         {saved && !dirty ? <T color={t.owed}>Saved ✓</T> : null}
         <Button title="Save details" disabled={!dirty} onPress={save} style={{ marginTop: space.sm }} />

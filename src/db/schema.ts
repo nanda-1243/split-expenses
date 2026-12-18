@@ -10,7 +10,7 @@
  *  - sync columns: rev (bumped per edit), dirty (1 = needs push), server_seq
  */
 import { sql } from 'drizzle-orm';
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const syncColumns = {
   createdAt: text('created_at').notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
@@ -96,7 +96,11 @@ export const expenses = sqliteTable(
     categoryId: text('category_id').notNull().references(() => categories.id),
     amountMinor: integer('amount_minor').notNull(),
     currency: text('currency').notNull(),
-    /** Snapshot at entry time; analytics convert with this, never with today's rate. */
+    /**
+     * Snapshot at entry time; analytics convert with this, never with today's rate.
+     * A MINOR-unit factor: base minor units per one minor unit of `currency`
+     * (= major rate × 10^(exp(base) − exp(currency)); see domain/fx.ts).
+     */
     fxRateToBase: real('fx_rate_to_base').notNull().default(1),
     baseCurrency: text('base_currency').notNull().default('INR'),
     spentOn: text('spent_on').notNull(), // YYYY-MM-DD
@@ -110,6 +114,8 @@ export const expenses = sqliteTable(
     index('expenses_group_date_idx').on(t.groupId, t.spentOn),
     index('expenses_date_idx').on(t.spentOn),
     index('expenses_category_idx').on(t.categoryId),
+    // Lets the payer/split joins check liveness and group without touching the table rows.
+    index('expenses_id_live_cover_idx').on(t.id, t.deletedAt, t.groupId, t.currency),
   ],
 );
 
@@ -122,7 +128,15 @@ export const expensePayers = sqliteTable(
     personId: text('person_id').notNull().references(() => people.id),
     amountMinor: integer('amount_minor').notNull(),
   },
-  (t) => [index('expense_payers_expense_idx').on(t.expenseId), index('expense_payers_person_idx').on(t.personId)],
+  // Covering indexes: balance loading reads (expense_id, person_id, amount_minor) straight from the index.
+  // The original single-column indexes are kept: dropping an index fails with "database table is
+  // locked" on expo-sqlite while earlier statements on the table are unfinalized (fresh installs).
+  (t) => [
+    index('expense_payers_expense_idx').on(t.expenseId),
+    index('expense_payers_person_idx').on(t.personId),
+    index('expense_payers_expense_cover_idx').on(t.expenseId, t.personId, t.amountMinor),
+    index('expense_payers_person_cover_idx').on(t.personId, t.expenseId, t.amountMinor),
+  ],
 );
 
 /** Who owes what. Sum(amount_minor) == expenses.amount_minor. input_value keeps the raw % / shares. */
@@ -135,7 +149,12 @@ export const expenseSplits = sqliteTable(
     amountMinor: integer('amount_minor').notNull(),
     inputValue: real('input_value'),
   },
-  (t) => [index('expense_splits_expense_idx').on(t.expenseId), index('expense_splits_person_idx').on(t.personId)],
+  (t) => [
+    index('expense_splits_expense_idx').on(t.expenseId),
+    index('expense_splits_person_idx').on(t.personId),
+    index('expense_splits_expense_cover_idx').on(t.expenseId, t.personId, t.amountMinor),
+    index('expense_splits_person_cover_idx').on(t.personId, t.expenseId, t.amountMinor),
+  ],
 );
 
 export const SETTLEMENT_METHODS = ['cash', 'upi', 'bank', 'other'] as const;
@@ -242,12 +261,32 @@ export const rules = sqliteTable('rules', {
   ...syncColumns,
 });
 
+export const BUDGET_PERIODS = ['monthly'] as const;
+
+/**
+ * Spending limits on MY share (true spending), in the base currency. Personal; synced owner-only.
+ * category_id null = all spending. One live budget per category is enforced by the repo.
+ */
+export const budgets = sqliteTable(
+  'budgets',
+  {
+    id: text('id').primaryKey(),
+    categoryId: text('category_id'),
+    period: text('period', { enum: BUDGET_PERIODS }).notNull().default('monthly'),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    startsOn: text('starts_on').notNull(), // YYYY-MM-DD; months before it are not judged
+    ...syncColumns,
+  },
+  (t) => [index('budgets_category_idx').on(t.categoryId)],
+);
+
 /** Append-only audit trail. Synced, never edited. */
 export const activityLog = sqliteTable(
   'activity_log',
   {
     id: text('id').primaryKey(),
-    entityType: text('entity_type', { enum: ['expense', 'settlement', 'group', 'person', 'category', 'income', 'recurring', 'rule'] }).notNull(),
+    entityType: text('entity_type', { enum: ['expense', 'settlement', 'group', 'person', 'category', 'income', 'recurring', 'rule', 'budget'] }).notNull(),
     entityId: text('entity_id').notNull(),
     groupId: text('group_id'),
     action: text('action', { enum: ['create', 'update', 'delete', 'restore'] }).notNull(),
@@ -260,6 +299,24 @@ export const activityLog = sqliteTable(
     serverSeq: integer('server_seq'),
   },
   (t) => [index('activity_group_idx').on(t.groupId, t.createdAt), index('activity_entity_idx').on(t.entityId)],
+);
+
+/**
+ * Derived, device-local running totals: per group, currency and person,
+ * paid - share + settlements paid - settlements received, over LIVE rows only.
+ * Maintained by SQLite triggers (migration 0005) on expenses, expense_payers, expense_splits and
+ * settlements, so every write path (repos, sync, raw SQL) keeps it exact. Never synced, never
+ * written by app code. Balances read this instead of re-summing ~200k child rows after each edit.
+ */
+export const balanceTotals = sqliteTable(
+  'balance_totals',
+  {
+    groupId: text('group_id').notNull(),
+    currency: text('currency').notNull(),
+    personId: text('person_id').notNull(),
+    netMinor: integer('net_minor').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.currency, t.personId] })],
 );
 
 export const fxRates = sqliteTable(
@@ -290,3 +347,4 @@ export type Income = typeof incomes.$inferSelect;
 export type Draft = typeof drafts.$inferSelect;
 export type Rule = typeof rules.$inferSelect;
 export type RecurringRule = typeof recurringRules.$inferSelect;
+export type Budget = typeof budgets.$inferSelect;

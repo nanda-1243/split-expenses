@@ -24,7 +24,7 @@ export function getSelfPersonId(db: DbOrTx): string {
 export function logActivity(
   db: DbOrTx,
   a: {
-    entityType: 'expense' | 'settlement' | 'group' | 'person' | 'category' | 'income' | 'recurring' | 'rule';
+    entityType: 'expense' | 'settlement' | 'group' | 'person' | 'category' | 'income' | 'recurring' | 'rule' | 'budget';
     entityId: string;
     groupId: string | null;
     action: 'create' | 'update' | 'delete' | 'restore';

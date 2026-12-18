@@ -87,7 +87,9 @@ export default function SettingsScreen() {
       <SectionHeader title="Preferences" />
       <Card style={{ paddingVertical: 0 }}>
         <Row title="Categories" subtitle="Add your own, rename, pick emoji & colour" onPress={() => router.push('/categories')} right={<T muted>›</T>} />
+        <Row title="Budgets" subtitle="Monthly limits for all spending or a category" onPress={() => router.push('/budgets')} right={<T muted>›</T>} />
         <Row title="Bills, recurring & rules" subtitle="Inbox, repeating bills, auto-categorise rules" onPress={() => router.navigate('/bills')} right={<T muted>›</T>} />
+        <Row title="Notifications" subtitle="Bills due, settle-up nudge, weekly summary, quiet hours" onPress={() => router.push('/notifications')} right={<T muted>›</T>} />
       </Card>
       <Card style={{ marginTop: space.sm }}>
         <T variant="h3">Base currency: {base}</T>
@@ -120,6 +122,7 @@ export default function SettingsScreen() {
         <Button title="Export expenses (CSV)" variant="secondary" loading={busy === 'expenses'} onPress={() => runExport('expenses')} style={{ marginTop: space.md }} />
         <Button title="Export income (CSV)" variant="secondary" loading={busy === 'incomes'} onPress={() => runExport('incomes')} style={{ marginTop: space.sm }} />
         <Button title="Export full backup (JSON)" variant="secondary" loading={busy === 'backup'} onPress={() => runExport('backup')} style={{ marginTop: space.sm }} />
+        <Button title="Monthly statement (PDF)" variant="secondary" onPress={() => router.push('/statement')} style={{ marginTop: space.sm }} />
         <T variant="small" muted style={{ marginTop: space.sm }}>
           CSV opens in Excel, Google Sheets or Numbers. The JSON backup has every group, expense, payment and edit, but leaves out raw SMS text, which never leaves your phone.
         </T>

@@ -3,7 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+// Defines the 'hisaab-daily' background task; must run at startup, before any registration.
+import '../features/notifications/backgroundTask';
 import { initDb, isDbReady } from '../db/client';
+import { useNotificationRouting } from '../features/notifications/routing';
 import { useForegroundJobs } from '../hooks/useForegroundJobs';
 import { initAccountSync } from '../sync/auth';
 import { useTheme } from '../ui/theme';
@@ -16,8 +19,9 @@ export default function RootLayout() {
   const [ready, setReady] = useState(isDbReady);
   const [error, setError] = useState<string | null>(null);
   useForegroundJobs();
+  useNotificationRouting();
   useEffect(() => {
-    if (!ready) initDb().then(() => setReady(true), (e: unknown) => setError(String(e)));
+    if (!ready) initDb().then(() => setReady(true), (e: unknown) => setError(describeError(e)));
   }, [ready]);
   // Sync is opt-in: does nothing unless Supabase env vars are set and the user signs in.
   useEffect(() => {
@@ -56,7 +60,20 @@ export default function RootLayout() {
         <Stack.Screen name="search" options={{ title: 'Search' }} />
         <Stack.Screen name="account" options={{ title: 'Account & sync' }} />
         <Stack.Screen name="join" options={{ title: 'Join group' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="budgets" options={{ title: 'Budgets' }} />
+        <Stack.Screen name="statement" options={{ title: 'Statement' }} />
       </Stack>
     </SafeAreaProvider>
   );
+}
+
+/** Startup errors are often wrapped (DrizzleError → SQLite error): show the whole chain. */
+function describeError(e: unknown): string {
+  const parts: string[] = [];
+  for (let cur: unknown = e, i = 0; cur && i < 4; i++) {
+    parts.push(String(cur));
+    cur = cur instanceof Error ? (cur as Error & { cause?: unknown }).cause : undefined;
+  }
+  return parts.join('\n↳ ');
 }

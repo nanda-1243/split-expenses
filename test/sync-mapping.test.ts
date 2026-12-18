@@ -6,6 +6,7 @@ import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { saveIncome } from '../src/db/repo/incomes';
 import { createRecurring } from '../src/db/repo/recurring';
 import { saveRule } from '../src/db/repo/rules';
+import { saveBudget } from '../src/db/repo/budgets';
 import { recordSettlement } from '../src/db/repo/settlements';
 import { expenses } from '../src/db/schema';
 import { RECEIPT_PREFIX, TABLES, fromWire, normalizeTs, toWire } from '../src/sync/mapping';
@@ -24,6 +25,7 @@ function populated() {
   recordSettlement(db, { groupId: g, fromPersonId: asha, toPersonId: me, amountMinor: 500, currency: 'INR', method: 'upi', externalRef: '4345' });
   saveIncome(db, { description: 'Salary', categoryId: 'inc_salary', amountMinor: 8_500_000, currency: 'INR', receivedOn: '2026-12-01' });
   saveRule(db, { pattern: 'swiggy|zomato', categoryId: 'cat_food', groupId: null, enabled: true } as never);
+  saveBudget(db, { categoryId: 'cat_food', amountMinor: 500000 });
   createRecurring(db, {
     template: { kind: 'income', income: { description: 'Rent in', categoryId: 'inc_other', amountMinor: 100, currency: 'INR' } },
     mode: 'remind', freq: 'monthly', startsOn: '2026-12-01',

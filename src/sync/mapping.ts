@@ -11,7 +11,7 @@
  */
 import { getTableColumns } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
-import { activityLog, categories, expensePayers, expenseSplits, expenses, groupMembers, groups, incomes, people, recurringRules, rules, settlements } from '../db/schema';
+import { activityLog, budgets, categories, expensePayers, expenseSplits, expenses, groupMembers, groups, incomes, people, recurringRules, rules, settlements } from '../db/schema';
 import type { ExpenseDoc, Row, RowTable, SyncTable } from './protocol';
 
 export const RECEIPT_PREFIX = 'sb://receipts/';
@@ -34,6 +34,7 @@ export const TABLES: Record<SyncTable, TableSpec> = {
   settlements: { table: settlements },
   incomes: { table: incomes },
   rules: { table: rules },
+  budgets: { table: budgets },
   activity_log: { table: activityLog, json: ['before_json', 'after_json'] },
 };
 

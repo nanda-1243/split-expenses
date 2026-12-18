@@ -388,3 +388,36 @@ end \$\$;
 select 'M2 CHECKS PASSED' as result;
 SQL
 
+
+# ---- M3: budgets sync owner-only; the data-driven table list matches the client protocol.
+B=00000000-0000-0000-0000-0000000000b2
+$PSQL -d "$DB" <<SQL
+create function pg_temp.check(ok boolean, what text) returns void language plpgsql as
+  \$\$ begin if ok is not true then raise exception 'CHECK FAILED: %', what; end if; end \$\$;
+select pg_temp.check(public.sync_row_tables()
+  = array['people','groups','group_members','categories','recurring_rules','settlements','incomes','rules','budgets','activity_log'],
+  'sync_row_tables matches ROW_TABLES');
+set role authenticated;
+set request.jwt.claim.sub = '$A';
+select pg_temp.check(public.sync_push('{"rows":{"budgets":[
+  {"id":"99999999-0000-7000-8000-000000000001","category_id":"cat_food","period":"monthly","amount_minor":500000,
+   "currency":"INR","starts_on":"2026-12-01","rev":1,"updated_at":"2026-12-17T10:00:00Z","owner_user_id":"$B"}],
+  "activity_log":[{"id":"99999999-0000-7000-8000-0000000000a1","entity_type":"budget","entity_id":"99999999-0000-7000-8000-000000000001",
+   "action":"create","summary":"Set monthly budget","created_at":"2026-12-17T10:00:00Z"}]},"expenses":[]}')
+  -> 'results' @> '[{"table":"budgets","status":"applied"},{"table":"activity_log","status":"applied"}]', 'A pushes a budget + budget activity');
+select pg_temp.check((select owner_user_id = '$A' from budgets where id = '99999999-0000-7000-8000-000000000001'), 'budget owner comes from auth, not the push');
+select pg_temp.check(public.sync_pull(0)->'changes' @> '[{"table":"budgets","row":{"id":"99999999-0000-7000-8000-000000000001","amount_minor":500000}}]', 'A pulls own budget');
+-- stale edit (same rev, older timestamp) keeps the server copy
+select pg_temp.check(public.sync_push('{"rows":{"budgets":[{"id":"99999999-0000-7000-8000-000000000001","category_id":"cat_food",
+  "amount_minor":1,"currency":"INR","starts_on":"2026-12-01","rev":1,"updated_at":"2026-12-17T09:00:00Z"}]},"expenses":[]}')
+  -> 'results' @> '[{"table":"budgets","status":"stale"}]', 'stale budget edit ignored');
+
+set request.jwt.claim.sub = '$B';
+select pg_temp.check(not (public.sync_pull(0)->'changes' @> '[{"table":"budgets"}]'), 'B cannot see A''s budget');
+select pg_temp.check(public.sync_push('{"rows":{"budgets":[{"id":"99999999-0000-7000-8000-000000000001","category_id":"cat_food",
+  "amount_minor":1,"currency":"INR","starts_on":"2026-12-01","rev":9,"updated_at":"2026-12-18T10:00:00Z"}]},"expenses":[]}')
+  -> 'results' @> '[{"table":"budgets","status":"rejected"}]', 'B cannot overwrite A''s budget');
+reset role;
+select pg_temp.check((select amount_minor = 500000 from budgets where id = '99999999-0000-7000-8000-000000000001'), 'A''s budget intact');
+select 'M3 CHECKS PASSED' as result;
+SQL

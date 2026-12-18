@@ -43,6 +43,7 @@
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "pg": "^8.23.1",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
@@ -59,7 +60,8 @@
     "test:pg": "bash scripts/pg-smoke-test.sh",
     "test:sync": "bash scripts/pg-sync-db.sh && HISAAB_PG_URL=postgresql:///hisaab_sync_test?host=/var/run/postgresql vitest run test/sync-pg.test.ts",
     "e2e:web": "node e2e/web-flow.cjs",
-    "verify": "npm run typecheck && npm run lint && npm test"
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "bench": "tsx scripts/bench.ts"
   },
   "private": true
 }

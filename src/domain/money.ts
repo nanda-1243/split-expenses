@@ -11,8 +11,10 @@ const EXPONENT_OVERRIDES: Record<string, number> = {
   BHD: 3, KWD: 3, OMR: 3, JOD: 3, TND: 3, IQD: 3, LYD: 3,
 };
 
+/** Offered in pickers. Names/symbols live in domain/currencies.ts (a test keeps the two in step). */
 export const SUPPORTED_CURRENCIES: CurrencyCode[] = [
   'INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'THB', 'JPY', 'AUD', 'CAD', 'LKR', 'NPR', 'IDR', 'MYR',
+  'CHF', 'CNY', 'HKD', 'NZD', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'PHP', 'VND', 'KRW', 'ZAR', 'TRY', 'SEK', 'NOK', 'DKK', 'BDT',
 ];
 
 export function currencyExponent(currency: CurrencyCode): number {

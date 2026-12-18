@@ -12,11 +12,12 @@ import { deleteIncome, saveIncome } from '../src/db/repo/incomes';
 import { createPerson, updatePerson } from '../src/db/repo/people';
 import { createRecurring, deleteRecurring, materializeDue, pauseRecurring, resumeRecurring, setRecurringMode } from '../src/db/repo/recurring';
 import { deleteRule, reorderRules, saveRule, setRuleEnabled } from '../src/db/repo/rules';
+import { deleteBudget, saveBudget } from '../src/db/repo/budgets';
 import { deleteSettlement, recordSettlement } from '../src/db/repo/settlements';
 import type { AppDB } from '../src/db/types';
 import { makeDb } from './helpers';
 
-const SYNCED = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules'];
+const SYNCED = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules', 'budgets'];
 
 type Snap = Map<string, Record<string, unknown>>;
 
@@ -141,6 +142,11 @@ describe('every local write marks rows for sync', () => {
     expect(audit(db, 'setRuleEnabled', () => setRuleEnabled(db, r1, false))).toBe(1);
     expect(audit(db, 'reorderRules', () => reorderRules(db, [r2, r1]))).toBe(2);
     expect(audit(db, 'deleteRule', () => deleteRule(db, r1))).toBe(1);
+
+    let b1 = '';
+    expect(audit(db, 'saveBudget create', () => { const r = saveBudget(db, { categoryId: 'cat_food', amountMinor: 500000 }); b1 = r.ok ? r.value.id : ''; })).toBe(1);
+    expect(audit(db, 'saveBudget edit', () => saveBudget(db, { id: b1, categoryId: 'cat_food', amountMinor: 600000 }))).toBe(1);
+    expect(audit(db, 'deleteBudget', () => deleteBudget(db, b1))).toBe(1);
 
     let rr = '';
     audit(db, 'createRecurring', () => {

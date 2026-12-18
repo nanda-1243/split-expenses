@@ -6,17 +6,17 @@ import { loadLedger } from '../src/db/repo/ledger';
 import { deleteSettlement, recordSettlement } from '../src/db/repo/settlements';
 import { netBalances } from '../src/domain/balances';
 import { dayWiseTotals } from '../src/domain/trip';
-import { makeDb, mulberry32 } from './helpers';
+import { makeDbWithUsdRate, mulberry32 } from './helpers';
 
 function setup() {
-  const { db, me } = makeDb();
+  const { db, me } = makeDbWithUsdRate();
   const groupId = createGroup(db, { name: 'Goa Trip', type: 'trip', newMembers: [{ displayName: 'Asha' }, { displayName: 'Ravi' }] });
   const m = listGroupMembers(db, groupId);
   const id = (n: string) => m.find((p) => p.displayName === n)!.id;
   return { db, me, groupId, asha: id('Asha'), ravi: id('Ravi') };
 }
 
-function assertMatchesLedger(db: ReturnType<typeof makeDb>['db'], groupId: string, currency = 'INR') {
+function assertMatchesLedger(db: ReturnType<typeof makeDbWithUsdRate>['db'], groupId: string, currency = 'INR') {
   const s = groupSummary(db, groupId, currency)!;
   const ledger = loadLedger(db, groupId);
   const net = netBalances(ledger.expenses, ledger.settlements).get(currency) ?? new Map<string, number>();
@@ -90,7 +90,7 @@ describe('groupSummary', () => {
   it('property: matches netBalances on 150 random ledgers', () => {
     const rnd = mulberry32(20261217);
     for (let iter = 0; iter < 150; iter++) {
-      const { db } = makeDb();
+      const { db } = makeDbWithUsdRate();
       const n = 2 + Math.floor(rnd() * 5);
       const groupId = createGroup(db, { name: `G${iter}`, type: 'other', newMembers: Array.from({ length: n - 1 }, (_, i) => ({ displayName: `P${i}` })) });
       if (rnd() < 0.3) addMembers(db, groupId, [{ displayName: 'Late' }]);
@@ -130,7 +130,7 @@ describe('groupSummary', () => {
   });
 
   it('returns null for an unknown group', () => {
-    const { db } = makeDb();
+    const { db } = makeDbWithUsdRate();
     expect(groupSummary(db, 'nope')).toBeNull();
   });
 });

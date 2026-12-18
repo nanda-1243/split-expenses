@@ -176,6 +176,6 @@ export function myTotals(
   return out;
 }
 
-function sortDebts(d: Debt[]): Debt[] {
+export function sortDebts(d: Debt[]): Debt[] {
   return d.sort((x, y) => y.amountMinor - x.amountMinor || (x.from + x.to < y.from + y.to ? -1 : 1));
 }

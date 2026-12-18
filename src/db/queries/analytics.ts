@@ -36,42 +36,48 @@ export interface PeriodSummary {
   expense_count: number;
 }
 
+/**
+ * One pass over my split and payer rows (UNION ALL + conditional sums). An
+ * earlier form referenced a CTE four times, which SQLite evaluated four times:
+ * 3x slower on a 50k-expense ledger (scripts/bench.ts) with identical results.
+ */
 export function periodSummary(db: AppDB, me: string, r: DateRange): PeriodSummary {
   const row = db.get<PeriodSummary>(sql`
     WITH
-    my_splits AS (
-      SELECT e.group_id, ROUND(s.amount_minor * e.fx_rate_to_base) AS amt
+    flows AS (
+      SELECT e.group_id AS gid, ROUND(s.amount_minor * e.fx_rate_to_base) AS share, 0 AS paid, 1 AS is_split
       FROM expenses e
       JOIN expense_splits s ON s.expense_id = e.id
       WHERE e.deleted_at IS NULL AND s.person_id = ${me}
         AND e.spent_on BETWEEN ${r.from} AND ${r.to}
-    ),
-    my_paid AS (
-      SELECT ROUND(p.amount_minor * e.fx_rate_to_base) AS amt
+      UNION ALL
+      SELECT NULL, 0, ROUND(p.amount_minor * e.fx_rate_to_base), 0
       FROM expenses e
       JOIN expense_payers p ON p.expense_id = e.id
       WHERE e.deleted_at IS NULL AND p.person_id = ${me}
         AND e.spent_on BETWEEN ${r.from} AND ${r.to}
     ),
-    my_settle AS (
+    f AS (
+      SELECT COALESCE(SUM(share), 0)                                                  AS my_share,
+             COALESCE(SUM(CASE WHEN is_split = 1 AND gid IS NULL THEN share END), 0)     AS personal_share,
+             COALESCE(SUM(CASE WHEN is_split = 1 AND gid IS NOT NULL THEN share END), 0) AS shared_share,
+             COALESCE(SUM(paid), 0)                                                   AS i_paid,
+             COALESCE(SUM(is_split), 0)                                               AS expense_count
+      FROM flows
+    ),
+    st AS (
       SELECT
-        SUM(CASE WHEN from_person_id = ${me} THEN ROUND(amount_minor * fx_rate_to_base) ELSE 0 END) AS sent,
-        SUM(CASE WHEN to_person_id   = ${me} THEN ROUND(amount_minor * fx_rate_to_base) ELSE 0 END) AS recv
+        COALESCE(SUM(CASE WHEN from_person_id = ${me} THEN ROUND(amount_minor * fx_rate_to_base) ELSE 0 END), 0) AS sent,
+        COALESCE(SUM(CASE WHEN to_person_id   = ${me} THEN ROUND(amount_minor * fx_rate_to_base) ELSE 0 END), 0) AS recv
       FROM settlements
       WHERE deleted_at IS NULL AND settled_on BETWEEN ${r.from} AND ${r.to}
         AND (from_person_id = ${me} OR to_person_id = ${me})
     )
-    SELECT
-      COALESCE((SELECT SUM(amt) FROM my_splits), 0)                          AS my_share,
-      COALESCE((SELECT SUM(amt) FROM my_splits WHERE group_id IS NULL), 0)   AS personal_share,
-      COALESCE((SELECT SUM(amt) FROM my_splits WHERE group_id IS NOT NULL), 0) AS shared_share,
-      COALESCE((SELECT SUM(amt) FROM my_paid), 0)                            AS i_paid,
-      COALESCE((SELECT sent FROM my_settle), 0)                              AS settlements_sent,
-      COALESCE((SELECT recv FROM my_settle), 0)                              AS settlements_recv,
-      COALESCE((SELECT SUM(amt) FROM my_paid), 0)
-        + COALESCE((SELECT sent FROM my_settle), 0)
-        - COALESCE((SELECT recv FROM my_settle), 0)                          AS cash_outflow,
-      (SELECT COUNT(*) FROM my_splits)                                       AS expense_count
+    SELECT f.my_share, f.personal_share, f.shared_share, f.i_paid,
+           st.sent AS settlements_sent, st.recv AS settlements_recv,
+           f.i_paid + st.sent - st.recv AS cash_outflow,
+           f.expense_count
+    FROM f, st
   `);
   return row!;
 }
@@ -339,4 +345,135 @@ export function sixMonthAverage(db: AppDB, me: string, ym: string, months = 6): 
   if (firstActive < 0) return { avgMinor: null, monthsCounted: 0 };
   const counted = pts.slice(firstActive);
   return { avgMinor: Math.round(counted.reduce((a, p) => a + p.my_share, 0) / counted.length), monthsCounted: counted.length };
+}
+
+// ---------------------------------------------------------------------------
+// M3: stacked category × month, statements
+// ---------------------------------------------------------------------------
+
+export interface CategoryMonthDetail {
+  ym: string;
+  category_id: string;
+  name: string;
+  icon: string;
+  color: string;
+  total: number;
+}
+
+/** Stacked bars: my share per category per month, with the category's display fields. */
+export function categoryMonthMatrix(db: AppDB, me: string, r: DateRange): CategoryMonthDetail[] {
+  return db.all<CategoryMonthDetail>(sql`
+    SELECT substr(e.spent_on, 1, 7) AS ym, e.category_id, c.name, c.icon, c.color,
+           SUM(ROUND(s.amount_minor * e.fx_rate_to_base)) AS total
+    FROM expenses e
+    JOIN expense_splits s ON s.expense_id = e.id AND s.person_id = ${me}
+    JOIN categories c     ON c.id = e.category_id
+    WHERE e.deleted_at IS NULL AND e.spent_on BETWEEN ${r.from} AND ${r.to} AND s.amount_minor > 0
+    GROUP BY ym, e.category_id
+    ORDER BY ym, total DESC
+  `);
+}
+
+export interface StatementExpense {
+  id: string;
+  spent_on: string;
+  description: string;
+  group_name: string | null;
+  category: string;
+  category_icon: string;
+  amount_minor: number;
+  currency: string;
+  /** My share in base currency (0 when I only paid). */
+  my_share: number;
+  /** What I paid, in base currency. */
+  i_paid: number;
+}
+
+/**
+ * Every live expense in the range that I took part in (as payer or in the
+ * split), oldest first. Date-first: the range picks the expenses, then my
+ * split/payer rows are looked up per expense (index on expense_id), so a
+ * month costs the same whether the ledger holds 1k or 100k expenses.
+ */
+export function statementExpenses(db: AppDB, me: string, r: DateRange): StatementExpense[] {
+  return db.all<StatementExpense>(sql`
+    SELECT * FROM (
+      SELECT e.id, e.spent_on, e.description, g.name AS group_name, c.name AS category, c.icon AS category_icon,
+             e.amount_minor, e.currency, e.created_at,
+             ROUND(COALESCE((SELECT SUM(s.amount_minor) FROM expense_splits s WHERE s.expense_id = e.id AND s.person_id = ${me}), 0) * e.fx_rate_to_base) AS my_share,
+             ROUND(COALESCE((SELECT SUM(p.amount_minor) FROM expense_payers p WHERE p.expense_id = e.id AND p.person_id = ${me}), 0) * e.fx_rate_to_base) AS i_paid,
+             EXISTS (SELECT 1 FROM expense_splits s WHERE s.expense_id = e.id AND s.person_id = ${me})
+               OR EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.person_id = ${me}) AS involved
+      FROM expenses e
+      JOIN categories c ON c.id = e.category_id
+      LEFT JOIN groups g ON g.id = e.group_id
+      WHERE e.deleted_at IS NULL AND e.spent_on BETWEEN ${r.from} AND ${r.to}
+    )
+    WHERE involved
+    ORDER BY spent_on, created_at
+  `);
+}
+
+export interface StatementSettlement {
+  id: string;
+  settled_on: string;
+  from_name: string;
+  to_name: string;
+  from_me: number; // 1 when I paid
+  amount_minor: number;
+  currency: string;
+  method: string;
+  group_name: string | null;
+}
+
+export function statementSettlements(db: AppDB, me: string, r: DateRange): StatementSettlement[] {
+  return db.all<StatementSettlement>(sql`
+    SELECT st.id, st.settled_on, pf.display_name AS from_name, pt.display_name AS to_name,
+           CASE WHEN st.from_person_id = ${me} THEN 1 ELSE 0 END AS from_me,
+           st.amount_minor, st.currency, st.method, g.name AS group_name
+    FROM settlements st
+    JOIN people pf ON pf.id = st.from_person_id
+    JOIN people pt ON pt.id = st.to_person_id
+    LEFT JOIN groups g ON g.id = st.group_id
+    WHERE st.deleted_at IS NULL AND st.settled_on BETWEEN ${r.from} AND ${r.to}
+      AND (st.from_person_id = ${me} OR st.to_person_id = ${me})
+    ORDER BY st.settled_on, st.created_at
+  `);
+}
+
+export interface MyGroupNet {
+  group_id: string;
+  group_name: string;
+  currency: string;
+  /** + others owe me, − I owe. Same value netBalances() gives, without loading the whole ledger. */
+  net_minor: number;
+}
+
+/**
+ * My current net balance in every live group I've taken part in, per currency:
+ * paid − share + settle-ups I paid − settle-ups I received. Simplification
+ * changes who pays whom, never a person's net, so this equals the ledger view
+ * at a fraction of the cost (one aggregate instead of every payer/split row).
+ */
+export function myGroupNets(db: AppDB, me: string): MyGroupNet[] {
+  return db.all<MyGroupNet>(sql`
+    WITH flows AS (
+      SELECT e.group_id AS gid, e.currency AS cur, p.amount_minor AS amt
+      FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+      WHERE p.person_id = ${me} AND e.deleted_at IS NULL AND e.group_id IS NOT NULL
+      UNION ALL
+      SELECT e.group_id, e.currency, -s.amount_minor
+      FROM expense_splits s JOIN expenses e ON e.id = s.expense_id
+      WHERE s.person_id = ${me} AND e.deleted_at IS NULL AND e.group_id IS NOT NULL
+      UNION ALL
+      SELECT group_id, currency, CASE WHEN from_person_id = ${me} THEN amount_minor ELSE -amount_minor END
+      FROM settlements
+      WHERE deleted_at IS NULL AND group_id IS NOT NULL AND (from_person_id = ${me} OR to_person_id = ${me})
+    )
+    SELECT f.gid AS group_id, g.name AS group_name, f.cur AS currency, SUM(f.amt) AS net_minor
+    FROM flows f JOIN groups g ON g.id = f.gid
+    WHERE g.deleted_at IS NULL
+    GROUP BY f.gid, f.cur
+    ORDER BY ABS(SUM(f.amt)) DESC, g.name
+  `);
 }

@@ -8,15 +8,16 @@
  *  Money flow  income vs true spending vs what you kept, settlements in/out,
  *              income by category.
  */
-import { format, getDaysInMonth, parseISO, subDays, subMonths } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
   avgDailyLastNDays,
   categoryBreakdown,
+  categoryMonthMatrix,
+  dailySpend,
   incomeSummary,
-  monthDaily,
   monthlyTrend,
   moneyFlow,
   periodSummary,
@@ -29,7 +30,26 @@ import { listIncomes } from '../../db/repo/incomes';
 import { forecastMonth, formatPct, pctChange } from '../../domain/forecast';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
-import { BarChart, Donut, foldSegments, LineChart } from '../../ui/charts';
+import { BudgetSummaryCard } from '../../features/budgets/BudgetSummaryCard';
+import { PeriodPicker } from '../../features/reports/PeriodPicker';
+import {
+  addDays,
+  bucketSeries,
+  comparisonLabel,
+  daysInRange,
+  elapsedDays,
+  granularityFor,
+  monthLong,
+  monthRangeOf,
+  monthShort,
+  previousPeriod,
+  selectionLabel,
+  selectionRange,
+  ymAdd,
+  type Selection,
+} from '../../features/reports/range';
+import { stackCategoryMonths } from '../../features/reports/stacked';
+import { BarChart, Donut, foldSegments, LineChart, StackedBars } from '../../ui/charts';
 import { Button, Card, Empty, Row, SectionHeader, Screen, T } from '../../ui/components';
 import { Segmented } from '../../ui/Segmented';
 import { font, radius, space, useTheme } from '../../ui/theme';
@@ -39,47 +59,49 @@ type Tab = 'spending' | 'flow';
 // Module-level helpers keep the clock out of the render body.
 const currentYm = () => format(new Date(), 'yyyy-MM');
 const today = () => format(new Date(), 'yyyy-MM-dd');
-const ymAdd = (ym: string, delta: number) => format(subMonths(parseISO(`${ym}-01`), -delta), 'yyyy-MM');
-const monthBounds = (ym: string) => {
-  const first = parseISO(`${ym}-01`);
-  return { from: `${ym}-01`, to: `${ym}-${String(getDaysInMonth(first)).padStart(2, '0')}` };
-};
-const dayBefore = (iso: string) => format(subDays(parseISO(iso), 1), 'yyyy-MM-dd');
 
-function loadInsights(db: AppDB, me: string, ym: string) {
+function loadInsights(db: AppDB, me: string, sel: Selection) {
   const nowYm = currentYm();
   const todayIso = today();
-  const isCurrent = ym === nowYm;
-  const range = monthBounds(ym);
-  const prevRange = monthBounds(ymAdd(ym, -1));
+  const isMonth = sel.kind === 'month';
+  const isCurrent = isMonth && sel.ym === nowYm;
+  const range = selectionRange(sel);
   const summary = periodSummary(db, me, range);
-  const prev = periodSummary(db, me, prevRange);
-  const avg6 = sixMonthAverage(db, me, ym);
-  const trendFrom = monthBounds(ymAdd(ym, -5)).from;
-  const days = monthDaily(db, me, ym);
-  const daysInMonth = days.length;
+  const prev = periodSummary(db, me, previousPeriod(sel));
+  // The 6-month baseline only makes sense for a calendar month.
+  const avg6 = isMonth ? sixMonthAverage(db, me, sel.ym) : { avgMinor: null, monthsCounted: 0 };
+  const granularity = granularityFor(range);
+  const buckets = bucketSeries(dailySpend(db, me, range), range, granularity);
+  // Charts that show months end at the selected month, or at the range's last month.
+  const endYm = isMonth ? sel.ym : range.to.slice(0, 7);
+  const months = Array.from({ length: 6 }, (_, i) => ymAdd(endYm, i - 5));
+  const windowRange = { from: monthRangeOf(months[0]).from, to: monthRangeOf(endYm).to };
   const forecast = isCurrent
     ? forecastMonth({
         daysElapsed: Number(todayIso.slice(8, 10)),
-        daysInMonth,
+        daysInMonth: daysInRange(range),
         spentSoFarMinor: summary.my_share,
-        recentDailyAvgMinor: avg6.avgMinor === null ? null : avgDailyLastNDays(db, me, dayBefore(range.from), 30),
+        recentDailyAvgMinor: avg6.avgMinor === null ? null : avgDailyLastNDays(db, me, addDays(range.from, -1), 30),
         avg6MonthMinor: avg6.avgMinor,
       })
     : null;
   return {
     base: getSetting(db, 'base_currency') ?? 'INR',
+    isMonth,
     isCurrent,
     todayIso,
-    daysCounted: isCurrent ? Number(todayIso.slice(8, 10)) : daysInMonth,
+    daysCounted: Math.max(1, elapsedDays(range, todayIso)),
     range,
+    granularity,
+    buckets,
     summary,
     prevShare: prev.my_share,
     avg6,
-    days,
+    endYm,
     categories: categoryBreakdown(db, me, range),
     merchants: topMerchants(db, me, range, 5),
-    trend: monthlyTrend(db, me, { from: trendFrom, to: range.to }),
+    trend: monthlyTrend(db, me, windowRange),
+    stacked: stackCategoryMonths(categoryMonthMatrix(db, me, windowRange), months),
     forecast,
     flow: moneyFlow(db, me, range),
     income: incomeSummary(db, range),
@@ -89,10 +111,10 @@ function loadInsights(db: AppDB, me: string, ym: string) {
 
 export default function Insights() {
   const [tab, setTab] = useState<Tab>('spending');
-  const [ym, setYm] = useState(currentYm);
-  const d = useDbQuery((db, me) => loadInsights(db, me, ym), [ym]);
+  const [sel, setSel] = useState<Selection>(() => ({ kind: 'month', ym: currentYm() }));
+  const d = useDbQuery((db, me) => loadInsights(db, me, sel), [sel]);
   const fmt = (v: number) => formatMoney(v, d.base);
-  const monthName = format(parseISO(`${ym}-01`), 'MMMM yyyy');
+  const period = d.isMonth ? 'this month' : 'this period';
 
   return (
     <Screen>
@@ -110,17 +132,22 @@ export default function Insights() {
         onChange={setTab}
       />
 
-      {/* Month stepper */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md }}>
-        <StepButton label="‹" a11y="Previous month" onPress={() => setYm(ymAdd(ym, -1))} />
-        <T variant="h3" style={{ flex: 1, textAlign: 'center' }}>
-          {monthName}
-        </T>
-        <StepButton label="›" a11y="Next month" disabled={d.isCurrent} onPress={() => setYm(ymAdd(ym, 1))} />
-      </View>
+      <PeriodPicker sel={sel} onChange={setSel} />
 
-      {tab === 'spending' ? <SpendingTab d={d} fmt={fmt} ym={ym} /> : <FlowTab d={d} fmt={fmt} />}
-      <T variant="small" muted style={{ textAlign: 'center', marginTop: space.xl }}>
+      {tab === 'spending' ? (
+        <SpendingTab d={d} fmt={fmt} sel={sel} period={period} onPickMonth={(ym) => setSel({ kind: 'month', ym })} />
+      ) : (
+        <FlowTab d={d} fmt={fmt} period={period} />
+      )}
+
+      <Button
+        title="📄 Download statement (PDF)"
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/statement', params: { from: d.range.from, to: d.range.to } })}
+        style={{ marginTop: space.xl }}
+        accessibilityLabel={`Download statement for ${selectionLabel(sel)}`}
+      />
+      <T variant="small" muted style={{ textAlign: 'center', marginTop: space.md }}>
         All amounts in {d.base}. Group bills count only your share.
       </T>
     </Screen>
@@ -129,7 +156,7 @@ export default function Insights() {
 
 type Data = ReturnType<typeof loadInsights>;
 
-function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: string }) {
+function SpendingTab({ d, fmt, sel, period, onPickMonth }: { d: Data; fmt: (v: number) => string; sel: Selection; period: string; onPickMonth: (ym: string) => void }) {
   const t = useTheme();
   const s = d.summary;
   const netLent = s.cash_outflow - s.my_share;
@@ -138,7 +165,9 @@ function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: 
   const segments = foldSegments(d.categories.map((c) => ({ key: c.category_id, label: `${c.icon} ${c.name}`, value: c.total, color: c.color })));
   const drill = (categoryId: string) =>
     router.push({ pathname: '/search', params: { ...(categoryId === '__other' ? {} : { categoryId }), from: d.range.from, to: d.range.to } });
-  const monthShort = format(parseISO(`${ym}-01`), 'MMM');
+  const endShort = monthShort(d.endYm);
+  const selectedYm = sel.kind === 'month' ? sel.ym : null;
+  const dailyTitle = d.granularity === 'day' ? 'Daily spending' : d.granularity === 'week' ? 'Weekly spending' : 'Monthly spending';
 
   return (
     <>
@@ -149,8 +178,8 @@ function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: 
           {fmt(s.my_share)}
         </T>
         <View style={{ flexDirection: 'row', gap: space.lg, marginTop: space.sm }}>
-          <Delta label="vs last month" pct={vsPrev} />
-          <Delta label={`vs ${d.avg6.monthsCounted || 6}-month avg`} pct={vsAvg} />
+          <Delta label={comparisonLabel(sel)} pct={vsPrev} />
+          {d.isMonth ? <Delta label={`vs ${d.avg6.monthsCounted || 6}-month avg`} pct={vsAvg} /> : null}
         </View>
         <T variant="small" muted style={{ marginTop: space.sm }}>
           Personal {fmt(s.personal_share)} · Shared {fmt(s.shared_share)} · {s.expense_count} expenses
@@ -165,7 +194,7 @@ function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: 
 
       {d.forecast && d.forecast.method !== 'actual' && d.forecast.method !== 'none' ? (
         <Card style={{ marginTop: space.sm }}>
-          <T muted>Forecast for {monthShort}</T>
+          <T muted>Forecast for {endShort}</T>
           <T variant="h2" style={font.money}>
             ≈ {fmt(d.forecast.projectedMinor)}
           </T>
@@ -177,19 +206,23 @@ function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: 
         </Card>
       ) : null}
 
-      <SectionHeader title="Daily spending" />
+      {/* Budgets are monthly, so they only appear when one calendar month is selected. */}
+      {selectedYm ? <BudgetSummaryCard month={selectedYm} limit={4} /> : null}
+
+      <SectionHeader title={dailyTitle} />
       <Card>
         <BarChart
-          data={d.days.map((x) => ({ key: x.day, label: String(Number(x.day.slice(8))), longLabel: format(parseISO(x.day), 'd MMM'), value: x.total }))}
-          highlightKey={d.isCurrent ? d.todayIso : null}
-          emptyAfterKey={d.isCurrent ? d.todayIso : null}
+          data={d.buckets.map((b) => ({ key: b.key, label: b.label, longLabel: b.longLabel, value: b.value }))}
+          highlightKey={d.granularity === 'day' && d.todayIso >= d.range.from && d.todayIso <= d.range.to ? d.todayIso : null}
+          emptyAfterKey={d.granularity === 'day' && d.todayIso >= d.range.from && d.todayIso < d.range.to ? d.todayIso : null}
+          tickEvery={d.granularity === 'day' ? 7 : d.granularity === 'week' ? 4 : 3}
           formatValue={fmt}
         />
       </Card>
 
       <SectionHeader title="By category" />
       {d.categories.length === 0 ? (
-        <Empty emoji="📊" title="No spending this month" body="Add expenses and your breakdown shows up instantly." />
+        <Empty emoji="📊" title={`No spending ${period}`} body="Add expenses and your breakdown shows up instantly." />
       ) : (
         <Card>
           <Donut segments={segments} centerTitle="Spent" centerValue={fmt(s.my_share)} formatValue={fmt} />
@@ -227,12 +260,28 @@ function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: 
             value: m.my_share,
           }))}
           average={d.avg6.avgMinor}
-          selectedKey={ym}
+          selectedKey={selectedYm ?? d.endYm}
           formatValue={fmt}
         />
-        <T variant="small" muted style={{ marginTop: space.sm }}>
-          Dashed line: your average over the {d.avg6.monthsCounted || 'previous'} month{d.avg6.monthsCounted === 1 ? '' : 's'} before {monthShort}.
-        </T>
+        {d.isMonth ? (
+          <T variant="small" muted style={{ marginTop: space.sm }}>
+            Dashed line: your average over the {d.avg6.monthsCounted || 'previous'} month{d.avg6.monthsCounted === 1 ? '' : 's'} before {endShort}.
+          </T>
+        ) : null}
+      </Card>
+
+      <SectionHeader title="Categories by month" />
+      <Card>
+        {d.stacked.series.length === 0 ? (
+          <T muted>No spending in these six months yet.</T>
+        ) : (
+          <>
+            <StackedBars data={d.stacked} labelFor={monthShort} longLabelFor={monthLong} selectedYm={selectedYm} onPressMonth={onPickMonth} formatValue={fmt} />
+            <T variant="small" muted style={{ marginTop: space.sm }}>
+              Your top {Math.min(5, d.stacked.series.length)} categories over six months. Tap a month to open it.
+            </T>
+          </>
+        )}
       </Card>
 
       {d.merchants.length > 0 && (
@@ -256,7 +305,7 @@ function SpendingTab({ d, fmt, ym }: { d: Data; fmt: (v: number) => string; ym: 
   );
 }
 
-function FlowTab({ d, fmt }: { d: Data; fmt: (v: number) => string }) {
+function FlowTab({ d, fmt, period }: { d: Data; fmt: (v: number) => string; period: string }) {
   const t = useTheme();
   const f = d.flow;
   const savingsRate = f.incomeMinor > 0 ? Math.round((f.netMinor / f.incomeMinor) * 100) : null;
@@ -302,7 +351,7 @@ function FlowTab({ d, fmt }: { d: Data; fmt: (v: number) => string }) {
 
       <SectionHeader title="Income by category" />
       {d.income.byCategory.length === 0 ? (
-        <Empty emoji="💰" title="No income this month" body="Salary, freelance, refunds: add them to see your money flow." />
+        <Empty emoji="💰" title={`No income ${period}`} body="Salary, freelance, refunds: add them to see your money flow." />
       ) : (
         <Card>
           {d.income.byCategory.map((c) => (
@@ -343,23 +392,6 @@ function FlowTab({ d, fmt }: { d: Data; fmt: (v: number) => string }) {
         </>
       )}
     </>
-  );
-}
-
-function StepButton({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      accessibilityState={{ disabled: !!disabled }}
-      hitSlop={10}
-      style={{ width: 44, height: 36, borderRadius: radius.md, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}
-    >
-      <T variant="h2">{label}</T>
-    </Pressable>
   );
 }
 

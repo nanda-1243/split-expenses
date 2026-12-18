@@ -18,10 +18,10 @@ import {
 import { friendBalances, groupListPreview, pickSettleTarget, recentActivity } from '../src/db/repo/ledger';
 import { createPerson } from '../src/db/repo/people';
 import { listSettlements, recordSettlement } from '../src/db/repo/settlements';
-import { makeDb } from './helpers';
+import { makeDbWithUsdRate } from './helpers';
 
 function setup() {
-  const { db, me } = makeDb();
+  const { db, me } = makeDbWithUsdRate();
   const groupId = createGroup(db, { name: 'Goa Trip', type: 'trip', newMembers: [{ displayName: 'Asha' }, { displayName: 'Ravi' }] });
   const m = listGroupMembers(db, groupId);
   const id = (n: string) => m.find((p) => p.displayName === n)!.id;
@@ -35,7 +35,7 @@ const dinner = (groupId: string, payer: string, sharers: string[], amountMinor =
 
 describe('createGroup with trip dates', () => {
   it('stores valid dates and rejects invalid ones', () => {
-    const { db } = makeDb();
+    const { db } = makeDbWithUsdRate();
     const id = createGroup(db, { name: 'Manali', type: 'trip', newMembers: [], startOn: '2026-12-24', endOn: '2026-12-28' });
     expect(getGroup(db, id)).toMatchObject({ startOn: '2026-12-24', endOn: '2026-12-28' });
     expect(() => createGroup(db, { name: 'Bad', type: 'trip', newMembers: [], startOn: '2026-12-28', endOn: '2026-12-24' })).toThrow(/END_BEFORE_START/);
@@ -71,7 +71,7 @@ describe('updateGroup', () => {
   });
 
   it('keeps a custom emoji when the type changes', () => {
-    const { db } = makeDb();
+    const { db } = makeDbWithUsdRate();
     const id = createGroup(db, { name: 'Flat', type: 'home', emoji: '🏢', newMembers: [] });
     updateGroup(db, id, { type: 'other' });
     expect(getGroup(db, id)!.emoji).toBe('🏢');

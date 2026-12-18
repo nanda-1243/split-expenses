@@ -58,6 +58,7 @@ const DATA_TABLES_IN_DELETE_ORDER = [
   'incomes',
   'drafts',
   'rules',
+  'budgets',
   'recurring_rules',
   'group_members',
   'groups',
@@ -90,5 +91,5 @@ export function eraseLocalDataAndReset(db: AppDB): void {
     tx.run(sql`DELETE FROM settings WHERE key LIKE 'trip_checklist:%'`);
   });
   seed(db); // restores any system category; self person and base currency already exist
-  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'drafts', 'rules', 'recurring', 'categories', 'settings');
+  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'drafts', 'rules', 'budgets', 'recurring', 'categories', 'settings');
 }

@@ -6,6 +6,7 @@ import { emitChange } from '../events';
 import { categories, incomes, type Income } from '../schema';
 import type { AppDB } from '../types';
 import { getSelfPersonId, logActivity } from './common';
+import { resolveFxFactor } from './fx';
 
 export interface IncomeInput {
   id?: string; // present => edit
@@ -17,6 +18,8 @@ export interface IncomeInput {
   currency: string;
   receivedOn: string; // YYYY-MM-DD
   recurringRuleId?: string | null;
+  /** fx_rate_to_base snapshot (base minor per currency minor). Omit: 1 for base, else cached/last known; kept on edit unless the currency changes. */
+  fxRateToBase?: number;
 }
 
 /** Create or update an income row (+ audit log). Returns the id. */
@@ -26,7 +29,16 @@ export function saveIncome(db: AppDB, input: IncomeInput): string {
   if (!description) throw new Error('Description is required');
   const me = getSelfPersonId(db);
   const id = input.id ?? uuidv7();
+  const existing = input.id ? db.select({ currency: incomes.currency }).from(incomes).where(eq(incomes.id, input.id)).get() : undefined;
+  let fxRateToBase: number | undefined = input.fxRateToBase;
+  if (fxRateToBase !== undefined && !(fxRateToBase > 0 && Number.isFinite(fxRateToBase))) throw new Error('Invalid exchange rate');
+  if (fxRateToBase === undefined && (!existing || existing.currency !== input.currency)) {
+    const f = resolveFxFactor(db, input.currency, input.receivedOn);
+    if (f === null) throw new Error(`No exchange rate known for ${input.currency}. Enter one.`);
+    fxRateToBase = f;
+  }
   const row = {
+    ...(fxRateToBase !== undefined ? { fxRateToBase } : {}),
     description,
     source: input.source?.trim() || null,
     notes: input.notes?.trim() || null,

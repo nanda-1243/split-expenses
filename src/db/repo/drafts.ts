@@ -5,6 +5,7 @@
  */
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
+import { suggestCategory } from '../queries/merchantLearning';
 import { parseSmsBatch, type ParsedTxn } from '../../domain/sms';
 import { nowIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
@@ -44,7 +45,8 @@ function suggestedCategory(db: AppDB, txn: ParsedTxn, rulesList: ReturnType<type
     for (const [re, id] of INCOME_HINTS) if (re.test(txn.rawText)) return { categoryId: id, groupId: null };
     return { categoryId: null, groupId: null };
   }
-  const s = suggestFor(rulesList, txn.merchant, txn.rawText);
+  // Rule > learned history for this merchant > keyword guess.
+  const s = suggestCategory(db, rulesList, txn.merchant, txn.rawText);
   return { categoryId: s.categoryId, groupId: s.groupId };
 }
 

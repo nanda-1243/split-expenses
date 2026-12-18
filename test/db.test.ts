@@ -23,7 +23,7 @@ function setupTrip() {
 describe('repositories (real SQL on SQLite)', () => {
   it('migrations are idempotent', () => {
     const { db } = makeDb();
-    expect(runMigrations(db)).toEqual({ from: 3, to: 3 });
+    expect(runMigrations(db)).toEqual({ from: 6, to: 6 });
   });
 
   it('full flow: multi-payer expense, balances, settle, edit settled expense', () => {

@@ -13,6 +13,7 @@ import { updatePerson } from '../../src/db/repo/people';
 import { expenses, groups, people } from '../../src/db/schema';
 import type { AppDB } from '../../src/db/types';
 import { createSyncEngine, pendingCount, type SyncEngineOptions } from '../../src/sync/engine';
+import { deleteBudget, listBudgets, saveBudget } from '../../src/db/repo/budgets';
 import type { SyncTransport } from '../../src/sync/protocol';
 import { makeDb } from '../helpers';
 
@@ -266,5 +267,46 @@ export function defineSyncScenarios(getBackend: () => Backend) {
     await a2.sync();
     expect(liveExpenseIds(a2, groupId)).toEqual(liveExpenseIds(a, groupId));
     expect(balances(a2, groupId)).toEqual(balances(a, groupId));
+  });
+
+  it('budgets follow the account to a second phone (never to co-members); fx snapshots travel with expenses', async () => {
+    const backend = getBackend();
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const saved = saveBudget(a.db, { categoryId: 'cat_food', amountMinor: 500000 });
+    expect(saved.ok).toBe(true);
+    const budgetId = saved.ok ? saved.value.id : '';
+    const usd = saveExpense(a.db, {
+      groupId,
+      description: 'Airport taxi',
+      categoryId: 'cat_transport',
+      currency: 'USD',
+      amountMinor: 4000,
+      spentOn: '2026-12-12',
+      payers: [{ personId: a.me(), amountMinor: 4000 }],
+      splitType: 'equal',
+      splitInputs: [{ personId: a.me() }, { personId: bob }],
+      fxRateToBase: 83.21, // 1 USD = ₹83.21 (both exponent 2)
+    });
+    expect(usd.ok).toBe(true);
+    await a.sync();
+    const a2 = device(backend, a.uid);
+    await a2.sync();
+    await b.sync();
+    expect(listBudgets(a2.db).map((x) => [x.id, x.categoryId, x.amountMinor])).toEqual([[budgetId, 'cat_food', 500000]]);
+    expect(listBudgets(b.db)).toEqual([]);
+    const id = usd.ok ? usd.value.id : '';
+    expect(getExpense(b.db, id)!.fxRateToBase).toBeCloseTo(83.21, 8);
+    expect(getExpense(a2.db, id)!.currency).toBe('USD');
+
+    // edits and deletes propagate between the owner's phones
+    expect(saveBudget(a2.db, { id: budgetId, categoryId: 'cat_food', amountMinor: 600000 }).ok).toBe(true);
+    await a2.sync();
+    await a.sync();
+    expect(listBudgets(a.db)[0].amountMinor).toBe(600000);
+    deleteBudget(a.db, budgetId);
+    await a.sync();
+    await a2.sync();
+    expect(listBudgets(a2.db)).toEqual([]);
+    expect(pendingCount(a2.db)).toBe(0);
   });
 }

@@ -6,6 +6,7 @@ import { emitChange } from '../events';
 import { people, settlements, SETTLEMENT_METHODS } from '../schema';
 import type { AppDB } from '../types';
 import { getSelfPersonId, logActivity } from './common';
+import { resolveFxFactor } from './fx';
 
 export interface SettlementInput {
   groupId: string;
@@ -17,6 +18,11 @@ export interface SettlementInput {
   settledOn?: string;
   externalRef?: string | null;
   note?: string | null;
+  /**
+   * fx_rate_to_base snapshot (base minor per currency minor). Omit: 1 for the base currency, else
+   * the cached/last known rate, else 1. The settle screen always passes it for foreign debts.
+   */
+  fxRateToBase?: number;
 }
 
 /**
@@ -30,6 +36,10 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
   if (input.fromPersonId === input.toPersonId) throw new Error('Cannot settle with yourself');
   const me = getSelfPersonId(db);
   const id = uuidv7();
+  const settledOn = input.settledOn ?? todayIso();
+  if (input.fxRateToBase !== undefined && !(input.fxRateToBase > 0 && Number.isFinite(input.fxRateToBase))) throw new Error('Invalid exchange rate');
+  // A settlement never blocks on a missing rate: it only feeds the "settled up" analytics figures.
+  const fxRateToBase = input.fxRateToBase ?? resolveFxFactor(db, input.currency, settledOn) ?? 1;
   const name = (pid: string) => db.select().from(people).where(eq(people.id, pid)).get()?.displayName ?? '?';
   db.transaction((tx) => {
     tx.insert(settlements)
@@ -41,7 +51,8 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
         amountMinor: input.amountMinor,
         currency: input.currency,
         method: input.method,
-        settledOn: input.settledOn ?? todayIso(),
+        settledOn,
+        fxRateToBase,
         externalRef: input.externalRef ?? null,
         note: input.note ?? null,
         createdBy: me,

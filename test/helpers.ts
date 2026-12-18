@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { cacheRates } from '../src/db/repo/fx';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { runMigrations } from '../src/db/migrate';
 import * as schema from '../src/db/schema';
@@ -22,4 +23,14 @@ export function mulberry32(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/**
+ * makeDb() plus one cached USD→INR publication, for tests that record USD rows without supplying
+ * an exchange rate (the repos then fall back to the last known rate; see db/repo/fx.ts).
+ */
+export function makeDbWithUsdRate(rate = 83): { db: AppDB; me: string } {
+  const made = makeDb();
+  cacheRates(made.db, 'USD', '2026-01-01', { INR: rate });
+  return made;
 }

@@ -7,12 +7,12 @@
  * inbox: the draft is marked "added" once the income is saved).
  */
 import * as Haptics from 'expo-haptics';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { listCategories } from '../../db/repo/categories';
-import { getSetting } from '../../db/repo/common';
+import { getBaseCurrency } from '../../db/repo/fx';
 import { markDraftResolved } from '../../db/repo/drafts';
 import { deleteIncome, getIncome, saveIncome } from '../../db/repo/incomes';
 import { createRecurring, type RecurringFreq } from '../../db/repo/recurring';
@@ -22,7 +22,11 @@ import { useDbQuery } from '../../hooks/useDbQuery';
 import { todayIso, yesterdayIso } from '../../lib/dates';
 import { Button, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
 import { confirmAction, notify } from '../../ui/confirm';
+import { CurrencyButton, CurrencyPicker } from '../../features/currency/CurrencyPicker';
+import { chooseFx, FxRateNote } from '../../features/currency/FxRateNote';
+import { useFxRate } from '../../features/currency/useFxRate';
 import { font, space, useTheme } from '../../ui/theme';
+import { goBack } from '../../lib/nav';
 
 type Repeat = 'never' | Exclude<RecurringFreq, 'daily'>;
 const REPEATS: { key: Repeat; label: string }[] = [
@@ -45,6 +49,11 @@ interface FormState {
   customDate: boolean;
   repeat: Repeat;
   mode: 'auto' | 'remind';
+  currency: string;
+  /** Rate typed by the user, or null for the automatic / saved one. */
+  fxText: string | null;
+  /** The snapshot saved on the income being edited; kept unless the currency or rate changes. */
+  keptFxFactor: number | null;
 }
 
 function initialState(p: { id?: string; amount?: string; description?: string; receivedOn?: string }, currency: string): { form: FormState; recurring: boolean; exists: boolean } {
@@ -65,6 +74,9 @@ function initialState(p: { id?: string; amount?: string; description?: string; r
           customDate: inc.receivedOn !== today && inc.receivedOn !== yesterdayIso(),
           repeat: 'never',
           mode: 'auto',
+          currency: inc.currency,
+          fxText: null,
+          keptFxFactor: inc.fxRateToBase,
         },
       };
     }
@@ -84,6 +96,9 @@ function initialState(p: { id?: string; amount?: string; description?: string; r
       customDate: receivedOn !== today && receivedOn !== yesterdayIso(),
       repeat: 'never',
       mode: 'auto',
+      currency,
+      fxText: null,
+      keptFxFactor: null,
     },
   };
 }
@@ -93,22 +108,27 @@ export default function AddIncome() {
   const params = useLocalSearchParams<{ id?: string; amount?: string; description?: string; receivedOn?: string; draftId?: string }>();
   const id = str(params.id);
   const draftId = str(params.draftId);
-  const { categories, currency } = useDbQuery((db) => ({
+  const { categories, baseCurrency } = useDbQuery((db) => ({
     categories: listCategories(db, 'income'),
-    currency: getSetting(db, 'base_currency') ?? 'INR',
+    baseCurrency: getBaseCurrency(db),
   }));
   const [init] = useState(() =>
-    initialState({ id, amount: str(params.amount), description: str(params.description), receivedOn: str(params.receivedOn) }, currency),
+    initialState({ id, amount: str(params.amount), description: str(params.description), receivedOn: str(params.receivedOn) }, baseCurrency),
   );
+  const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const [s, setS] = useState<FormState>(init.form);
   const set = (patch: Partial<FormState>) => setS((prev) => ({ ...prev, ...patch }));
   const isEdit = !!id && init.exists;
 
+  const currency = s.currency;
+  const fx = useFxRate(currency, baseCurrency, isIsoDate(s.receivedOn) ? s.receivedOn : todayIso());
+  const fxChoice = chooseFx({ from: currency, base: baseCurrency, fx, manualText: s.fxText, keptFactor: s.keptFxFactor });
   const amountMinor = parseAmountToMinor(s.amountText, currency) ?? 0;
   const problem =
     amountMinor <= 0 ? 'Enter an amount.'
     : !s.description.trim() ? 'What was it? (e.g. Salary)'
     : !isIsoDate(s.receivedOn) ? 'Date must look like 2026-12-17.'
+    : fxChoice.factor === null ? `Enter the ${currency} exchange rate.`
     : null;
   const today = todayIso();
   const yesterday = yesterdayIso();
@@ -135,20 +155,26 @@ export default function AddIncome() {
           firstOccurrenceRecorded: true,
         });
       }
-      const savedId = saveIncome(db, { ...base, id: isEdit ? id : undefined, receivedOn: s.receivedOn, recurringRuleId });
+      const savedId = saveIncome(db, {
+        ...base,
+        id: isEdit ? id : undefined,
+        receivedOn: s.receivedOn,
+        recurringRuleId,
+        ...(fxChoice.factor !== null ? { fxRateToBase: fxChoice.factor } : {}),
+      });
       if (draftId) markDraftResolved(db, draftId, 'added', savedId);
     } catch (e) {
       notify('Can’t save', e instanceof Error ? e.message : String(e));
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    router.back();
+    goBack();
   };
 
   const remove = () =>
     confirmAction('Delete income?', 'It will be removed from your money flow. The activity log keeps a copy.', 'Delete', () => {
       deleteIncome(getDb().db, id!);
-      router.back();
+      goBack();
     });
 
   return (
@@ -167,9 +193,10 @@ export default function AddIncome() {
       />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: space.lg }}>
-        <T variant="h1" color={t.owed} style={{ flexShrink: 0 }}>
-          {currency === 'INR' ? '+₹' : `+${currency} `}
+        <T variant="h1" color={t.owed} style={{ flexShrink: 0, marginRight: 4 }}>
+          +
         </T>
+        <CurrencyButton code={currency} onPress={() => setCurrencyPickerOpen(true)} />
         <TextInput
           accessibilityLabel="Income amount"
           value={s.amountText}
@@ -181,6 +208,24 @@ export default function AddIncome() {
           style={{ fontSize: 44, fontWeight: '700', color: t.text, minWidth: 120, flexShrink: 1, textAlign: 'center', ...font.money }}
         />
       </View>
+      <FxRateNote
+        from={currency}
+        base={baseCurrency}
+        amountMinor={amountMinor}
+        fx={fx}
+        choice={fxChoice}
+        manualText={s.fxText}
+        onManualText={(text) => set({ fxText: text })}
+      />
+      <CurrencyPicker
+        visible={currencyPickerOpen}
+        value={currency}
+        base={baseCurrency}
+        onClose={() => setCurrencyPickerOpen(false)}
+        onSelect={(code) => {
+          if (code !== currency) set({ currency: code, fxText: null, keptFxFactor: null });
+        }}
+      />
 
       <Field
         placeholder="What was it? Salary, refund, freelance…"

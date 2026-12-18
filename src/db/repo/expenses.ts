@@ -16,6 +16,7 @@ import { emitChange } from '../events';
 import { categories, expensePayers, expenseSplits, expenses, groupMembers, groups, people, type Expense, type Person } from '../schema';
 import type { AppDB } from '../types';
 import { getSelfPersonId, logActivity, type DbOrTx } from './common';
+import { getBaseCurrency, resolveFxFactor } from './fx';
 
 export interface ExpenseDraft {
   id?: string; // present => edit
@@ -39,6 +40,12 @@ export interface ExpenseDraft {
   recurringRuleId?: string | null;
   /** Local file URI or sb://receipts/<path>. Omit on edit to keep the current receipt; null removes it. */
   receiptUri?: string | null;
+  /**
+   * fx_rate_to_base snapshot: base-currency MINOR units per one minor unit of `currency`
+   * (see domain/fx.ts). Omit to use 1 for the base currency, else the cached/last known rate;
+   * omit on edit to keep the saved snapshot (re-resolved only if the currency changes).
+   */
+  fxRateToBase?: number;
 }
 
 export interface ExpenseDetail extends Expense {
@@ -46,7 +53,14 @@ export interface ExpenseDetail extends Expense {
   splits: { personId: string; amountMinor: number; inputValue: number | null }[];
 }
 
-export type SaveError = SplitError | PayerError | { code: 'NOT_FOUND' } | { code: 'EMPTY_DESCRIPTION' } | { code: 'PERSONAL_WITH_OTHERS' };
+export type SaveError =
+  | SplitError
+  | PayerError
+  | { code: 'NOT_FOUND' }
+  | { code: 'EMPTY_DESCRIPTION' }
+  | { code: 'PERSONAL_WITH_OTHERS' }
+  /** Foreign currency with no rate supplied and none ever known: the editor asks for one. */
+  | { code: 'NO_FX_RATE' };
 
 /**
  * Create or edit an expense as one atomic aggregate:
@@ -77,7 +91,20 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
   const before = isEdit ? getExpense(db, id) : undefined;
   if (isEdit && !before) return { ok: false, error: { code: 'NOT_FOUND' } };
 
+  // Exchange-rate snapshot (analytics convert with it forever, never with today's rate).
+  let fx: { fxRateToBase: number; baseCurrency?: string } | null = null;
+  if (draft.fxRateToBase !== undefined) {
+    if (!(draft.fxRateToBase > 0) || !Number.isFinite(draft.fxRateToBase)) return { ok: false, error: { code: 'NO_FX_RATE' } };
+    fx = { fxRateToBase: draft.fxRateToBase };
+  } else if (!before || before.currency !== draft.currency) {
+    const factor = resolveFxFactor(db, draft.currency, draft.spentOn);
+    if (factor === null) return { ok: false, error: { code: 'NO_FX_RATE' } };
+    fx = { fxRateToBase: factor };
+  }
+  if (fx && !before) fx.baseCurrency = getBaseCurrency(db);
+
   const row = {
+    ...(fx ?? {}),
     groupId: draft.groupId,
     description,
     merchant: draft.merchant?.trim() || null,

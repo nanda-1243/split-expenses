@@ -2,17 +2,19 @@
  * Read models: load ledger rows and derive balances with the pure domain
  * functions. Nothing here writes.
  */
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   counterpartyBalances,
   groupDebts,
   myTotals,
   netBalances,
+  sortDebts,
   type Debt,
   type LedgerExpense,
   type LedgerSettlement,
 } from '../../domain/balances';
-import { activityLog, expensePayers, expenseSplits, expenses, groupMembers, groups, people, settlements, type Activity, type Group } from '../schema';
+import { simplifyDebts } from '../../domain/simplify';
+import { activityLog, expenses, groupMembers, groups, people, settlements, type Activity, type Group } from '../schema';
 import type { AppDB } from '../types';
 
 export interface Ledger {
@@ -27,19 +29,21 @@ export function loadLedger(db: AppDB, groupId?: string): Ledger {
     .from(expenses)
     .where(and(isNull(expenses.deletedAt), groupId ? eq(expenses.groupId, groupId) : isNotNull(expenses.groupId)))
     .all();
-
-  const ids = expRows.map((e) => e.id);
   const byId = new Map<string, LedgerExpense>(expRows.map((e) => [e.id, { ...e, payers: [], splits: [] }]));
-  // Chunk to stay well under SQLite's bound-parameter limit.
-  for (let i = 0; i < ids.length; i += 500) {
-    const chunk = ids.slice(i, i + 500);
-    for (const p of db.select().from(expensePayers).where(inArray(expensePayers.expenseId, chunk)).all()) {
-      byId.get(p.expenseId)!.payers.push({ personId: p.personId, amountMinor: p.amountMinor });
-    }
-    for (const s of db.select().from(expenseSplits).where(inArray(expenseSplits.expenseId, chunk)).all()) {
-      byId.get(s.expenseId)!.splits.push({ personId: s.personId, amountMinor: s.amountMinor });
-    }
-  }
+
+  // One joined scan per child table (served by the covering expense_id indexes) instead of
+  // hundreds of chunked IN (...) lookups: ~2x faster at 50k expenses.
+  const groupFilter = groupId ? sql`e.group_id = ${groupId}` : sql`e.group_id IS NOT NULL`;
+  const payers = db.all<{ expense_id: string; person_id: string; amount_minor: number }>(sql`
+    SELECT p.expense_id, p.person_id, p.amount_minor
+    FROM expense_payers p JOIN expenses e ON e.id = p.expense_id
+    WHERE e.deleted_at IS NULL AND ${groupFilter}`);
+  for (const p of payers) byId.get(p.expense_id)?.payers.push({ personId: p.person_id, amountMinor: p.amount_minor });
+  const splits = db.all<{ expense_id: string; person_id: string; amount_minor: number }>(sql`
+    SELECT s.expense_id, s.person_id, s.amount_minor
+    FROM expense_splits s JOIN expenses e ON e.id = s.expense_id
+    WHERE e.deleted_at IS NULL AND ${groupFilter}`);
+  for (const sp of splits) byId.get(sp.expense_id)?.splits.push({ personId: sp.person_id, amountMinor: sp.amount_minor });
 
   const setRows = db
     .select()
@@ -58,6 +62,83 @@ export function loadLedger(db: AppDB, groupId?: string): Ledger {
       amountMinor: s.amountMinor,
     })),
   };
+}
+
+export interface GroupLedger {
+  group: Group;
+  /** True when the group has any live expense or settlement. */
+  hasActivity: boolean;
+  /** The debts the group displays (respecting its simplify toggle). */
+  debts: Debt[];
+  /** currency -> person -> net (paid - share + settlements paid - settlements received) */
+  net: Map<string, Map<string, number>>;
+}
+
+/**
+ * Per group, currency and person: paid - share + settled out - settled in, over live rows.
+ * Read from balance_totals, which SQLite triggers keep exact on every write (migration 0005),
+ * so this costs a few hundred rows instead of re-summing every payer and split.
+ */
+function sqlNets(db: AppDB): Map<string, Map<string, Map<string, number>>> {
+  const rows = db.all<{ g: string; c: string; p: string; v: number }>(sql`
+    SELECT group_id AS g, currency AS c, person_id AS p, net_minor AS v FROM balance_totals`);
+  const out = new Map<string, Map<string, Map<string, number>>>();
+  for (const r of rows) {
+    let byCur = out.get(r.g);
+    if (!byCur) out.set(r.g, (byCur = new Map()));
+    let m = byCur.get(r.c);
+    if (!m) byCur.set(r.c, (m = new Map()));
+    m.set(r.p, r.v);
+  }
+  return out;
+}
+
+/**
+ * Every live group with its displayed debts and nets, computed once per database change and
+ * shared by Home, Groups and Balances.
+ *
+ * - Simplified groups (the default) need only each person's net, which SQLite sums directly.
+ * - Groups with simplification off show per-expense pairwise debts, so only those load their
+ *   full ledger.
+ *
+ * The cache key is SQLite's total_changes() for this connection: it moves on EVERY write made
+ * through it (repos, sync, raw SQL), so a stale read is impossible without relying on callers
+ * to emit change events. Results are shared: callers must treat them as read-only.
+ */
+const groupLedgerCache = new WeakMap<object, { key: number; value: GroupLedger[] }>();
+
+export function groupLedgers(db: AppDB): GroupLedger[] {
+  const key = db.get<{ n: number }>(sql`SELECT total_changes() AS n`)?.n ?? -1;
+  const hit = groupLedgerCache.get(db);
+  if (hit && hit.key === key) return hit.value;
+
+  const nets = sqlNets(db);
+  // Settled-up groups (all nets zero) still count as active for Home's per-group list.
+  const hasLiveRows = new Set(
+    db.all<{ g: string }>(sql`
+      SELECT DISTINCT group_id AS g FROM expenses WHERE deleted_at IS NULL AND group_id IS NOT NULL
+      UNION SELECT DISTINCT group_id FROM settlements WHERE deleted_at IS NULL AND group_id IS NOT NULL`).map((r) => r.g),
+  );
+  const value = db
+    .select()
+    .from(groups)
+    .where(isNull(groups.deletedAt))
+    .all()
+    .map((group): GroupLedger => {
+      const net = nets.get(group.id) ?? new Map<string, Map<string, number>>();
+      // A currency bucket survives with all-zero rows once everything in it is deleted.
+      const hasActivity = [...net.values()].some((m) => [...m.values()].some((v) => v !== 0)) || hasLiveRows.has(group.id);
+      if (!hasActivity) return { group, hasActivity, debts: [], net };
+      if (!group.simplifyDebts) {
+        const l = loadLedger(db, group.id);
+        return { group, hasActivity, debts: groupDebts(l.expenses, l.settlements, false), net };
+      }
+      const debts: Debt[] = [];
+      for (const [currency, balances] of net) for (const t of simplifyDebts(balances)) debts.push({ ...t, currency });
+      return { group, hasActivity, debts: sortDebts(debts), net };
+    });
+  groupLedgerCache.set(db, { key, value });
+  return value;
 }
 
 export interface GroupBalanceView {
@@ -105,26 +186,17 @@ export interface Dashboard {
  * always agree.
  */
 export function dashboard(db: AppDB, me: string): Dashboard {
-  const ledger = loadLedger(db);
-  const groupRows = db.select().from(groups).where(isNull(groups.deletedAt)).all();
-  const exByGroup = new Map<string, LedgerExpense[]>();
-  const stByGroup = new Map<string, LedgerSettlement[]>();
-  for (const e of ledger.expenses) exByGroup.set(e.groupId!, [...(exByGroup.get(e.groupId!) ?? []), e]);
-  for (const s of ledger.settlements) stByGroup.set(s.groupId!, [...(stByGroup.get(s.groupId!) ?? []), s]);
-
   const allDebts: (Debt & { groupId: string })[] = [];
   const myNetByGroup = new Map<string, Map<string, number>>();
-  for (const g of groupRows) {
-    const ex = exByGroup.get(g.id) ?? [];
-    const st = stByGroup.get(g.id) ?? [];
-    if (ex.length === 0 && st.length === 0) continue;
-    for (const d of groupDebts(ex, st, g.simplifyDebts)) allDebts.push({ ...d, groupId: g.id });
+  for (const g of groupLedgers(db)) {
+    if (!g.hasActivity) continue;
+    for (const d of g.debts) allDebts.push({ ...d, groupId: g.group.id });
     const mine = new Map<string, number>();
-    for (const [cur, m] of netBalances(ex, st)) {
+    for (const [cur, m] of g.net) {
       const v = m.get(me) ?? 0;
       if (v !== 0) mine.set(cur, v);
     }
-    myNetByGroup.set(g.id, mine);
+    myNetByGroup.set(g.group.id, mine);
   }
   const friends = counterpartyBalances(me, allDebts);
   return {
@@ -151,29 +223,7 @@ export function recentActivity(db: AppDB, opts: { groupId?: string; limit?: numb
 
 /** Every live group with the debts it currently displays (respecting its simplify toggle). */
 function debtsByGroup(db: AppDB): { group: Group; debts: Debt[]; net: Map<string, Map<string, number>> }[] {
-  const ledger = loadLedger(db);
-  const exByGroup = new Map<string, LedgerExpense[]>();
-  const stByGroup = new Map<string, LedgerSettlement[]>();
-  for (const e of ledger.expenses) {
-    const list = exByGroup.get(e.groupId!) ?? [];
-    list.push(e);
-    exByGroup.set(e.groupId!, list);
-  }
-  for (const st of ledger.settlements) {
-    const list = stByGroup.get(st.groupId!) ?? [];
-    list.push(st);
-    stByGroup.set(st.groupId!, list);
-  }
-  return db
-    .select()
-    .from(groups)
-    .where(isNull(groups.deletedAt))
-    .all()
-    .map((group) => {
-      const ex = exByGroup.get(group.id) ?? [];
-      const st = stByGroup.get(group.id) ?? [];
-      return { group, debts: groupDebts(ex, st, group.simplifyDebts), net: netBalances(ex, st) };
-    });
+  return groupLedgers(db);
 }
 
 export interface PreviewLine {

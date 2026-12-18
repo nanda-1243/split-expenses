@@ -4,13 +4,20 @@ import { useState } from 'react';
 import { Alert, Linking, Share, TextInput, View } from 'react-native';
 import { getDb } from '../db/client';
 import { getPerson } from '../db/repo/people';
+import { getBaseCurrency } from '../db/repo/fx';
 import { recordSettlement } from '../db/repo/settlements';
+import { currencyPrefix } from '../domain/currencies';
+import { convertMinor, formatRate } from '../domain/fx';
+import { chooseFx, FxRateNote } from '../features/currency/FxRateNote';
+import { useFxRate } from '../features/currency/useFxRate';
+import { todayIso } from '../lib/dates';
 import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../domain/money';
 import { buildUpiPayUrl, isValidVpa } from '../domain/upi';
 import { useDbQuery } from '../hooks/useDbQuery';
 import { uuidv7 } from '../lib/id';
 import { Avatar, Button, Card, Screen, T } from '../ui/components';
 import { font, space, useTheme } from '../ui/theme';
+import { goBack } from '../lib/nav';
 
 export default function Settle() {
   const t = useTheme();
@@ -18,13 +25,23 @@ export default function Settle() {
   const [amountText, setAmountText] = useState(minorToDecimalString(Number(p.amount), p.currency));
   const [awaitingUpi, setAwaitingUpi] = useState<string | null>(null); // settlement ref while the user is in the UPI app
 
-  const { me, from, to } = useDbQuery((db, me) => ({ me, from: getPerson(db, p.from)!, to: getPerson(db, p.to)! }), [p.from, p.to]);
+  const [fxText, setFxText] = useState<string | null>(null);
+  const { me, from, to, base } = useDbQuery((db, me) => ({ me, from: getPerson(db, p.from)!, to: getPerson(db, p.to)!, base: getBaseCurrency(db) }), [p.from, p.to]);
   const amountMinor = parseAmountToMinor(amountText, p.currency) ?? 0;
+  // Foreign-currency debts: the settlement is recorded in the debt's currency (so it clears the
+  // balance exactly) with today's rate snapshotted; the INR equivalent is what moves over UPI.
+  const foreign = p.currency !== base;
+  const fx = useFxRate(p.currency, base, todayIso());
+  const fxChoice = chooseFx({ from: p.currency, base, fx, manualText: fxText, keptFactor: null });
+  const baseAmount = fxChoice.factor !== null ? convertMinor(amountMinor, fxChoice.factor) : null;
+  const payInInr = foreign && base === 'INR' && baseAmount !== null && baseAmount > 0;
+  const upiAmount = p.currency === 'INR' ? amountMinor : payInInr ? baseAmount! : 0;
+  const rateNote = payInInr && fxChoice.rateMajor ? ` (1 ${p.currency} = ₹${formatRate(fxChoice.rateMajor)})` : '';
   const fromName = from.id === me ? 'You' : from.displayName;
   const toName = to.id === me ? 'you' : to.displayName;
   const iPay = from.id === me;
   const iReceive = to.id === me;
-  const upiPossible = p.currency === 'INR' && amountMinor > 0;
+  const upiPossible = amountMinor > 0 && upiAmount > 0;
 
   const record = (method: 'cash' | 'upi', externalRef?: string) => {
     recordSettlement(getDb().db, {
@@ -35,9 +52,11 @@ export default function Settle() {
       currency: p.currency,
       method,
       externalRef,
+      ...(fxChoice.factor !== null ? { fxRateToBase: fxChoice.factor } : {}),
+      ...(method === 'upi' && payInInr ? { note: `Paid ${formatMoney(upiAmount, 'INR')}${rateNote}` } : {}),
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    router.back();
+    goBack();
   };
 
   const payWithUpi = async () => {
@@ -49,7 +68,7 @@ export default function Settle() {
       return;
     }
     const ref = uuidv7().replace(/-/g, '').slice(0, 20);
-    const url = buildUpiPayUrl({ vpa: to.upiVpa, payeeName: to.displayName, amountMinor, note: 'Hisaab settle-up', transactionRef: ref });
+    const url = buildUpiPayUrl({ vpa: to.upiVpa, payeeName: to.displayName, amountMinor: upiAmount, note: 'Hisaab settle-up', transactionRef: ref });
     try {
       await Linking.openURL(url);
       setAwaitingUpi(ref);
@@ -64,8 +83,9 @@ export default function Settle() {
       Alert.alert('Add your UPI ID', 'Set your UPI ID in the You tab so friends can pay you in one tap.');
       return;
     }
-    const url = buildUpiPayUrl({ vpa: self.upiVpa, payeeName: self.displayName, amountMinor, note: 'Hisaab settle-up' });
-    await Share.share({ message: `Hey ${from.displayName}, settle up ${formatMoney(amountMinor, p.currency)} with one tap: ${url}` });
+    const url = buildUpiPayUrl({ vpa: self.upiVpa, payeeName: self.displayName, amountMinor: upiAmount, note: 'Hisaab settle-up' });
+    const what = payInInr ? `${formatMoney(amountMinor, p.currency)} (${formatMoney(upiAmount, 'INR')}${rateNote})` : formatMoney(amountMinor, p.currency);
+    await Share.share({ message: `Hey ${from.displayName}, settle up ${what} with one tap: ${url}` });
   };
 
   return (
@@ -81,7 +101,7 @@ export default function Settle() {
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: space.md }}>
           <T variant="h1" muted>
-            {p.currency === 'INR' ? '₹' : p.currency}
+            {currencyPrefix(p.currency)}
           </T>
           <TextInput
             accessibilityLabel="Settlement amount"
@@ -91,6 +111,11 @@ export default function Settle() {
             style={{ fontSize: 40, fontWeight: '700', color: t.text, minWidth: 120, textAlign: 'center', ...font.money }}
           />
         </View>
+        {foreign ? (
+          <View style={{ marginTop: space.md }}>
+            <FxRateNote from={p.currency} base={base} amountMinor={amountMinor} fx={fx} choice={fxChoice} manualText={fxText} onManualText={setFxText} />
+          </View>
+        ) : null}
         {amountMinor > 0 && amountMinor < Number(p.amount) && (
           <T muted style={{ textAlign: 'center' }}>
             Partial payment · {formatMoney(Number(p.amount) - amountMinor, p.currency)} will remain
@@ -109,11 +134,13 @@ export default function Settle() {
         </Card>
       ) : (
         <View style={{ marginTop: space.lg, gap: space.sm }}>
-          {iPay && upiPossible && <Button title={`Pay ${formatMoney(amountMinor, p.currency)} with UPI`} onPress={payWithUpi} />}
+          {iPay && upiPossible && <Button title={`Pay ${formatMoney(upiAmount, 'INR')} with UPI`} onPress={payWithUpi} />}
           {iReceive && upiPossible && <Button title="Request via UPI link" variant="secondary" onPress={requestViaUpi} />}
           <Button title="Record cash payment" variant={iPay && upiPossible ? 'secondary' : 'primary'} disabled={amountMinor <= 0} onPress={() => record('cash')} />
           <T variant="small" muted style={{ textAlign: 'center', marginTop: space.sm }}>
-            UPI payments go directly between bank accounts. No gateway, no fees.
+            {payInInr
+              ? `Settles ${formatMoney(amountMinor, p.currency)} of the ${p.currency} balance. UPI moves the rupee amount at the rate shown, bank to bank, no fees.`
+              : 'UPI payments go directly between bank accounts. No gateway, no fees.'}
           </T>
         </View>
       )}

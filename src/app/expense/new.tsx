@@ -14,11 +14,13 @@
  * group, so an old expense never silently drops them.
  */
 import * as Haptics from 'expo-haptics';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { getDb } from '../../db/client';
+import { suggestCategory } from '../../db/queries/merchantLearning';
 import { getSetting, setSetting } from '../../db/repo/common';
+import { getBaseCurrency } from '../../db/repo/fx';
 import { listCategories } from '../../db/repo/categories';
 import { getDraft, markDraftResolved } from '../../db/repo/drafts';
 import { deleteExpense, editorPeople, getExpense, saveExpense, type ExpenseDraft } from '../../db/repo/expenses';
@@ -28,7 +30,6 @@ import { createRecurring, parseTemplate, type RecurringFreq } from '../../db/rep
 import { listRules } from '../../db/repo/rules';
 import { DEFAULT_CATEGORY_ID } from '../../db/seed';
 import { isIsoDate, nextOccurrence } from '../../domain/recurring';
-import { suggestFor } from '../../domain/rules';
 import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../domain/money';
 import { computeSplits, describeSplitError, validatePayers, type SplitInput, type SplitType } from '../../domain/splits';
 import { useDbQuery } from '../../hooks/useDbQuery';
@@ -36,7 +37,11 @@ import { prettyDate, todayIso, yesterdayIso } from '../../lib/dates';
 import { Button, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
 import { ReceiptPicker } from '../../features/receipts/ReceiptPicker';
 import { ConflictBanner } from '../../features/sync/ConflictBanner';
+import { CurrencyButton, CurrencyPicker } from '../../features/currency/CurrencyPicker';
+import { chooseFx, FxRateNote } from '../../features/currency/FxRateNote';
+import { useFxRate } from '../../features/currency/useFxRate';
 import { font, radius, space, useTheme } from '../../ui/theme';
+import { goBack } from '../../lib/nav';
 
 const SPLIT_LABELS: Record<SplitType, string> = { equal: 'Equal', exact: 'Exact ₹', percent: '%', shares: 'Shares', adjustment: '±' };
 
@@ -84,6 +89,12 @@ type Init = {
   merchant: string | null;
   repeat: Repeat;
   repeatMode: 'auto' | 'remind';
+  /** Explicit currency; null = the group's default currency (base currency for personal). */
+  currency: string | null;
+  /** Exchange rate typed by the user (1 unit = this many base units), or null for automatic/saved. */
+  fxText: string | null;
+  /** fx snapshot already saved on the expense being edited; kept unless the currency or rate changes. */
+  keptFxFactor: number | null;
 };
 
 /** Shape shared by a saved expense and a recurring template, for prefilling. */
@@ -101,7 +112,7 @@ type Prefill = {
   splits: { personId: string; value: number | null | undefined; amountMinor?: number }[];
 };
 
-function fromPrefill(e: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMode'> {
+function fromPrefill(e: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMode' | 'fxText' | 'keptFxFactor'> {
   const cur = e.currency;
   const values: Record<string, string> = {};
   for (const s of e.splits) {
@@ -128,16 +139,17 @@ function fromPrefill(e: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMode'
     categoryTouched: true,
     includeOthers: false,
     merchant: e.merchant ?? null,
+    currency: e.currency,
   };
 }
 
 function initialState(p: Params): Init {
   const { db, me } = getDb();
   const repeat = REPEATS.find((r) => r.key === p.repeat)?.key ?? 'never';
-  const base = { repeat, repeatMode: 'auto' as const };
+  const base = { repeat, repeatMode: 'auto' as const, fxText: null, keptFxFactor: null };
   if (p.id) {
     const e = getExpense(db, p.id);
-    if (e) return { ...base, ...fromPrefill({ ...e, splits: e.splits.map((s) => ({ ...s, value: s.inputValue })) }, me) };
+    if (e) return { ...base, ...fromPrefill({ ...e, splits: e.splits.map((s) => ({ ...s, value: s.inputValue })) }, me), keptFxFactor: e.fxRateToBase };
   }
   const groupIds = new Set(listGroups(db, { includeDirect: true }).map((g) => g.id));
   const draft = p.draftId ? getDraft(db, p.draftId) : undefined;
@@ -181,6 +193,7 @@ function initialState(p: Params): Init {
     categoryTouched: !!categoryId,
     includeOthers: true,
     merchant: p.merchant ?? (draft?.source !== 'recurring' ? draft?.merchant : null) ?? null,
+    currency: null,
   };
 }
 
@@ -203,7 +216,8 @@ export default function ExpenseEditor() {
   const [receiptUri, setReceiptUri] = useState<string | null>(() => (params.id ? getExpense(getDb().db, params.id)?.receiptUri ?? null : null));
   const set = (patch: Partial<Init>) => setS((prev) => ({ ...prev, ...patch }));
 
-  const { groups, categories, me, rules, fromRecurringDraft, linkedRuleId } = useDbQuery(
+  const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
+  const { groups, categories, me, rules, fromRecurringDraft, linkedRuleId, baseCurrency } = useDbQuery(
     (db, me) => {
       const d = params.draftId ? getDraft(db, params.draftId) : undefined;
       let ruleId: string | undefined;
@@ -214,6 +228,7 @@ export default function ExpenseEditor() {
       }
       return {
         groups: listGroups(db, { includeDirect: true }),
+        baseCurrency: getBaseCurrency(db),
         categories: listCategories(db),
         rules: listRules(db),
         me,
@@ -229,7 +244,9 @@ export default function ExpenseEditor() {
     [s.groupId, params.id],
   );
   const group = groups.find((g) => g.id === s.groupId);
-  const currency = group?.defaultCurrency ?? 'INR';
+  const currency = s.currency ?? group?.defaultCurrency ?? baseCurrency;
+  const fx = useFxRate(currency, baseCurrency, s.spentOn);
+  const fxChoice = chooseFx({ from: currency, base: baseCurrency, fx, manualText: s.fxText, keptFactor: s.keptFxFactor });
   const nameOf = (pid: string) =>
     pid === me ? 'You' : `${members.find((m) => m.id === pid)?.displayName ?? '?'}${formerIds.has(pid) ? ' (left group)' : ''}`;
   const fmt = (minor: number) => formatMoney(minor, currency);
@@ -277,6 +294,7 @@ export default function ExpenseEditor() {
     : !s.description.trim() ? 'Add a description.'
     : payerResult && !payerResult.ok ? describeSplitError(payerResult.error, fmt)
     : splitResult && !splitResult.ok ? describeSplitError(splitResult.error, fmt)
+    : fxChoice.factor === null ? `Enter the ${currency} exchange rate.`
     : null;
 
   const save = () => {
@@ -296,6 +314,7 @@ export default function ExpenseEditor() {
       // An entry confirmed from a recurring reminder belongs to that rule.
       ...(fromRecurringDraft && linkedRuleId ? { recurringRuleId: linkedRuleId } : {}),
       receiptUri,
+      ...(fxChoice.factor !== null ? { fxRateToBase: fxChoice.factor } : {}),
     };
     const res = saveExpense(db, draft);
     if (!res.ok) {
@@ -306,7 +325,8 @@ export default function ExpenseEditor() {
     if (params.draftId) markDraftResolved(db, params.draftId, 'added', res.value.id);
     if (canRepeat && s.repeat !== 'never') {
       try {
-        const { id: _id, spentOn: _on, recurringRuleId: _r, ...template } = draft;
+        // Each occurrence snapshots the rate of its own date, so the template carries none.
+        const { id: _id, spentOn: _on, recurringRuleId: _r, fxRateToBase: _fx, ...template } = draft;
         createRecurring(db, {
           template: { kind: 'expense', draft: template },
           mode: s.repeatMode,
@@ -320,7 +340,7 @@ export default function ExpenseEditor() {
       }
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    router.back();
+    goBack();
   };
 
   const remove = () =>
@@ -331,7 +351,7 @@ export default function ExpenseEditor() {
         style: 'destructive',
         onPress: () => {
           deleteExpense(getDb().db, params.id!);
-          router.back();
+          goBack();
         },
       },
     ]);
@@ -368,9 +388,7 @@ export default function ExpenseEditor() {
 
       {/* Amount */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: space.lg }}>
-        <T variant="h1" muted>
-          {currency === 'INR' ? '₹' : currency}
-        </T>
+        <CurrencyButton code={currency} onPress={() => setCurrencyPickerOpen(true)} />
         <TextInput
           accessibilityLabel="Amount"
           value={s.amountText}
@@ -382,12 +400,31 @@ export default function ExpenseEditor() {
           style={{ fontSize: 44, fontWeight: '700', color: t.text, minWidth: 120, textAlign: 'center', ...font.money }}
         />
       </View>
+      <FxRateNote
+        from={currency}
+        base={baseCurrency}
+        amountMinor={amountMinor}
+        fx={fx}
+        choice={fxChoice}
+        manualText={s.fxText}
+        onManualText={(text) => set({ fxText: text })}
+      />
+      <CurrencyPicker
+        visible={currencyPickerOpen}
+        value={currency}
+        base={baseCurrency}
+        onClose={() => setCurrencyPickerOpen(false)}
+        onSelect={(code) => {
+          if (code !== currency) set({ currency: code, fxText: null, keptFxFactor: null });
+        }}
+      />
 
       <Field
         placeholder="What was it for?"
         value={s.description}
         onChangeText={(v) => {
-          const guess = s.categoryTouched ? null : suggestFor(rules, v).categoryId;
+          // Rule > your usual category for this merchant > keyword guess.
+          const guess = s.categoryTouched ? null : suggestCategory(getDb().db, rules, v).categoryId;
           set({ description: v, ...(guess ? { categoryId: guess } : {}) });
         }}
         returnKeyType="done"
