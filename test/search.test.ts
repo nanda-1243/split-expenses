@@ -38,7 +38,7 @@ describe('parseSearchQuery', () => {
 
   it('paid by matches surname and multi-word names', () => {
     expect(p('paid by rao').payerIds).toEqual(['p_asha']);
-    expect(p('paid by harsha vardhan').payerIds).toEqual(['p_hari']);
+    expect(p('paid by hari vardhan').payerIds).toEqual(['p_hari']);
     expect(p('paid by ha').payerIds).toEqual(['p_hari']);
   });
 
