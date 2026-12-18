@@ -73,6 +73,8 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 
 ### Notes
 - **Web** is a dev and testing target only. expo-sqlite on web needs cross-origin isolation. `metro.config.js` adds the headers to bundles, but the Expo dev server doesn't add them to the HTML document, so the E2E script injects them. Real web hosting must send `COEP: credentialless` and `COOP: same-origin`.
+- **Diagnostics:** every console line, startup checkpoint and uncaught error is written to an on-device log (`modules/crash-log`, installed in `Application.onCreate` before any JS). A crash also saves a report with the stack and this process's logcat to `Downloads/Hisaab/`; the previous run's abnormal exit (native crash, ANR) is recorded on the next start. Settings → Diagnostics → *Share logs*. Render errors show a recovery screen with the same button instead of closing.
+- **Import:** Settings → Import expenses (CSV): `group,date,description,category,amount,currency,paid_by,split` with `Name=amount;…` lists. Duplicates are skipped, so re-importing is safe.
 - Money is always an integer of minor units (paise). Balances are always derived from the ledger, never written by app code: `balance_totals` is maintained by SQLite triggers and verified against a from-scratch sum in tests.
 - **Migrations:** after editing `src/db/schema.ts`, run `npm run db:generate` and rename the generated file. Never `DROP` an index or table in a migration: on expo-sqlite a fresh install runs every migration in one session, and a drop fails with "database table is locked" while earlier statements on that table are unfinalized. Add new objects instead.
 

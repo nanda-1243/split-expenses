@@ -14,6 +14,7 @@ import * as schema from './schema';
 import { runStartupJobs } from './jobs';
 import { seed } from './seed';
 import type { AppDB } from './types';
+import { checkpoint } from '../lib/logger';
 
 setRandomSource((bytes) => getRandomValues(bytes));
 
@@ -34,12 +35,16 @@ export const isDbReady = () => instance !== null;
 
 export function getDb(): { db: AppDB; me: string } {
   if (instance) return instance;
+  checkpoint('opening database');
   const sqlite = openDatabaseSync(DB_NAME);
   sqlite.execSync('PRAGMA journal_mode = WAL;');
   const db = drizzle(sqlite, { schema }) as unknown as AppDB;
-  runMigrations(db);
+  const migrated = runMigrations(db);
+  checkpoint(`migrations ${migrated.from} -> ${migrated.to}`);
   const { selfPersonId } = seed(db);
   instance = { db, me: selfPersonId };
+  checkpoint('seeded, running startup jobs');
   runStartupJobs(db, todayIso());
+  checkpoint('startup jobs done');
   return instance;
 }

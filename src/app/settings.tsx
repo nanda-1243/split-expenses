@@ -17,15 +17,17 @@ import { todayIso } from '../lib/dates';
 import { shareTextFile } from '../lib/share';
 import { Avatar, Button, Card, Chip, Row, SectionHeader, Screen, T } from '../ui/components';
 import { notify } from '../ui/confirm';
-import { space } from '../ui/theme';
+import { space, useTheme } from '../ui/theme';
 import { accountSubtitle } from '../features/sync/statusText';
 import { useNow } from '../features/sync/useNow';
 import { useAuth } from '../sync/auth';
 import { useSyncStatus } from '../sync/index';
+import { LogActions } from '../features/diagnostics/LogActions';
 
 type ExportKind = 'expenses' | 'incomes' | 'backup';
 
 export default function SettingsScreen() {
+  const t = useTheme();
   const [busy, setBusy] = useState<ExportKind | null>(null);
   const auth = useAuth();
   const syncStatus = useSyncStatus();
@@ -127,6 +129,7 @@ export default function SettingsScreen() {
         <Button title="Export income (CSV)" variant="secondary" loading={busy === 'incomes'} onPress={() => runExport('incomes')} style={{ marginTop: space.sm }} />
         <Button title="Export full backup (JSON)" variant="secondary" loading={busy === 'backup'} onPress={() => runExport('backup')} style={{ marginTop: space.sm }} />
         <Button title="Monthly statement (PDF)" variant="secondary" onPress={() => router.push('/statement')} style={{ marginTop: space.sm }} />
+        <Button title="Import expenses (CSV)" variant="secondary" onPress={() => router.push('/import')} style={{ marginTop: space.sm }} />
         <T variant="small" muted style={{ marginTop: space.sm }}>
           CSV opens in Excel, Google Sheets or Numbers. The JSON backup has every group, expense, payment and edit, but leaves out raw SMS text, which never leaves your phone.
         </T>
@@ -134,6 +137,13 @@ export default function SettingsScreen() {
 
       <SectionHeader title="About" />
       <T muted>Hisaab {Constants.expoConfig?.version ?? ''} · free forever. Every feature is unlocked: analytics, search, exports, recurring bills. No premium tier.</T>
+      <SectionHeader title="Diagnostics" />
+      <Card>
+        <T variant="small" muted>
+          If something misbehaves, share this log with the developer. It holds app events and errors from this phone only; nothing is sent unless you share it.
+        </T>
+        <LogActions tint={t.primary} textColor={t.text} />
+      </Card>
     </Screen>
   );
 }

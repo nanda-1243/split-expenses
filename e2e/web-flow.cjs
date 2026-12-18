@@ -301,6 +301,28 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.getByText('Notifications are available in the Android/iOS app').waitFor();
   await shot('31-notifications');
 
+  step('Import: paste CSV (1 duplicate row) -> preview -> import -> re-import adds nothing');
+  const csv = [
+    'group,date,description,category,amount,currency,paid_by,split',
+    'Hill Trek,2026-12-07,Train,Travel,9080,INR,Bo=9080,Bo=2270;Cy=2270;Di=2270;Nanda=2270',
+    'Hill Trek,2026-12-13,"Gloves, hats",Shopping,1100,INR,Nanda=1100,Nanda=100;Bo=500;Cy=500',
+    'Hill Trek,2026-12-13,"Gloves, hats",Shopping,1100,INR,Nanda=1100,Bo=500;Nanda=100;Cy=500',
+  ].join('\n');
+  await page.goto(`${BASE}/import`);
+  await page.getByLabel('CSV to import').fill(csv);
+  await page.getByText('2 expenses to import', { exact: false }).waitFor();
+  await page.getByText('1 duplicate will be skipped').waitFor();
+  await shot('32-import-preview');
+  await page.getByText('Import 2 expenses').click();
+  await page.getByText('Imported 2 expenses').waitFor();
+  await page.goto(`${BASE}/import`);
+  await page.getByLabel('CSV to import').fill(csv);
+  await page.getByText('0 expenses to import', { exact: false }).waitFor();
+  await page.getByText('3 duplicates will be skipped').waitFor();
+  await page.goto(`${BASE}/settings`);
+  await page.getByText('Share logs').waitFor();
+  await shot('33-settings-diagnostics');
+
   step('Account & sync: local-only build explains itself, app keeps working');
   await page.goto(`${BASE}/settings`);
   await page.getByText('Account & sync').first().click();

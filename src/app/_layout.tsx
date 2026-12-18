@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
@@ -7,15 +7,28 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '../features/notifications/backgroundTask';
 import { initDb, isDbReady } from '../db/client';
 import { useAutocapture } from '../features/autocapture/native';
+import { CrashScreen } from '../features/diagnostics/CrashScreen';
 import { AppLockGate } from '../features/lock/AppLockGate';
 import { useOnboardingRedirect } from '../features/onboarding/useOnboardingRedirect';
 import { useForegroundJobs } from '../hooks/useForegroundJobs';
+import { checkpoint } from '../lib/logger';
 import { useReducedMotion } from '../lib/motion';
 import { initAccountSync } from '../sync/auth';
 import { useTheme } from '../ui/theme';
 
 // Native: open + migrate + seed synchronously before the first render (a few ms).
-if (Platform.OS !== 'web') void initDb();
+checkpoint('root layout module loaded');
+if (Platform.OS !== 'web') {
+  initDb().then(
+    () => checkpoint('database ready'),
+    (e: unknown) => console.error('[boot] database init failed', e),
+  );
+}
+
+/** Render errors anywhere below show a recoverable screen with "Share logs" instead of closing. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <CrashScreen error={error} retry={retry} />;
+}
 
 export default function RootLayout() {
   const t = useTheme();
@@ -26,7 +39,14 @@ export default function RootLayout() {
   useAutocapture(); // Android: drain captured payment notifications on start and on resume
   useOnboardingRedirect(ready);
   useEffect(() => {
-    if (!ready) initDb().then(() => setReady(true), (e: unknown) => setError(describeError(e)));
+    if (!ready)
+      initDb().then(
+        () => setReady(true),
+        (e: unknown) => {
+          console.error('[boot] database init failed', e);
+          setError(describeError(e));
+        },
+      );
   }, [ready]);
   // Sync is opt-in: does nothing unless Supabase env vars are set and the user signs in.
   useEffect(() => {
@@ -34,6 +54,7 @@ export default function RootLayout() {
   }, [ready]);
 
   if (!ready) {
+    checkpoint(error ? 'showing startup error' : 'waiting for database');
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg }}>
         <Text style={{ color: error ? t.danger : t.textMuted }}>{error ?? 'Opening your ledger…'}</Text>
@@ -41,6 +62,7 @@ export default function RootLayout() {
     );
   }
 
+  checkpoint('rendering navigator');
   return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
@@ -75,6 +97,7 @@ export default function RootLayout() {
           <Stack.Screen name="statement" options={{ title: 'Statement' }} />
           <Stack.Screen name="security" options={{ title: 'Privacy & security' }} />
           <Stack.Screen name="autocapture" options={{ title: 'Auto-capture' }} />
+          <Stack.Screen name="import" options={{ title: 'Import expenses' }} />
         </Stack>
       </AppLockGate>
     </SafeAreaProvider>

@@ -60,16 +60,39 @@ export function formatMoney(
   const key = `${locale}|${currency}|${opts.compact ? 1 : 0}|${opts.showSign ? 1 : 0}`;
   let fmt = formatterCache.get(key);
   if (!fmt) {
-    fmt = new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: opts.compact ? 0 : exp,
-      maximumFractionDigits: opts.compact ? 0 : exp,
-      signDisplay: opts.showSign ? 'exceptZero' : 'auto',
-    });
-    formatterCache.set(key, fmt);
+    try {
+      fmt = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: opts.compact ? 0 : exp,
+        maximumFractionDigits: opts.compact ? 0 : exp,
+        ...(opts.showSign ? { signDisplay: 'exceptZero' as const } : {}),
+      });
+      formatterCache.set(key, fmt);
+    } catch {
+      // Some JS engines ship a partial Intl (e.g. a currency or option they can't format).
+      return formatMoneyFallback(minor, currency, exp, opts);
+    }
   }
   return fmt.format(minor / 10 ** exp);
+}
+
+const SYMBOLS: Record<string, string> = { INR: '₹', USD: '$', EUR: '€', GBP: '£', JPY: '¥', AED: 'AED ', SGD: 'S$', AUD: 'A$', CAD: 'C$' };
+
+/** Intl-free formatting: Indian digit grouping for INR, thousands grouping otherwise. */
+export function formatMoneyFallback(minor: number, currency: string, exp: number, opts: { compact?: boolean; showSign?: boolean } = {}): string {
+  const neg = minor < 0;
+  const abs = Math.abs(minor);
+  const decimals = opts.compact ? 0 : exp;
+  const value = abs / 10 ** exp;
+  const [int, frac] = value.toFixed(decimals).split('.');
+  let grouped: string;
+  if (currency === 'INR' && int.length > 3) {
+    const head = int.slice(0, -3);
+    grouped = `${head.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${int.slice(-3)}`;
+  } else grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const sign = neg ? '-' : opts.showSign && minor > 0 ? '+' : '';
+  return `${sign}${SYMBOLS[currency] ?? `${currency} `}${grouped}${frac ? `.${frac}` : ''}`;
 }
 
 /**
