@@ -75,5 +75,20 @@ Remaining from the original M3 list: none. Device-side numbers (3–6× slower t
 
 Not done (needs a physical device or a store account): Maestro device E2E, timing on a low-end Android phone, Play Store listing, iOS TestFlight.
 
+## M5 — Google Play release & direct capture
+
+Application id `app.maarugang.mobile`. Details: [08-android-release.md](08-android-release.md), [09-data-capture.md](09-data-capture.md).
+
+| Area | Delivered |
+|---|---|
+| Direct capture | **Bank SMS** (live receiver + 90-day backfill, Play build), **payment-app notifications** (GPay, PhonePe, Paytm, CRED, BHIM, Amazon Pay, bank apps; Play build), **Share to Hisaab** (order emails/receipts/SMS text, any build), paste SMS, CSV expense import. One dedupe scheme across all of them: UPI-ref keys, per-source keys, cross-source twins |
+| Builds | Standard sideload APK (no notification/SMS access, so Play Protect allows it), Play AAB + auto-capture APK, upload-key signing, versionCode = 100 + run number, emulator smoke test of both APKs on every push, automatic upload to a Play track |
+| Store kit | Privacy policy, Data safety answers, permissions & SMS-declaration plan, listing text, screenshots, original icon + feature graphic |
+| Diagnostics | Crash logger starts before `Application.onCreate`; reports in Downloads/Hisaab; Settings → Diagnostics → Share logs |
+
+Remaining (owner tasks, see `NEXT_STEPS.md` while it exists, then docs/08): upload key + secrets, Play Console app + first manual internal release, SMS permissions declaration, service account for automatic uploads, closed test (12 testers × 14 days) → production.
+
+**Later (deliberately deferred):** bank statement import. SMS + notification capture cover day-to-day use; a statement importer only adds history older than the 90-day SMS backfill and SMS that were deleted or never sent. When it's built, start with **password-protected PDF** (what bank apps and e-mailed statements provide), then Excel/CSV from net banking.
+
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

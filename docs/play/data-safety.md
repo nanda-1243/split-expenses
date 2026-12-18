@@ -1,0 +1,45 @@
+# Google Play: Data safety form answers
+
+Answers for *Play Console → Policy → App content → Data safety*. They're accurate to the code as of build 100+ (December 2026). Re-check them whenever a feature that sends data is added.
+
+Google's definitions decide the answers:
+- **Collected** means data transmitted *off the device* (to us or a third party).
+- **Processed only on device** is **not** "collected".
+- **Shared** means transferred to a third party.
+
+## Overview section
+
+| Question | Answer | Why |
+|---|---|---|
+| Does your app collect or share any of the required user data types? | **Yes** | Only because of *optional* sync: the email address, and financial info uploaded to the sync backend when the user signs in. Without sign-in nothing is collected. |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** | Sync uses HTTPS (Supabase); exchange-rate lookups use HTTPS |
+| Do you provide a way for users to request that their data is deleted? | **Yes** | Local: *Settings → Privacy & security → Erase*. Synced data: request by email (privacy policy §7). |
+
+If the build ships **without** sync configured (no `EXPO_PUBLIC_SUPABASE_URL`, which is the current state), the strictly accurate answer to the first question is **No**. Answer "Yes" once sync ships, so the form doesn't need changing later.
+
+## Data types (only if "Yes" above)
+
+| Data type | Collected | Shared | Optional? | Purposes | Notes |
+|---|---|---|---|---|---|
+| Personal info → **Email address** | Yes | No | Optional (only to sign in for sync) | App functionality, Account management | Supabase Auth email code |
+| Personal info → **Name** | Yes | No | Optional | App functionality | Display names of you and people you add, synced so group members see the same names |
+| Financial info → **Other financial info** | Yes | No | Optional | App functionality | Expenses, settle-ups, incomes, budgets, synced only when signed in |
+| Financial info → **Purchase history** | No | No | n/a | n/a | Not collected |
+| Photos and videos → **Photos** | Yes | No | Optional | App functionality | Receipt photos, uploaded only when signed in with sync on |
+| Messages → **SMS or MMS** / **Other in-app messages** | **No** | No | n/a | n/a | The Play build reads bank/UPI transaction SMS (`READ_SMS`/`RECEIVE_SMS`) and payment notifications, but the text is processed **on device only** and never transmitted, so under Play's definitions it isn't *collected*. The parsed amount/merchant only leaves the phone as part of an expense the user saves, and only with sync on (see Financial info) |
+| App activity, Web browsing, Location, Contacts, Calendar, Audio, Files, Health, Device IDs, App info & performance | No | No | n/a | n/a | No analytics or crash reporting. Crash logs stay on the device unless the user shares them manually (user-initiated sharing isn't "collection") |
+
+For each collected type, Play asks:
+- **Is this data processed ephemerally?** No.
+- **Is this data required or can users choose?** Users can choose: sync is optional.
+- **Purposes:** App functionality (+ Account management for email). Not analytics, ads, personalization or fraud prevention.
+
+## Third parties
+- **Supabase** acts as a *service provider* processing data on our behalf. Per Play's definition this is **not "sharing"**.
+- **api.frankfurter.app** receives only currency codes and dates. That isn't user data, so nothing to declare.
+
+## Security practices
+- Data encrypted in transit: **Yes**
+- Deletion mechanism: **Yes**
+- Committed to Play Families Policy: **No** (not a children's app)
+- Independent security review: **No**

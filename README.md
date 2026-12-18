@@ -10,7 +10,11 @@ npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlit
 npm run verify           # typecheck + lint + ~200 unit/integration tests
 ```
 
-**Installable Android APK:** every push to `main` builds one with GitHub Actions (`.github/workflows/android-apk.yml`) and publishes it on the repository's **Releases** page. It's arm64, debug-signed, for sideloading. Two files per release: the standard APK, and `…-autocapture.apk`, which adds payment-notification capture. Google Play Protect blocks installing apps that read notifications from outside the Play Store on many phones (e.g. in India), so the standard APK leaves that module out (`node scripts/autocapture-variant.mjs on|off` switches it for local builds). For Play Store builds use `npx eas-cli@latest build -p android --profile production`.
+## Install / release
+
+- **Google Play** (recommended; includes payment auto-capture): `app.maarugang.mobile`. Testers join through the internal-testing opt-in link.
+- **APK from GitHub:** every push to `main` publishes a release *apk-N* with a standard APK (installs anywhere), an auto-capture APK, the Play AAB, and emulator smoke-test evidence.
+- How builds, signing, versioning, the Play upload and crash diagnostics work: **[docs/08-android-release.md](docs/08-android-release.md)**. Play listing, Data safety, permissions: [docs/play/](docs/play/). Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md).
 
 ## What's in it
 
@@ -86,3 +90,4 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 5. [Roadmap](docs/05-roadmap.md)
 6. [Splitkaro parity plan](docs/06-parity-plan.md)
 7. [Sync protocol (M2)](docs/07-sync-protocol.md)
+8. [Android builds & Google Play release](docs/08-android-release.md)

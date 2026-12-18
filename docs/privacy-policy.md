@@ -1,0 +1,87 @@
+# Hisaab Privacy Policy
+
+_Last updated: 18 December 2026_
+
+Hisaab is a free expense tracker and bill splitter. It's built so that **your financial data stays on your phone**. There are no ads, no analytics and no tracking, and we don't sell or share data with anyone.
+
+This policy covers the Hisaab Android app (`app.maarugang.mobile`).
+
+## 1. What Hisaab stores, and where
+
+Everything you enter is stored **only in a database on your phone**:
+- expenses and incomes;
+- groups and the people in them (names, and optionally phone, email or UPI ID that *you* type);
+- settle-ups and balances;
+- categories, budgets, recurring bills, rules and receipt photos;
+- your app settings.
+
+Hisaab has no account by default and no server of its own for this data.
+
+## 2. Payment notifications (Android, optional)
+
+If you turn on **Auto-capture payments** and grant Android's *Notification access*, Hisaab reads notifications from a fixed list of payment, bank and SMS apps: Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, SBI YONO, HDFC Bank, ICICI iMobile, Axis Mobile, Kotak, Google Messages and Samsung Messages.
+
+- From those apps, only notifications that mention a rupee amount are kept, so personal messages are never stored. Notifications from every other app are ignored.
+- The kept text is processed **on your phone** into a draft in the Bills inbox. You review each draft before it becomes an expense.
+- Notification content is **never uploaded, synced or exported**. JSON backups leave out the raw text.
+- You can turn this off at any time in Android settings → Notification access.
+
+## 2a. Bank SMS (Android, Google Play version, optional)
+
+If you open **Bank SMS** and allow Android's *SMS* permission, Hisaab reads text messages to find bank and UPI transactions:
+
+- Only messages from bank and payment sender IDs (such as AX-HDFCBK) that mention a rupee amount and a debit or credit are kept. **OTPs, personal messages and messages from phone numbers are ignored and never stored.**
+- New messages are read as they arrive. If you tap *Import the last 90 days*, the messages already on your phone from that period are read once.
+- The kept text is processed **on your phone** into a draft in the Bills inbox. You review each draft before it becomes an expense.
+- Message content is **never uploaded, synced or exported**. JSON backups leave out the raw text.
+- You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
+
+## 3. Things you share or import (optional)
+
+Bank SMS you paste, CSV files you import, and text you share to Hisaab from other apps (such as order emails and receipts) are all read **on your phone** to create drafts or expenses. Nothing in them is sent anywhere.
+
+## 4. When data leaves your phone
+
+Only in these cases, and only when you use the feature:
+
+| Feature | What is sent | To whom |
+|---|---|---|
+| **Exchange rates.** Used when you record an amount in another currency. | The currency codes and the date. No amounts, names or personal data. | `api.frankfurter.app`, a free public service run on data published by the European Central Bank |
+| **Sync & shared groups.** Off unless you sign in under *Account & sync*. | Your email address, used for sign-in. Then your groups, people, expenses, settle-ups, categories, incomes, rules, recurring bills, budgets, activity history and receipt photos. Group data is visible to members of that group. Raw notification and SMS text is **never** synced. | The Supabase project that runs that build's sync service. Data is encrypted in transit (HTTPS). |
+| **Sharing and exporting.** Exports, statements, reminders and logs. | Whatever you choose to share | Whoever you share it with, through Android's share sheet |
+| **Email or UPI apps you open from Hisaab** (e.g. *Pay via UPI*). | The payee, amount and note you see before confirming | The app you pick |
+
+Hisaab includes **no** advertising, analytics or crash-reporting SDKs.
+
+## 5. Crash and diagnostic logs
+
+To help fix problems, Hisaab keeps a small log of app events and errors **on your phone**. If the app crashes, it also saves a crash report to your phone's *Downloads/Hisaab* folder. These logs are **never sent automatically**. They leave your phone only if you share them yourself (*Settings → Diagnostics → Share logs*).
+
+## 6. Permissions
+
+| Permission | Why |
+|---|---|
+| Internet | Exchange rates and optional sync |
+| Camera | Only when you photograph a receipt |
+| Notifications | Reminders for bills, budgets and settle-ups that you turn on |
+| Biometrics | Only if you turn on *App lock* |
+| Notification access | Only for Auto-capture (§2), and only if you grant it |
+| SMS (read and receive) | Only for Bank SMS (§2a), only in the Google Play version, and only if you allow it |
+| Run at startup / background work | So scheduled reminders and recurring bills keep working after a restart |
+
+## 7. Deleting your data
+
+- **On your phone:** *Settings → Privacy & security → Erase all data on this phone*, or uninstall the app.
+- **If you used sync:** signing out keeps your synced data on the server. To delete it there, contact us at the address below and we'll delete your account and data within 30 days.
+
+## 8. Children
+
+Hisaab is meant for adults managing their own money. It isn't directed at children under 13 and doesn't knowingly collect their data.
+
+## 9. Changes
+
+If this policy changes, the new version is published at this address and the date at the top is updated. Significant changes are also mentioned in the app's release notes.
+
+## 10. Contact
+
+Questions or deletion requests: **<contact email>**
