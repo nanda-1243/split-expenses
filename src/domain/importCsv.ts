@@ -2,7 +2,7 @@
  * Expense import from CSV (pure: no database). One row per expense:
  *
  *   group,date,description,category,amount,currency,paid_by,split
- *   Goa Trip,2026-12-07,Train tickets,Travel,9080,INR,Sharan=9080,Rafi=2270;Sharan=2270;…
+ *   Goa Trip,2026-12-07,Train tickets,Travel,9080,INR,Asha=9080,Ravi=2270;Asha=2270;…
  *
  * - group: group name ("" = a personal expense). Matched by name, created if missing.
  * - date: YYYY-MM-DD, DD/MM/YYYY or DD-MM-YYYY.
