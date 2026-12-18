@@ -71,7 +71,8 @@
   "expo": {
     "autolinking": {
       "exclude": [
-        "notification-capture"
+        "notification-capture",
+        "sms-capture"
       ]
     }
   }

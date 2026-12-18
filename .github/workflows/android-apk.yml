@@ -1,10 +1,21 @@
-# Builds an installable Android APK on every push to main and publishes it as a GitHub Release
-# (Releases page → latest "apk-…" → hisaab-….apk). No Expo account or cloud build service needed.
+# Android builds on every push to main (and on demand):
 #
-# The APK is signed with the debug keystore from the Expo prebuild template: fine for sideloading
-# and testing, not for the Play Store (use `eas build --profile production` or a release keystore
-# stored in repository secrets for that).
-name: Android APK
+#   standard APK      Notification-capture module excluded, so Google Play Protect lets it be
+#                     sideloaded. arm64-v8a + x86_64 (x86_64 only so CI can launch it).
+#   play AAB          Notification capture included. Uploaded to Google Play when credentials
+#                     are configured (Play installs aren't subject to the sideload block).
+#   autocapture APK   Same code as the AAB, as an APK for phones that allow sideloading it.
+#
+# Both APKs are launched on an Android emulator first (smoke test); everything is published as a
+# GitHub Release "apk-<run>". Full documentation: docs/08-android-release.md.
+#
+# Secrets (all optional; without them builds are debug-signed and nothing goes to Play):
+#   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
+#   ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD   → sign with the Play upload key
+#   PLAY_SERVICE_ACCOUNT_JSON                               → upload the AAB to Google Play
+# Repository variables (optional): PLAY_TRACK (default internal), PLAY_RELEASE_STATUS (default draft),
+#   PLAY_INCLUDE_SMS (default true; false = Play build without bank SMS capture)
+name: Android build
 
 on:
   push:
@@ -21,12 +32,20 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
+      # Secrets can't be tested in `if:`; expose whether they exist (never their values).
+      HAS_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      # Monotonic Android versionCode (read by app.config.js): Play rejects any code it has seen.
+      # Actions expressions can't do arithmetic, so compute it in the shell.
+      - name: Set the version code
+        run: echo "APP_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +64,24 @@ jobs:
         run: npm run verify
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # Upload key → read by plugins/withReleaseSigning.js through these env vars. The keystore
+      # file lives in the runner's temp dir and is never printed or uploaded.
+      - name: Prepare the upload key
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "HISAAB_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+            echo "HISAAB_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "HISAAB_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "HISAAB_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
 
       # 1) Standard APK: no notification-listener module, so Play Protect lets it install.
       - name: Generate the native Android project (standard)
@@ -67,6 +104,33 @@ jobs:
             echo "::error::standard APK declares a permission Play Protect blocks for sideloaded apps"; exit 1
           fi
           mkdir -p out && cp "$APK" out/standard.apk
+          "$AAPT" dump permissions "$APK" > out/permissions-standard.txt
+
+      # 2) Play variant: notification capture + bank SMS capture ON. One Gradle run makes both the
+      #    AAB (Play) and an APK of the same code (smoke test + sideloading where allowed).
+      #    Repository variable PLAY_INCLUDE_SMS=false builds it without SMS (READ_SMS/RECEIVE_SMS),
+      #    e.g. while Google's SMS permission declaration is pending (docs/08-android-release.md).
+      - name: Generate the native Android project (play / auto-capture)
+        env:
+          PLAY_INCLUDE_SMS: ${{ vars.PLAY_INCLUDE_SMS || 'true' }}
+        run: |
+          if [ "$PLAY_INCLUDE_SMS" = "false" ]; then
+            node scripts/autocapture-variant.mjs on --no-sms
+          else
+            node scripts/autocapture-variant.mjs on
+          fi
+          npx expo prebuild --platform android --clean --no-install
+
+      - name: Build play AAB + auto-capture APK (arm64-v8a, armeabi-v7a, x86_64)
+        working-directory: android
+        run: ./gradlew assembleRelease bundleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+      - name: Collect the play outputs
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk out/autocapture.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/play.aab
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump permissions out/autocapture.apk > out/permissions-play.txt
 
       - name: Enable KVM for the Android emulator
         run: |
@@ -74,9 +138,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Launch the standard APK on a clean emulator and keep the evidence: does the app survive
-      # 30 s after launch? The full logcat, a screenshot and any crash files are attached to the
-      # release (smoke-*.txt/png). Never blocks the release: phones differ from emulators.
+      # Launch both APKs on a clean emulator: does each survive 30 s after launch? Logcat, exit info,
+      # a screenshot and crash files are attached to the release (smoke-<variant>-*). Never blocks
+      # the GitHub release; it does gate the Play upload.
       - name: Smoke test on an emulator (Android 14, x86_64)
         id: smoke
         continue-on-error: true
@@ -87,53 +151,87 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/ci-smoke-test.sh out/standard.apk out/smoke
+          script: bash scripts/ci-smoke-test.sh out/smoke out/standard.apk:standard out/autocapture.apk:autocapture
 
-      # 2) Auto-capture APK: adds the NotificationListenerService (blocked by Play Protect on many phones).
-      - name: Generate the native Android project (auto-capture)
-        run: |
-          node scripts/autocapture-variant.mjs on
-          npx expo prebuild --platform android --clean --no-install
-
-      - name: Build auto-capture APK (arm64-v8a)
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
-
-      - name: Name the APKs
+      - name: Name the outputs
         id: apk
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk out/autocapture.apk
           VERSION=$(node -p "require('./app.json').expo.version")
           BASE="hisaab-${VERSION}-build${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
           mv out/standard.apk "$BASE.apk"
           mv out/autocapture.apk "$BASE-autocapture.apk"
-          echo "standard=$BASE.apk" >> "$GITHUB_OUTPUT"
-          echo "autocapture=$BASE-autocapture.apk" >> "$GITHUB_OUTPUT"
-          echo "sha_standard=$(sha256sum "$BASE.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "sha_autocapture=$(sha256sum "$BASE-autocapture.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          echo "smoke=$(cat out/smoke/smoke-result.txt 2>/dev/null || echo 'not run')" >> "$GITHUB_OUTPUT"
+          mv out/play.aab "$BASE.aab"
+          RESULT=out/smoke/smoke-result.txt
+          STANDARD=$(grep '^standard:' "$RESULT" 2>/dev/null | cut -d' ' -f2- || true)
+          AUTO=$(grep '^autocapture:' "$RESULT" 2>/dev/null | cut -d' ' -f2- || true)
+          {
+            echo "standard=$BASE.apk"
+            echo "autocapture=$BASE-autocapture.apk"
+            echo "aab=$BASE.aab"
+            echo "sha_standard=$(sha256sum "$BASE.apk" | cut -d' ' -f1)"
+            echo "sha_autocapture=$(sha256sum "$BASE-autocapture.apk" | cut -d' ' -f1)"
+            echo "sha_aab=$(sha256sum "$BASE.aab" | cut -d' ' -f1)"
+            echo "smoke_standard=${STANDARD:-not run}"
+            echo "smoke_autocapture=${AUTO:-not run}"
+            echo "signing=$([ "$HAS_UPLOAD_KEY" = true ] && echo 'signed with the Play upload key' || echo 'debug-signed (no upload key configured)')"
+          } >> "$GITHUB_OUTPUT"
+
+      # The very first AAB of a new Play app must be uploaded by hand in the Play Console; after
+      # that this step publishes every main build to the chosen track.
+      - name: Upload to Google Play
+        id: play
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.HAS_PLAY_CREDENTIALS == 'true' && env.HAS_UPLOAD_KEY == 'true' && startsWith(steps.apk.outputs.smoke_autocapture, 'ALIVE')
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.maarugang.mobile
+          releaseFiles: ${{ steps.apk.outputs.aab }}
+          track: ${{ vars.PLAY_TRACK || 'internal' }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          inAppUpdatePriority: 0
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Summarize the Play upload
+        id: playsummary
+        run: |
+          if [ "$HAS_PLAY_CREDENTIALS" != true ] || [ "$HAS_UPLOAD_KEY" != true ]; then
+            echo "text=not configured (needs the upload key and PLAY_SERVICE_ACCOUNT_JSON secrets)" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.play.outcome }}" = success ]; then
+            echo "text=uploaded to the ${{ vars.PLAY_TRACK || 'internal' }} track as ${{ vars.PLAY_RELEASE_STATUS || 'draft' }} (versionCode $APP_VERSION_CODE)" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.play.outcome }}" = failure ]; then
+            echo "text=FAILED (see the workflow log; the first upload of a new app must be manual)" >> "$GITHUB_OUTPUT"
+          else
+            echo "text=skipped (not a push to main, or the auto-capture smoke test did not pass)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Hisaab APK build ${{ github.run_number }}${{ !startsWith(steps.apk.outputs.smoke, 'ALIVE') && ' (smoke test FAILED, do not install)' || '' }}
+          name: Hisaab build ${{ github.run_number }}${{ !startsWith(steps.apk.outputs.smoke_standard, 'ALIVE') && ' (smoke test FAILED, do not install)' || '' }}
           prerelease: true
           files: |
             ${{ steps.apk.outputs.standard }}
             ${{ steps.apk.outputs.autocapture }}
+            ${{ steps.apk.outputs.aab }}
             out/smoke/smoke-*
+            out/permissions-*.txt
           body: |
-            Installable test builds of `${{ github.sha }}` (arm64-v8a, debug-signed).
+            Builds of `${{ github.sha }}`, versionCode ${{ env.APP_VERSION_CODE }}, ${{ steps.apk.outputs.signing }}.
 
-            **Install `${{ steps.apk.outputs.standard }}`** (recommended): open this page on your Android phone, download it, and allow "Install unknown apps" for your browser or file manager when asked. If an older Hisaab build is installed, uninstall it first.
+            **Install `${{ steps.apk.outputs.standard }}`** (recommended for sideloading): open this page on your Android phone, download it, and allow "Install unknown apps" when asked. If a Hisaab build signed with a different key is installed, uninstall it first.
 
-            `${{ steps.apk.outputs.autocapture }}` adds automatic capture of payment notifications (Google Pay, PhonePe, bank apps, bank SMS). Reading notifications is a sensitive permission, so **Google Play Protect blocks installing it from outside the Play Store** on many phones (e.g. in India). Use it only if your phone allows it.
+            `${{ steps.apk.outputs.autocapture }}` adds automatic capture of payment notifications (Google Pay, PhonePe, bank apps, bank SMS). Google Play Protect blocks sideloading apps that read notifications on many phones (e.g. in India); install it from Google Play instead.
 
-            SHA-256
-            - standard: `${{ steps.apk.outputs.sha_standard }}`
-            - autocapture: `${{ steps.apk.outputs.sha_autocapture }}`
+            `${{ steps.apk.outputs.aab }}` is the Play Store bundle (same code as the auto-capture APK).
 
-            Everything works offline. Sync is off in these builds (no Supabase keys are bundled).
+            | | Emulator smoke test (Android 14) | SHA-256 |
+            |---|---|---|
+            | standard APK | ${{ steps.apk.outputs.smoke_standard }} | `${{ steps.apk.outputs.sha_standard }}` |
+            | auto-capture APK | ${{ steps.apk.outputs.smoke_autocapture }} | `${{ steps.apk.outputs.sha_autocapture }}` |
+            | Play AAB | (same code as auto-capture) | `${{ steps.apk.outputs.sha_aab }}` |
 
-            **Emulator smoke test (Android 14 x86_64): ${{ steps.apk.outputs.smoke }}**. Evidence: `smoke-result.txt`, `smoke-errors.txt`, `smoke-logcat.txt`, `smoke-screen.png`.
+            Google Play: ${{ steps.playsummary.outputs.text }}.
+
+            Final Android permissions: `permissions-standard.txt`, `permissions-play.txt`. Smoke evidence: `smoke-<variant>-errors.txt`, `-logcat.txt`, `-screen.png`, `-crash-files.txt`. Everything works offline; sync is off (no Supabase keys bundled).

@@ -8,17 +8,27 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.hisaab.mobile"
+      "bundleIdentifier": "app.maarugang.mobile"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F766E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.hisaab.mobile"
+      "package": "app.maarugang.mobile",
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -39,7 +49,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Hisaab uses your photos only when you attach a receipt to an expense.",
-          "cameraPermission": "Hisaab uses the camera only when you photograph a receipt."
+          "cameraPermission": "Hisaab uses the camera only when you photograph a receipt.",
+          "microphonePermission": false
         }
       ],
       "expo-background-task",
@@ -64,7 +75,9 @@
             "extraProguardRules": "# Room databases are created by reflection (WorkManager's WorkDatabase_Impl crashed at startup when R8 removed its constructor).\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.** { *; }"
           }
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning",
+      "./plugins/withShareIntent"
     ],
     "scheme": "hisaab"
   }
