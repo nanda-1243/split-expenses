@@ -52,10 +52,11 @@ jobs:
           node scripts/autocapture-variant.mjs off
           npx expo prebuild --platform android --clean --no-install
 
-      - name: Build standard APK (arm64-v8a)
+      - name: Build standard APK (arm64-v8a + x86_64)
         working-directory: android
-        # arm64-v8a covers practically every Android phone sold since ~2017 and keeps the APK small.
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+        # arm64-v8a: practically every Android phone since ~2017. x86_64: lets CI launch the very
+        # same APK on an emulator (smoke test below).
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64 -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
       - name: Check the standard APK requests no blocked permissions
         run: |
@@ -66,6 +67,27 @@ jobs:
             echo "::error::standard APK declares a permission Play Protect blocks for sideloaded apps"; exit 1
           fi
           mkdir -p out && cp "$APK" out/standard.apk
+
+      - name: Enable KVM for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Launch the standard APK on a clean emulator and keep the evidence: does the app survive
+      # 30 s after launch? The full logcat, a screenshot and any crash files are attached to the
+      # release (smoke-*.txt/png). Never blocks the release: phones differ from emulators.
+      - name: Smoke test on an emulator (Android 14, x86_64)
+        id: smoke
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/ci-smoke-test.sh out/standard.apk out/smoke
 
       # 2) Auto-capture APK: adds the NotificationListenerService (blocked by Play Protect on many phones).
       - name: Generate the native Android project (auto-capture)
@@ -99,6 +121,7 @@ jobs:
           files: |
             ${{ steps.apk.outputs.standard }}
             ${{ steps.apk.outputs.autocapture }}
+            out/smoke/smoke-*
           body: |
             Installable test builds of `${{ github.sha }}` (arm64-v8a, debug-signed).
 
@@ -111,3 +134,5 @@ jobs:
             - autocapture: `${{ steps.apk.outputs.sha_autocapture }}`
 
             Everything works offline. Sync is off in these builds (no Supabase keys are bundled).
+
+            Emulator smoke test (Android 14 x86_64): see `smoke-result.txt`; logcat in `smoke-logcat.txt`.

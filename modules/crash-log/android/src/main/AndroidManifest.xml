@@ -1,1 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!--
+      Starts the crash logger before Application.onCreate (content providers are created first),
+      so crashes while React Native's native libraries load are recorded too. Not exported;
+      it serves no data.
+    -->
+    <provider
+      android:name="expo.modules.crashlog.CrashLogInitProvider"
+      android:authorities="${applicationId}.crashloginit"
+      android:exported="false"
+      android:initOrder="1000" />
+  </application>
+</manifest>
