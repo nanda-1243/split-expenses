@@ -43,10 +43,10 @@ export default function AutocaptureScreen() {
     return (
       <Screen>
         <Card style={{ marginTop: space.md }}>
-          <T variant="h3">Android only</T>
+          <T variant="h3" accessibilityRole="header">{Platform.OS === 'android' ? 'Auto-capture isn’t in this version' : 'Android only'}</T>
           <T muted style={{ marginTop: space.xs }}>
             {Platform.OS === 'android'
-              ? 'This build of the app doesn’t include auto-capture. Install the Hisaab APK to use it.'
+              ? 'Reading notifications is a sensitive permission, so Google Play Protect blocks apps that ask for it when they’re installed from outside the Play Store. This version leaves it out so it installs normally. You can still paste bank SMS in the Bills inbox. Each release also has a separate “autocapture” APK with this feature, for phones that allow it.'
               : 'Auto-capture reads payment notifications, which only Android allows apps to do. You can still paste bank SMS in the Bills inbox.'}
           </T>
           <Button title="Open Bills inbox" variant="secondary" onPress={() => router.navigate('/bills')} style={{ marginTop: space.md }} />

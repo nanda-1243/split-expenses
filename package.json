@@ -64,5 +64,12 @@
     "verify": "npm run typecheck && npm run lint && npm test",
     "bench": "tsx scripts/bench.ts"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "notification-capture"
+      ]
+    }
+  }
 }

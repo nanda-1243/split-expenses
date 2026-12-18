@@ -44,24 +44,51 @@ jobs:
       - name: Typecheck, lint, tests
         run: npm run verify
 
-      - name: Generate the native Android project
-        run: npx expo prebuild --platform android --no-install
-
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK (arm64-v8a)
+      # 1) Standard APK: no notification-listener module, so Play Protect lets it install.
+      - name: Generate the native Android project (standard)
+        run: |
+          node scripts/autocapture-variant.mjs off
+          npx expo prebuild --platform android --clean --no-install
+
+      - name: Build standard APK (arm64-v8a)
         working-directory: android
         # arm64-v8a covers practically every Android phone sold since ~2017 and keeps the APK small.
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
-      - name: Name the APK
+      - name: Check the standard APK requests no blocked permissions
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" > manifest.txt
+          if grep -E "BIND_NOTIFICATION_LISTENER_SERVICE|RECEIVE_SMS|READ_SMS|BIND_ACCESSIBILITY_SERVICE" manifest.txt; then
+            echo "::error::standard APK declares a permission Play Protect blocks for sideloaded apps"; exit 1
+          fi
+          mkdir -p out && cp "$APK" out/standard.apk
+
+      # 2) Auto-capture APK: adds the NotificationListenerService (blocked by Play Protect on many phones).
+      - name: Generate the native Android project (auto-capture)
+        run: |
+          node scripts/autocapture-variant.mjs on
+          npx expo prebuild --platform android --clean --no-install
+
+      - name: Build auto-capture APK (arm64-v8a)
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+      - name: Name the APKs
         id: apk
         run: |
+          cp android/app/build/outputs/apk/release/app-release.apk out/autocapture.apk
           VERSION=$(node -p "require('./app.json').expo.version")
-          NAME="hisaab-${VERSION}-build${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
-          cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(sha256sum "$NAME" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          BASE="hisaab-${VERSION}-build${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          mv out/standard.apk "$BASE.apk"
+          mv out/autocapture.apk "$BASE-autocapture.apk"
+          echo "standard=$BASE.apk" >> "$GITHUB_OUTPUT"
+          echo "autocapture=$BASE-autocapture.apk" >> "$GITHUB_OUTPUT"
+          echo "sha_standard=$(sha256sum "$BASE.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "sha_autocapture=$(sha256sum "$BASE-autocapture.apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -69,12 +96,18 @@ jobs:
           tag_name: apk-${{ github.run_number }}
           name: Hisaab APK build ${{ github.run_number }}
           prerelease: true
-          files: ${{ steps.apk.outputs.name }}
+          files: |
+            ${{ steps.apk.outputs.standard }}
+            ${{ steps.apk.outputs.autocapture }}
           body: |
-            Installable test build of `${{ github.sha }}` (arm64-v8a, debug-signed).
+            Installable test builds of `${{ github.sha }}` (arm64-v8a, debug-signed).
 
-            **Install:** open this page on your Android phone, download `${{ steps.apk.outputs.name }}`, and allow "Install unknown apps" for your browser when asked.
+            **Install `${{ steps.apk.outputs.standard }}`** (recommended): open this page on your Android phone, download it, and allow "Install unknown apps" for your browser or file manager when asked. If an older Hisaab build is installed, uninstall it first.
 
-            SHA-256: `${{ steps.apk.outputs.sha256 }}`
+            `${{ steps.apk.outputs.autocapture }}` adds automatic capture of payment notifications (Google Pay, PhonePe, bank apps, bank SMS). Reading notifications is a sensitive permission, so **Google Play Protect blocks installing it from outside the Play Store** on many phones (e.g. in India). Use it only if your phone allows it.
 
-            Everything works offline. Sync is off in this build (no Supabase keys are bundled).
+            SHA-256
+            - standard: `${{ steps.apk.outputs.sha_standard }}`
+            - autocapture: `${{ steps.apk.outputs.sha_autocapture }}`
+
+            Everything works offline. Sync is off in these builds (no Supabase keys are bundled).

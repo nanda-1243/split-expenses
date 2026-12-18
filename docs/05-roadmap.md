@@ -69,7 +69,7 @@ Remaining from the original M3 list: none. Device-side numbers (3–6× slower t
 | Onboarding | 3 skippable steps (welcome, name + UPI, how to start); existing users and deep links never see it |
 | Dark mode & a11y | WCAG AA contrast enforced by a test over the palette (light + dark); every input labelled, every screen has headings, signed amounts read as "you owe ₹200", 44 px targets, reduce-motion respected; haptics on save/settle/toggles |
 | App lock | Opt-in biometric/PIN lock with timeout, never locks you out (falls back to device credential, disables itself with a notice if the lock disappears); hide in recents + block screenshots; privacy screen with typed-ERASE wipe |
-| Auto-capture (Android) | Local Expo module with a NotificationListenerService for 13 payment/bank/SMS apps → on-device queue → Bills inbox drafts; dedupes against pasted SMS by UPI ref and by cross-app twin matching; nothing leaves the phone |
+| Auto-capture (Android) | Local Expo module with a NotificationListenerService for 13 payment/bank/SMS apps → on-device queue → Bills inbox drafts; dedupes against pasted SMS by UPI ref and by cross-app twin matching; nothing leaves the phone. Shipped as a separate `-autocapture` APK: Play Protect blocks sideloaded apps that bind a notification listener, so the standard APK excludes the module (CI checks its manifest) |
 | Builds | GitHub Actions builds an installable APK on every push to `main` (after typecheck, lint, tests) and publishes it under Releases. Store builds: `eas build --profile production` (AAB) with a real keystore |
 | Security notes | No analytics/ads/crash SDKs (dependency audit); SQLCipher deliberately deferred with a documented plan (docs/02-architecture.md §4) |
 
