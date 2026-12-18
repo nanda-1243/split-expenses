@@ -9,7 +9,7 @@ import { deleteSettlement, listSettlements } from '../../db/repo/settlements';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate } from '../../lib/dates';
-import { Button, Card, Chip, Row, SectionHeader, T } from '../../ui/components';
+import { Button, Card, Chip, Empty, Row, SectionHeader, T } from '../../ui/components';
 import { radius, space, useTheme } from '../../ui/theme';
 import { confirmAction, type GroupCtx } from './shared';
 
@@ -65,7 +65,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <T variant="h3">Balances</T>
           {debts.length > 0 && (
-            <Pressable accessibilityRole="button" onPress={onShowBalances} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Balance details" onPress={onShowBalances} hitSlop={12}>
               <T color={t.primary} variant="small">
                 Details ›
               </T>
@@ -128,7 +128,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
           gap: space.sm,
           backgroundColor: t.card,
           borderWidth: 1,
-          borderColor: t.border,
+          borderColor: t.inputBorder,
           borderRadius: radius.md,
           paddingHorizontal: space.md,
           paddingVertical: 12,
@@ -146,7 +146,11 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
 
       <SectionHeader title={filter === 'all' ? 'Expenses & payments' : FILTERS.find((f) => f.key === filter)!.label} />
       {timeline.length === 0 ? (
-        <T muted>{data.expenses.length === 0 && data.settlements.length === 0 ? 'No expenses yet.' : 'Nothing matches this filter.'}</T>
+        data.expenses.length === 0 && data.settlements.length === 0 ? (
+          <Empty emoji="🧾" title="No expenses yet" body="Add the first bill above. Everyone’s share and who owes whom update instantly." />
+        ) : (
+          <Empty emoji="🔍" title="Nothing matches this filter" body="Switch back to All to see every expense and payment." />
+        )
       ) : (
         <Card style={{ paddingVertical: 0 }}>
           {timeline.map((item) =>

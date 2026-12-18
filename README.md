@@ -10,10 +10,7 @@ npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlit
 npm run verify           # typecheck + lint + ~200 unit/integration tests
 ```
 
-Installable Android APK (cloud build, no Android Studio needed):
-```bash
-npx eas-cli@latest build -p android --profile preview
-```
+**Installable Android APK:** every push to `main` builds one with GitHub Actions (`.github/workflows/android-apk.yml`) and publishes it on the repository's **Releases** page. It's arm64, debug-signed, for sideloading. For Play Store builds use `npx eas-cli@latest build -p android --profile production`.
 
 ## What's in it
 

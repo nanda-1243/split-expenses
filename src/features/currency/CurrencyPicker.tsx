@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { currencyInfo, searchCurrencies } from '../../domain/currencies';
 import { Field, T } from '../../ui/components';
 import { radius, space, useTheme } from '../../ui/theme';
+import { useReducedMotion } from '../../lib/motion';
 
 export function CurrencyButton({ code, onPress, size = 'large' }: { code: string; onPress: () => void; size?: 'large' | 'small' }) {
   const t = useTheme();
@@ -58,13 +59,14 @@ export function CurrencyPicker({
 }) {
   const t = useTheme();
   const [q, setQ] = useState('');
+  const reducedMotion = useReducedMotion();
   const list = searchCurrencies(q, base);
   const close = () => {
     setQ('');
     onClose();
   };
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close} transparent={false}>
+    <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} presentationStyle="pageSheet" onRequestClose={close} transparent={false}>
       <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'bottom']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: space.lg }}>
           <T variant="h2">Currency</T>

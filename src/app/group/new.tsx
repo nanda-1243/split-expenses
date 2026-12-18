@@ -98,12 +98,14 @@ export default function NewGroup() {
         <View key={m.key} style={{ marginBottom: space.sm }}>
           <Field
             placeholder={isDirect ? 'Name' : `Person ${idx + 1} name`}
+            accessibilityLabel={isDirect ? 'Friend’s name' : `Person ${idx + 1} name`}
             value={m.displayName}
             onChangeText={(v) => update(m.key, { displayName: v })}
             autoFocus={isDirect}
           />
           <Field
             placeholder="UPI ID (optional) e.g. asha@okicici"
+            accessibilityLabel={isDirect ? 'Friend’s UPI ID (optional)' : `UPI ID for person ${idx + 1} (optional)`}
             autoCapitalize="none"
             keyboardType="email-address"
             value={m.upiVpa}

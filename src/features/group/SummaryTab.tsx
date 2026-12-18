@@ -155,7 +155,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
                     accessibilityState={{ expanded: open }}
                     accessibilityLabel={`${name(m.personId)}, ${memberBalancePhrase(m.finalBalanceMinor, cur, false)}`}
                     onPress={() => setExpanded(open ? null : m.personId)}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 }}
                   >
                     <T variant="h3" style={{ flex: 1 }} numberOfLines={1}>
                       {m.name}

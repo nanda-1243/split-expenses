@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!--
+      Reads payment notifications from an allowlist of UPI, bank and SMS apps so they can be
+      offered as drafts in the Bills inbox. Inactive until the user grants "Notification access"
+      in system settings. Nothing is sent anywhere: the app declares no network use for this.
+    -->
+    <service
+      android:name="expo.modules.notificationcapture.PaymentNotificationListener"
+      android:exported="true"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

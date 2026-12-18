@@ -42,13 +42,13 @@ export type RejectReason = 'otp' | 'not_a_transaction' | 'no_amount' | 'no_direc
 const OTP_RE = /\b(?:otp|one[\s-]?time[\s-]?pass(?:word|code)|verification code|auth(?:entication)? code)\b/i;
 const COMPLETED_RE = /\b(?:debited|credited|spent|withdrawn|deducted)\b/i;
 const NOT_DONE_RE =
-  /\bwill be (?:auto[\s-]?)?(?:debited|deducted|charged|credited)\b|\b(?:is|are|was) due\b|\bdue (?:on|by|date)\b|\bmin(?:imum)?\.? (?:amt|amount) due\b|\btotal (?:amt|amount) due\b|\bupcoming\b|\bscheduled (?:for|on)\b|\bhas requested\b|\brequested (?:money|payment|rs|inr)\b|\bcollect request\b|\bpre[\s-]?approved\b|\bcashback (?:of )?up ?to\b|\bwin\b|\beligible\b|\bapply now\b|\blimit (?:has been |is )?(?:increased|enhanced)\b|\bget (?:flat|up ?to)\b|\boffer\b|\bvoucher code\b|\bpayment (?:of [^.]{0,30})?(?:has been |is )?received (?:towards|for|on) (?:your )?[^.]{0,30}card\b/i;
+  /\bwill be (?:auto[\s-]?)?(?:debited|deducted|charged|credited)\b|\b(?:is|are|was) due\b|\bdue (?:on|by|date)\b|\bmin(?:imum)?\.? (?:amt|amount) due\b|\btotal (?:amt|amount) due\b|\bupcoming\b|\bscheduled (?:for|on)\b|\bhas requested\b|\brequested (?:money|payment|rs|inr)\b|\bcollect request\b|\bpre[\s-]?approved\b|\bcashback (?:of )?up ?to\b|\bwin\b|\beligible\b|\bapply now\b|\blimit (?:has been |is )?(?:increased|enhanced)\b|\bget (?:flat|up ?to)\b|\boffer\b|\bvoucher code\b|\b(?:failed|declined|unsuccessful|pending|cancell?ed)\b|\b(?:payment|money) request\b|\brequest(?:ed|ing)? (?:of |for )?(?:₹|rs\.?|inr)|\bis requesting\b|\bpayment (?:of [^.]{0,30})?(?:has been |is )?received (?:towards|for|on) (?:your )?[^.]{0,30}card\b/i;
 
 // ---- direction -------------------------------------------------------------
 
 const DEBIT_RE =
-  /\b(?:debited|debit(?! card)|spent|paid|sent|withdrawn|withdrawal|purchased?|deducted|charged|trf to|transferred to|used (?:for|at)|thank you for using|money sent)\b/i;
-const CREDIT_RE = /\b(?:credited|received|deposited|refund(?:ed)?|reversed|reversal|cashback of|money received)\b/i;
+  /\b(?:debited|debit(?! card)|spent|paid|sent|withdrawn|withdrawal|purchased?|deducted|charged|trf to|transferred to|used (?:for|at)|thank you for using|money sent)\b|\bpayment (?:of|to)\b(?![^.]{0,40}\breceived\b)/i;
+const CREDIT_RE = /\b(?:credited|received|deposited|refund(?:ed)?|reversed|reversal|cashback of|money received|(?:paid|sent) you)\b/i;
 
 function direction(text: string): 'debit' | 'credit' | null {
   const d = DEBIT_RE.exec(text);
@@ -159,12 +159,14 @@ function bank(text: string): string | null {
 
 /** Token for a payee name: letters/digits and a few joiners; '.' only inside a word (AMAZON.IN). */
 const NAME = String.raw`((?:[A-Za-z0-9&'*_/-]|\.(?=[A-Za-z0-9])|[ ](?=[A-Za-z0-9&]))+?)`;
-const NAME_END = String.raw`(?=\s+(?:on|via|ref|refno|avl|bal|for|dated|using|with|txn|upi|info|not|if|thru|through|at|by|is|was|has|from|to|in)\b|\s*[.,;:(]|\s*-\s|\s*$)`;
+const NAME_END = String.raw`(?=\s+(?:on|via|ref|refno|avl|bal|for|dated|using|with|txn|upi|info|not|if|thru|through|at|by|is|was|has|from|to|in|successful|successfully|failed|done|completed)\b|\s*[.,;:(]|\s*-\s|\s*$)`;
 const CREDITED_NAME_RE = new RegExp(String.raw`;\s*${NAME}\s+credited\b`, 'gi');
 const VPA_RE = /\b(?:to|from|vpa|by)\s*:?\s*([a-z0-9][a-z0-9._-]{1,60})@([a-z][a-z0-9]{1,20})\b/i;
 const AT_RE = new RegExp(String.raw`\bat\s+${NAME}${NAME_END}`, 'gi');
 const TO_RE = new RegExp(String.raw`\b(?:trf to|transferred to|paid to|sent to|to)\s+${NAME}${NAME_END}`, 'gi');
 const FROM_RE = new RegExp(String.raw`\b(?:from|by)\s+${NAME}${NAME_END}`, 'gi');
+/** App notifications: "Ravi Kumar paid you ₹500", "Asha sent you ₹200". */
+const PAID_YOU_RE = new RegExp(String.raw`(?:^|[.!:]\s*)${NAME}\s+(?:has\s+)?(?:paid|sent)\s+you\b`, 'gi');
 const INFO_RE = new RegExp(String.raw`\binfo\s*[:-]?\s*(?:upi[-/])?${NAME}${NAME_END}`, 'gi');
 
 const NOT_A_NAME =
@@ -220,7 +222,7 @@ function merchant(text: string, dir: 'debit' | 'credit'): string | null {
     const n = vpaName(vpa[1]);
     if (n) return n;
   }
-  const order = dir === 'debit' ? [AT_RE, TO_RE, INFO_RE] : [FROM_RE, INFO_RE, AT_RE];
+  const order = dir === 'debit' ? [AT_RE, TO_RE, INFO_RE] : [PAID_YOU_RE, FROM_RE, INFO_RE, AT_RE];
   for (const re of order) {
     const n = firstName(re, text);
     if (n) return n;

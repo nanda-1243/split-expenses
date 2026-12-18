@@ -3,6 +3,7 @@ import { Alert, Platform, Pressable, Text, View, type ViewStyle } from 'react-na
 import type { Group, Person } from '../../db/schema';
 import { formatMoney } from '../../domain/money';
 import { radius, space, useTheme } from '../../ui/theme';
+import { hapticSelection } from '../../lib/haptics';
 
 /** Everything the group tabs share, loaded once by the group screen. */
 export interface GroupCtx {
@@ -98,8 +99,11 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
-      onPress={onToggle}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}
+      onPress={() => {
+        hapticSelection();
+        onToggle();
+      }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, minHeight: 44 }}
     >
       <View
         style={{
@@ -107,7 +111,7 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
           height: 22,
           borderRadius: 6,
           borderWidth: 2,
-          borderColor: checked ? t.primary : t.border,
+          borderColor: checked ? t.primary : t.inputBorder,
           backgroundColor: checked ? t.primary : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',

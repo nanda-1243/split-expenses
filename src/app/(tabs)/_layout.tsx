@@ -1,7 +1,8 @@
 import { router, Tabs } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { hapticTap } from '../../lib/haptics';
 import { Pressable, Text, View } from 'react-native';
 import { useTheme } from '../../ui/theme';
+import { useNotificationRouting } from '../../features/notifications/routing';
 
 const icon = (glyph: string) =>
   function TabIcon({ focused }: { focused: boolean }) {
@@ -9,6 +10,9 @@ const icon = (glyph: string) =>
   };
 
 export default function TabsLayout() {
+  // Here, not in the root layout: this only mounts once the navigator exists (DB open, app
+  // unlocked), so a notification tapped on a cold start can navigate safely.
+  useNotificationRouting();
   const t = useTheme();
   return (
     <Tabs
@@ -33,7 +37,7 @@ export default function TabsLayout() {
                 accessibilityRole="button"
                 accessibilityLabel="Add expense"
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  hapticTap();
                   router.push('/expense/new');
                 }}
                 style={({ pressed }) => ({

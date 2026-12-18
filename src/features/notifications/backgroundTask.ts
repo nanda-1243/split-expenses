@@ -15,6 +15,7 @@ import { Platform } from 'react-native';
 import { getDb } from '../../db/client';
 import { runStartupJobs } from '../../db/jobs';
 import { todayIso } from '../../lib/dates';
+import { runAutocapture } from '../autocapture/native';
 import { DAILY_TASK } from './backgroundRegistration';
 import { syncScheduledNotifications } from './service';
 
@@ -23,6 +24,7 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(DAILY_TASK)) {
     try {
       const { db } = getDb(); // first open also runs startup jobs; running them again is a no-op
       runStartupJobs(db, todayIso());
+      runAutocapture(db); // drain captured payment notifications into the Bills inbox (Android)
       await syncScheduledNotifications();
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch (e) {

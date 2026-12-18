@@ -5,7 +5,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { getDb } from '../db/client';
 import { dataCounts, expensesCsv, exportBackup, incomesCsv } from '../db/repo/backup';
 import { getSetting, setSetting } from '../db/repo/common';
@@ -90,6 +90,10 @@ export default function SettingsScreen() {
         <Row title="Budgets" subtitle="Monthly limits for all spending or a category" onPress={() => router.push('/budgets')} right={<T muted>›</T>} />
         <Row title="Bills, recurring & rules" subtitle="Inbox, repeating bills, auto-categorise rules" onPress={() => router.navigate('/bills')} right={<T muted>›</T>} />
         <Row title="Notifications" subtitle="Bills due, settle-up nudge, weekly summary, quiet hours" onPress={() => router.push('/notifications')} right={<T muted>›</T>} />
+        {Platform.OS === 'android' ? (
+          <Row title="Auto-capture payments" subtitle="Google Pay, PhonePe, bank apps and bank SMS → Bills inbox" onPress={() => router.push('/autocapture')} right={<T muted>›</T>} />
+        ) : null}
+        <Row title="Privacy & security" subtitle="App lock, hide in recent apps, erase data" onPress={() => router.push('/security')} right={<T muted>›</T>} />
       </Card>
       <Card style={{ marginTop: space.sm }}>
         <T variant="h3">Base currency: {base}</T>

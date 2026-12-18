@@ -113,3 +113,58 @@ describe('batches', () => {
     expect(txns[0].merchant).toBe('Shop');
   });
 });
+
+describe('parseSms: UPI app notification phrasings (auto-capture)', () => {
+  const ok = (text: string) => {
+    const r = parseSmsDetailed(text);
+    if (!r.ok) throw new Error(`rejected (${r.reason}): ${text}`);
+    return r.txn;
+  };
+  const no = (text: string) => {
+    const r = parseSmsDetailed(text);
+    expect(r.ok, text).toBe(false);
+    return r.ok ? null : r.reason;
+  };
+
+  it('Google Pay: "₹250 paid to Swiggy" title + body', () => {
+    expect(ok('₹250 paid to Swiggy. Paid via HDFC Bank ••1234')).toMatchObject({ direction: 'debit', amountMinor: 25000, merchant: 'Swiggy' });
+  });
+  it('Google Pay: "You paid ₹1,200.00 to Asha Sharma"', () => {
+    expect(ok('You paid ₹1,200.00 to Asha Sharma')).toMatchObject({ direction: 'debit', amountMinor: 120000, merchant: 'Asha Sharma' });
+  });
+  it('Google Pay: "Ravi Kumar paid you ₹500" is a CREDIT from Ravi Kumar', () => {
+    expect(ok('Ravi Kumar paid you ₹500')).toMatchObject({ direction: 'credit', amountMinor: 50000, merchant: 'Ravi Kumar' });
+    expect(ok('Payment received. Asha sent you ₹200')).toMatchObject({ direction: 'credit', amountMinor: 20000, merchant: 'Asha' });
+  });
+  it('PhonePe: received / sent / paid', () => {
+    expect(ok('Received ₹500 from Asha Sharma. Money credited to your HDFC Bank account')).toMatchObject({ direction: 'credit', amountMinor: 50000, merchant: 'Asha Sharma' });
+    expect(ok('Sent ₹1,000 to Ravi. UPI Ref No 434512345699')).toMatchObject({ direction: 'debit', amountMinor: 100000, merchant: 'Ravi', reference: '434512345699', dedupeKey: 'ref:434512345699' });
+    expect(ok('Paid ₹349 to Zomato Ltd')).toMatchObject({ direction: 'debit', amountMinor: 34900, merchant: 'Zomato Ltd' });
+  });
+  it('Paytm and BHIM', () => {
+    expect(ok('Paid Rs.120 to Chai Point from Paytm UPI')).toMatchObject({ direction: 'debit', amountMinor: 12000, merchant: 'Chai Point' });
+    expect(ok('Money sent: ₹75 to Metro Card Recharge')).toMatchObject({ direction: 'debit', amountMinor: 7500, merchant: 'Metro Card Recharge' });
+  });
+  it('CRED "Payment of ₹… to … successful": debit, status word not part of the name', () => {
+    expect(ok('Payment of ₹12,450 to HDFC Credit Card successful')).toMatchObject({ direction: 'debit', amountMinor: 1245000, merchant: 'Hdfc Credit Card' });
+  });
+  it('"Payment of ₹2,000 received from Neha" stays a credit', () => {
+    expect(ok('Payment of ₹2,000 received from Neha')).toMatchObject({ direction: 'credit', amountMinor: 200000, merchant: 'Neha' });
+  });
+  it('rejects failed, declined and pending payments', () => {
+    expect(no('Payment of ₹500 to Swiggy failed. Any amount debited will be refunded in 3-5 days')).toBe('promo_or_reminder');
+    expect(no('Your payment of ₹250 was declined by the bank')).toBe('promo_or_reminder');
+    expect(no('Payment of ₹800 to IRCTC is pending. We will update you shortly')).toBe('promo_or_reminder');
+  });
+  it('rejects payment requests, including "received a payment request"', () => {
+    no('Asha requested ₹300 from you');
+    no('Ravi is requesting ₹150 for Dinner');
+    expect(no('You have received a payment request of ₹300 from Asha')).toBe('promo_or_reminder');
+  });
+  it('rejects offers, cashback teasers and bill reminders', () => {
+    no('Get ₹100 cashback on your first electricity bill payment!');
+    no('You have won ₹25 cashback! Scratch now');
+    no('Your Airtel bill of ₹599 is due. Pay now on Google Pay');
+    no('Reminder: pay ₹1,500 to Asha');
+  });
+});

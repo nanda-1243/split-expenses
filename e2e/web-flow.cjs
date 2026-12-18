@@ -1,11 +1,11 @@
-// Usage: npx expo start --web (port 8081), then: node e2e/web-flow.cjs
+// Usage: npx expo start --web (port 8081), then: node e2e/web-flow.cjs   (BASE=http://localhost:8082 for another port)
 // Requires the `playwright` package with Chromium (npm i -D playwright && npx playwright install chromium).
-// End-to-end: create group -> multi-payer expense -> shares expense -> balances -> settle -> insights
+// End-to-end: onboarding -> create group -> multi-payer expense -> shares expense -> balances -> settle -> insights
 // -> group tabs -> bills SMS inbox -> income -> search -> balances -> money flow -> account (local-only).
 const { chromium } = require('playwright');
 const OUT = process.env.OUT ?? 'e2e/screenshots';
 require('fs').mkdirSync(OUT, { recursive: true });
-const BASE = 'http://localhost:8081';
+const BASE = process.env.BASE ?? 'http://localhost:8081';
 
 (async () => {
   const browser = await chromium.launch();
@@ -40,20 +40,29 @@ const BASE = 'http://localhost:8081';
   const step = (s) => console.log('STEP', s);
   const body = () => page.innerText('body');
 
+  step('onboarding (fresh install): welcome -> name + UPI -> just track my own spending');
   await page.goto(BASE, { waitUntil: 'networkidle', timeout: 180000 });
-  await page.getByText('Hisaab', { exact: true }).first().waitFor({ timeout: 60000 });
+  await page.getByText('Your money, your ledger').waitFor({ timeout: 60000 });
   console.log('isolated:', await page.evaluate(() => crossOriginIsolated));
+  await shot('00-onboarding-welcome');
+  await page.getByText('Get started', { exact: true }).click();
+  await page.getByLabel('Your name').fill('Nanda');
+  await page.getByLabel('UPI ID (optional)').fill('nanda@okaxis');
+  await shot('00-onboarding-profile');
+  await page.getByText('Continue', { exact: true }).click();
+  await page.getByText('Hi Nanda, where to start?').waitFor();
+  await shot('00-onboarding-start');
+  await page.getByText('Just track my own spending').click();
+  await page.getByText('Hisaab', { exact: true }).first().waitFor({ timeout: 60000 });
   await shot('01-home-empty');
 
-  step('set my name + UPI');
+  step('profile from onboarding shows in Settings; a reload does not re-run onboarding');
   await page.goto(`${BASE}/settings`);
-  await page.getByText('Set your name').click();
-  await page.getByPlaceholder('name@okicici').waitFor();
-  const nameField = page.locator('input').first();
-  await nameField.fill('Nanda');
-  await page.getByPlaceholder('name@okicici').fill('nanda@okaxis');
-  await page.getByText('Save', { exact: true }).click();
   await page.getByText('UPI: nanda@okaxis').waitFor();
+  await page.locator('text="Nanda" >> visible=true').first().waitFor();
+  await page.goto(BASE);
+  await page.getByText('Hisaab', { exact: true }).first().waitFor({ timeout: 60000 });
+  if ((await body()).includes('Your money, your ledger')) throw new Error('onboarding shown again after completion');
 
   step('create group');
   await page.goto(`${BASE}/group/new`);

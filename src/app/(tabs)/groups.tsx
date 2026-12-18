@@ -133,7 +133,7 @@ export default function Groups() {
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T variant="h1">Groups</T>
+        <T variant="h1" header>Groups</T>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Button title="Balances" variant="ghost" onPress={() => router.push('/balances')} style={{ paddingVertical: 8, paddingHorizontal: space.sm }} />
           <Button title="＋" accessibilityLabel="New group" onPress={() => router.push('/group/new')} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />

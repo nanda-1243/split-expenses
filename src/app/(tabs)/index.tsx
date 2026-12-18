@@ -54,7 +54,7 @@ export default function Home() {
     <Screen>
       {/* Header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.lg }}>
-        <T variant="h1" style={{ flex: 1 }}>
+        <T variant="h1" header style={{ flex: 1 }}>
           Hisaab
         </T>
         <IconButton icon="🔍" label="Search" onPress={() => router.push('/search')} />
@@ -219,7 +219,7 @@ function IconButton({ icon, label, onPress }: { icon: string; label: string; onP
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
-      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.chip, marginLeft: space.sm, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.chip, marginLeft: space.sm, opacity: pressed ? 0.6 : 1 })}
     >
       <T variant="h3">{icon}</T>
     </Pressable>
@@ -267,8 +267,8 @@ function QuickAction({ icon, label, onPress, badge }: { icon: string; label: str
       <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
         <T variant="h2">{icon}</T>
         {badge ? (
-          <View style={{ position: 'absolute', top: -2, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.owe, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-            <T variant="caption" color="#fff" style={{ fontSize: 10, letterSpacing: 0 }}>
+          <View style={{ position: 'absolute', top: -2, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+            <T variant="caption" color={t.primaryText} style={{ fontSize: 10, letterSpacing: 0 }}>
               {badge > 99 ? '99+' : badge}
             </T>
           </View>

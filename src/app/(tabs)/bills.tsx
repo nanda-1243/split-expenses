@@ -23,6 +23,7 @@ import { prettyDate, todayIso } from '../../lib/dates';
 import { Button, Card, Chip, Empty, Field, Screen, SectionHeader, T } from '../../ui/components';
 import { confirmAction } from '../../ui/confirm';
 import { Segmented } from '../../ui/Segmented';
+import { AutocaptureBanner } from '../../features/autocapture/AutocaptureBanner';
 import { font, radius, space, useTheme } from '../../ui/theme';
 
 type Tab = 'inbox' | 'recurring' | 'rules';
@@ -44,7 +45,7 @@ export default function Bills() {
   const counts = useDbQuery((db) => ({ pending: countPendingDrafts(db), recurring: listRecurring(db).filter((r) => !r.finished).length }));
   return (
     <Screen>
-      <T variant="h1">Bills</T>
+      <T variant="h1" header>Bills</T>
       <T muted style={{ marginBottom: space.lg }}>
         Detected transactions, repeating bills and auto-categorizing rules.
       </T>
@@ -89,6 +90,7 @@ function Inbox() {
 
   return (
     <View>
+      <AutocaptureBanner />
       <Card>
         <T variant="h3">Paste bank SMS</T>
         <T variant="small" muted style={{ marginBottom: space.sm }}>
@@ -218,7 +220,7 @@ function HowItWorks() {
       {open && (
         <View style={{ gap: space.sm, marginTop: space.sm }}>
           <T muted>• Paste works today on every phone. Messages are parsed on-device; the raw text never syncs and is scrubbed once you act on it.</T>
-          <T muted>• Automatic SMS reading arrives in a later Android release and will ask for SMS permission first. iOS doesn’t allow apps to read SMS, so paste stays the way there.</T>
+          <T muted>• On Android, turn on Auto-capture (You & settings → Auto-capture payments) to pick up payment notifications from Google Pay, PhonePe, bank apps and bank SMS automatically, without SMS permission. iOS doesn’t allow this, so paste stays the way there.</T>
           <T muted>• Food and grocery orders (Swiggy, Zomato, Zepto, Blinkit…) show up through your bank or UPI SMS. We deliberately don’t ask for your logins to those apps: that would mean holding your session tokens.</T>
           <T muted>• OTPs, offers, bill-due reminders and balance alerts are ignored. The same transaction is never imported twice.</T>
           <T muted>• Add Rules to file merchants into the right category or group automatically.</T>

@@ -13,7 +13,7 @@
  * current members PLUS anyone already on the expense who has since left the
  * group, so an old expense never silently drops them.
  */
-import * as Haptics from 'expo-haptics';
+import { hapticSuccess } from '../../lib/haptics';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -339,7 +339,7 @@ export default function ExpenseEditor() {
         Alert.alert('Saved, but not repeating', e instanceof Error ? e.message : 'Could not set up the repeat');
       }
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticSuccess();
     goBack();
   };
 
@@ -367,7 +367,7 @@ export default function ExpenseEditor() {
         options={{
           title: isEdit ? 'Edit expense' : 'Add expense',
           headerRight: () => (
-            <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save expense">
+            <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save expense" accessibilityState={{ disabled: !!problem }} hitSlop={12} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
               <T variant="h3" color={problem ? t.textMuted : t.primary}>
                 Save
               </T>
@@ -421,6 +421,7 @@ export default function ExpenseEditor() {
 
       <Field
         placeholder="What was it for?"
+        accessibilityLabel="Description"
         value={s.description}
         onChangeText={(v) => {
           // Rule > your usual category for this merchant > keyword guess.
@@ -535,7 +536,7 @@ export default function ExpenseEditor() {
                     placeholder={{ exact: '0.00', percent: '0 %', shares: '1', adjustment: '+0', equal: '' }[s.splitType]}
                     placeholderTextColor={t.textMuted}
                     keyboardType={s.splitType === 'adjustment' ? 'numbers-and-punctuation' : 'decimal-pad'}
-                    style={{ width: 90, borderWidth: 1, borderColor: t.border, borderRadius: radius.sm, padding: 8, color: t.text, textAlign: 'right' }}
+                    style={{ width: 90, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.sm, padding: 8, color: t.text, textAlign: 'right' }}
                   />
                 )}
                 <T muted style={{ width: 90, textAlign: 'right', ...font.money }}>
@@ -574,7 +575,7 @@ function PersonAmountRow({ name, value, onChange, placeholder }: { name: string;
         placeholder={placeholder}
         placeholderTextColor={t.textMuted}
         keyboardType="decimal-pad"
-        style={{ width: 120, borderWidth: 1, borderColor: t.border, borderRadius: radius.sm, padding: 8, color: t.text, textAlign: 'right' }}
+        style={{ width: 120, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.sm, padding: 8, color: t.text, textAlign: 'right' }}
       />
     </View>
   );

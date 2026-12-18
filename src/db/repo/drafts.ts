@@ -74,6 +74,37 @@ export function ingestSmsText(db: AppDB, text: string, today: string, source: 'p
         continue;
       }
       existing.add(t.dedupeKey);
+      const occurredOn = t.occurredOn && t.occurredOn <= today ? t.occurredOn : today;
+      // Cross-app twin, mirroring features/autocapture/ingest.ts: the payment app's notification
+      // was captured first and this is the bank's SMS for the same payment (often no shared
+      // reference). Same direction + amount + day, not yet paired → enrich that draft instead.
+      const twin = tx
+        .select()
+        .from(drafts)
+        .where(and(eq(drafts.direction, t.direction), eq(drafts.amountMinor, t.amountMinor), eq(drafts.occurredOn, occurredOn)))
+        .all()
+        .find((d) => {
+          try {
+            const p = d.payloadJson ? (JSON.parse(d.payloadJson) as { via?: string; pairedWith?: string[] }) : {};
+            return p.via === 'notification' && !p.pairedWith?.length;
+          } catch {
+            return false;
+          }
+        });
+      if (twin) {
+        const p = JSON.parse(twin.payloadJson!) as Record<string, unknown>;
+        tx.update(drafts)
+          .set({
+            payloadJson: JSON.stringify({ ...p, pairedWith: [t.dedupeKey] }),
+            merchant: twin.merchant ?? t.merchant,
+            reference: twin.reference ?? t.reference,
+            account: twin.account ?? t.account,
+          })
+          .where(eq(drafts.id, twin.id))
+          .run();
+        result.duplicates++;
+        continue;
+      }
       const id = uuidv7();
       const sug = suggestedCategory(db, t, rulesList);
       tx.insert(drafts)
@@ -85,7 +116,7 @@ export function ingestSmsText(db: AppDB, text: string, today: string, source: 'p
           amountMinor: t.amountMinor,
           currency: t.currency,
           merchant: t.merchant,
-          occurredOn: t.occurredOn && t.occurredOn <= today ? t.occurredOn : today,
+          occurredOn,
           reference: t.reference,
           account: t.account,
           suggestedCategoryId: sug.categoryId,

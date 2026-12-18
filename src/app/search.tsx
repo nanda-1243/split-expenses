@@ -71,7 +71,7 @@ export default function Search() {
   return (
     <Screen edges={['bottom']}>
       <Stack.Screen options={{ title: d.group ? `Search · ${d.group.name}` : 'Search' }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: radius.md, paddingHorizontal: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.card, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.md, paddingHorizontal: space.md }}>
         <T muted>🔍</T>
         <TextInput
           accessibilityLabel="Search expenses"

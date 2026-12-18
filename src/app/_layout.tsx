@@ -6,8 +6,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Defines the 'hisaab-daily' background task; must run at startup, before any registration.
 import '../features/notifications/backgroundTask';
 import { initDb, isDbReady } from '../db/client';
-import { useNotificationRouting } from '../features/notifications/routing';
+import { useAutocapture } from '../features/autocapture/native';
+import { AppLockGate } from '../features/lock/AppLockGate';
+import { useOnboardingRedirect } from '../features/onboarding/useOnboardingRedirect';
 import { useForegroundJobs } from '../hooks/useForegroundJobs';
+import { useReducedMotion } from '../lib/motion';
 import { initAccountSync } from '../sync/auth';
 import { useTheme } from '../ui/theme';
 
@@ -18,8 +21,10 @@ export default function RootLayout() {
   const t = useTheme();
   const [ready, setReady] = useState(isDbReady);
   const [error, setError] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
   useForegroundJobs();
-  useNotificationRouting();
+  useAutocapture(); // Android: drain captured payment notifications on start and on resume
+  useOnboardingRedirect(ready);
   useEffect(() => {
     if (!ready) initDb().then(() => setReady(true), (e: unknown) => setError(describeError(e)));
   }, [ready]);
@@ -39,31 +44,39 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: t.bg },
-          headerTintColor: t.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: t.bg },
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="expense/new" options={{ presentation: 'modal', title: 'Add expense' }} />
-        <Stack.Screen name="group/new" options={{ presentation: 'modal', title: 'New group' }} />
-        <Stack.Screen name="group/[id]" options={{ title: '' }} />
-        <Stack.Screen name="settle" options={{ presentation: 'modal', title: 'Settle up' }} />
-        <Stack.Screen name="person/[id]" options={{ presentation: 'modal', title: 'Edit person' }} />
-        <Stack.Screen name="income/new" options={{ presentation: 'modal', title: 'Add income' }} />
-        <Stack.Screen name="settings" options={{ title: 'You & settings' }} />
-        <Stack.Screen name="categories" options={{ title: 'Categories' }} />
-        <Stack.Screen name="balances" options={{ title: 'Balances' }} />
-        <Stack.Screen name="search" options={{ title: 'Search' }} />
-        <Stack.Screen name="account" options={{ title: 'Account & sync' }} />
-        <Stack.Screen name="join" options={{ title: 'Join group' }} />
-        <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
-        <Stack.Screen name="budgets" options={{ title: 'Budgets' }} />
-        <Stack.Screen name="statement" options={{ title: 'Statement' }} />
-      </Stack>
+      {/* Opt-in app lock: renders nothing sensitive until unlocked; a no-op on web or when off. */}
+      <AppLockGate>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: t.bg },
+            headerTintColor: t.text,
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: t.bg },
+            // Respect the OS 'reduce motion' setting for push/modal transitions.
+            animation: reducedMotion ? 'none' : 'default',
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="expense/new" options={{ presentation: 'modal', title: 'Add expense' }} />
+          <Stack.Screen name="group/new" options={{ presentation: 'modal', title: 'New group' }} />
+          <Stack.Screen name="group/[id]" options={{ title: '' }} />
+          <Stack.Screen name="settle" options={{ presentation: 'modal', title: 'Settle up' }} />
+          <Stack.Screen name="person/[id]" options={{ presentation: 'modal', title: 'Edit person' }} />
+          <Stack.Screen name="income/new" options={{ presentation: 'modal', title: 'Add income' }} />
+          <Stack.Screen name="settings" options={{ title: 'You & settings' }} />
+          <Stack.Screen name="categories" options={{ title: 'Categories' }} />
+          <Stack.Screen name="balances" options={{ title: 'Balances' }} />
+          <Stack.Screen name="search" options={{ title: 'Search' }} />
+          <Stack.Screen name="account" options={{ title: 'Account & sync' }} />
+          <Stack.Screen name="join" options={{ title: 'Join group' }} />
+          <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+          <Stack.Screen name="budgets" options={{ title: 'Budgets' }} />
+          <Stack.Screen name="statement" options={{ title: 'Statement' }} />
+          <Stack.Screen name="security" options={{ title: 'Privacy & security' }} />
+          <Stack.Screen name="autocapture" options={{ title: 'Auto-capture' }} />
+        </Stack>
+      </AppLockGate>
     </SafeAreaProvider>
   );
 }

@@ -8,12 +8,17 @@ import {
   TextInput,
   View,
   type TextInputProps,
+  type TextProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { formatMoney } from '../domain/money';
+import { hapticSelection } from '../lib/haptics';
+import { moneyPhrase } from './a11y';
 import { font, radius, space, useTheme } from './theme';
+
+export { moneyPhrase };
 
 export function Screen({
   children,
@@ -57,6 +62,10 @@ export function T({
   color,
   style,
   numberOfLines,
+  header,
+  accessibilityLabel,
+  accessibilityRole,
+  accessibilityLiveRegion,
 }: {
   children: ReactNode;
   variant?: keyof typeof font;
@@ -64,10 +73,20 @@ export function T({
   color?: string;
   style?: TextStyle;
   numberOfLines?: number;
+  /** Announce as a heading (screen titles, section headers). */
+  header?: boolean;
+  accessibilityLabel?: string;
+  accessibilityRole?: TextProps['accessibilityRole'];
+  accessibilityLiveRegion?: TextProps['accessibilityLiveRegion'];
 }) {
   const t = useTheme();
   return (
-    <Text numberOfLines={numberOfLines} style={[font[variant] as TextStyle, { color: color ?? (muted ? t.textMuted : t.text) }, style]}>
+    <Text
+      numberOfLines={numberOfLines}
+      accessibilityRole={header ? 'header' : accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityLiveRegion={accessibilityLiveRegion}
+      style={[font[variant] as TextStyle, { color: color ?? (muted ? t.textMuted : t.text) }, style]}>
       {children}
     </Text>
   );
@@ -76,7 +95,7 @@ export function T({
 export function SectionHeader({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xl, marginBottom: space.sm }}>
-      <T variant="caption" muted>
+      <T variant="caption" muted header accessibilityLabel={title}>
         {title.toUpperCase()}
       </T>
       {right}
@@ -102,7 +121,7 @@ export function Money({
   const color = !colored ? undefined : minor > 0 ? t.owed : minor < 0 ? t.owe : t.settled;
   const value = signed ? minor : Math.abs(minor);
   return (
-    <T variant={variant} color={color} style={font.money}>
+    <T variant={variant} color={color} style={font.money} accessibilityLabel={signed ? moneyPhrase(minor, currency) : undefined}>
       {formatMoney(value, currency, { showSign: signed })}
     </T>
   );
@@ -118,7 +137,11 @@ export function Avatar({ name, size = 36, color }: { name: string; size?: number
     .join('')
     .toUpperCase();
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? t.chipActive, alignItems: 'center', justifyContent: 'center' }}>
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? t.chipActive, alignItems: 'center', justifyContent: 'center' }}
+    >
       <Text style={{ color: t.text, fontWeight: '700', fontSize: size * 0.38 }}>{initials || '?'}</Text>
     </View>
   );
@@ -143,7 +166,7 @@ export function Button({
 }) {
   const t = useTheme();
   const bg = { primary: t.primary, secondary: t.chip, danger: t.danger, ghost: 'transparent' }[variant];
-  const fg = { primary: t.primaryText, secondary: t.text, danger: '#fff', ghost: t.primary }[variant];
+  const fg = { primary: t.primaryText, secondary: t.text, danger: t.dangerText, ghost: t.primary }[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -161,13 +184,35 @@ export function Button({
   );
 }
 
-export function Chip({ label, active, onPress, style }: { label: string; active?: boolean; onPress?: () => void; style?: ViewStyle }) {
+export function Chip({
+  label,
+  active,
+  onPress,
+  style,
+  accessibilityLabel,
+}: {
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+  style?: ViewStyle;
+  accessibilityLabel?: string;
+}) {
   const t = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: !!active }}
-      onPress={onPress}
+      // Chips are ~36 pt tall: extend the touch target to the 44 pt minimum.
+      hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
+      onPress={
+        onPress
+          ? () => {
+              hapticSelection();
+              onPress();
+            }
+          : undefined
+      }
       style={[
         {
           paddingVertical: 8,
@@ -248,8 +293,10 @@ export function Field(props: TextInputProps & { label?: string }) {
         </T>
       ) : null}
       <TextInput
+        // The visible label is a separate Text: give the input the same accessible name.
+        accessibilityLabel={rest.accessibilityLabel ?? label}
         placeholderTextColor={t.textMuted}
-        style={[{ backgroundColor: t.card, color: t.text, borderWidth: 1, borderColor: t.border, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 }, style]}
+        style={[{ backgroundColor: t.card, color: t.text, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16 }, style]}
         {...rest}
       />
     </View>
@@ -259,8 +306,12 @@ export function Field(props: TextInputProps & { label?: string }) {
 export function Empty({ emoji, title, body, action }: { emoji: string; title: string; body?: string; action?: ReactNode }) {
   return (
     <View style={{ alignItems: 'center', paddingVertical: space.xxl, gap: space.sm }}>
-      <Text style={{ fontSize: 44 }}>{emoji}</Text>
-      <T variant="h3">{title}</T>
+      <Text style={{ fontSize: 44 }} importantForAccessibility="no" accessibilityElementsHidden>
+        {emoji}
+      </Text>
+      <T variant="h3" header>
+        {title}
+      </T>
       {body ? (
         <T muted style={{ textAlign: 'center' }}>
           {body}

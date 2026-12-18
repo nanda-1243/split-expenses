@@ -13,6 +13,7 @@ import type { AppDB } from '../../db/types';
 import { ensureBackgroundTask } from './backgroundRegistration';
 import { anyEnabled, fingerprint, localIsoDate, NOTIFICATION_ID_PREFIX, planNotifications, type PlannedNotification } from './planner';
 import { collectPlanState, loadPrefs, markBudgetAlertsFired } from './state';
+import { autocapturePermissionGranted } from '../autocapture/native';
 
 export const CHANNEL_ID = 'reminders';
 
@@ -102,7 +103,8 @@ async function applyPlan(): Promise<SyncOutcome> {
   const state = collectPlanState(db, me, now);
 
   // Keep the background task registered only while it has work to do.
-  void ensureBackgroundTask(anyEnabled(prefs) || state.recurring.some((r) => !r.paused && !r.finished));
+  // Also needed while payment auto-capture is on, so captures are drained even if the app isn't opened.
+  void ensureBackgroundTask(anyEnabled(prefs) || state.recurring.some((r) => !r.paused && !r.finished) || autocapturePermissionGranted());
 
   if ((await getPermission()) !== 'granted') return { scheduled: 0, cancelled: 0, kept: 0, skipped: 'no-permission' };
   await ensureChannel();

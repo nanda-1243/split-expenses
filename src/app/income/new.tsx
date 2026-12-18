@@ -6,7 +6,7 @@
  * Params: id (edit), amount, description, receivedOn, draftId (from the Bills
  * inbox: the draft is marked "added" once the income is saved).
  */
-import * as Haptics from 'expo-haptics';
+import { hapticSuccess } from '../../lib/haptics';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -167,7 +167,7 @@ export default function AddIncome() {
       notify('Can’t save', e instanceof Error ? e.message : String(e));
       return;
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    hapticSuccess();
     goBack();
   };
 
@@ -183,7 +183,7 @@ export default function AddIncome() {
         options={{
           title: isEdit ? 'Edit income' : 'Add income',
           headerRight: () => (
-            <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save income">
+            <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save income" accessibilityState={{ disabled: !!problem }} hitSlop={12} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
               <T variant="h3" color={problem ? t.textMuted : t.primary}>
                 Save
               </T>

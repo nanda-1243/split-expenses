@@ -62,14 +62,18 @@ Design: [07-sync-protocol.md](07-sync-protocol.md).
 
 Remaining from the original M3 list: none. Device-side numbers (3–6× slower than the benchmark machine) to be confirmed in M4 on a low-end Android phone.
 
-## M4 — Polish & Store Builds (≈2–3 weeks)
+## ✅ M4 — Polish & Builds
 
-1. Onboarding (name, UPI ID, first group), dark-mode pass, empty states, haptics, VoiceOver/TalkBack audit.
-2. Settle-up reminders (`expo-notifications`) and a weekly summary notification.
-3. App lock (`expo-local-authentication`), optional SQLCipher DB encryption.
-4. **Android SMS / notification auto-logging** (opt-in): a custom Expo module wrapping `NotificationListenerService` (Play-policy-safe) that feeds the existing M1.5 parser (`src/domain/sms.ts`) and Bills inbox.
-5. **Builds**: `eas.json` is included. `npx eas-cli@latest build -p android --profile preview` produces an installable **APK**, `--profile production` produces an AAB for Play. iOS uses the same commands for TestFlight. OTA fixes ship with `eas update`.
-6. E2E on devices with Maestro flows mirroring `e2e/web-flow.cjs`.
+| Area | Delivered |
+|---|---|
+| Onboarding | 3 skippable steps (welcome, name + UPI, how to start); existing users and deep links never see it |
+| Dark mode & a11y | WCAG AA contrast enforced by a test over the palette (light + dark); every input labelled, every screen has headings, signed amounts read as "you owe ₹200", 44 px targets, reduce-motion respected; haptics on save/settle/toggles |
+| App lock | Opt-in biometric/PIN lock with timeout, never locks you out (falls back to device credential, disables itself with a notice if the lock disappears); hide in recents + block screenshots; privacy screen with typed-ERASE wipe |
+| Auto-capture (Android) | Local Expo module with a NotificationListenerService for 13 payment/bank/SMS apps → on-device queue → Bills inbox drafts; dedupes against pasted SMS by UPI ref and by cross-app twin matching; nothing leaves the phone |
+| Builds | GitHub Actions builds an installable APK on every push to `main` (after typecheck, lint, tests) and publishes it under Releases. Store builds: `eas build --profile production` (AAB) with a real keystore |
+| Security notes | No analytics/ads/crash SDKs (dependency audit); SQLCipher deliberately deferred with a documented plan (docs/02-architecture.md §4) |
+
+Not done (needs a physical device or a store account): Maestro device E2E, timing on a low-end Android phone, Play Store listing, iOS TestFlight.
 
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

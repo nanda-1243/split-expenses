@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import { getDb } from '../db/client';
@@ -17,7 +17,9 @@ type Filter = 'total' | 'will_pay' | 'will_get' | 'settled';
 export default function Balances() {
   const t = useTheme();
   const [filter, setFilter] = useState<Filter>('total');
-  const [adding, setAdding] = useState(false);
+  // ?add=1 (from onboarding) opens the add-friend form straight away.
+  const { add } = useLocalSearchParams<{ add?: string }>();
+  const [adding, setAdding] = useState(add === '1');
   const [friendName, setFriendName] = useState('');
   const [friendUpi, setFriendUpi] = useState('');
   const [addError, setAddError] = useState<string | null>(null);

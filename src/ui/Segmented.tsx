@@ -24,7 +24,8 @@ export function Segmented<K extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(o.key)}
-            style={{ flex: 1, paddingVertical: space.sm, borderRadius: radius.sm, backgroundColor: active ? t.card : 'transparent', alignItems: 'center' }}
+            hitSlop={{ top: 4, bottom: 4 }}
+            style={{ flex: 1, minHeight: 40, justifyContent: 'center', paddingVertical: space.sm, borderRadius: radius.sm, backgroundColor: active ? t.card : 'transparent', alignItems: 'center' }}
           >
             <Text style={{ color: active ? t.primary : t.textMuted, fontWeight: active ? '700' : '500' }}>
               {o.label}

@@ -89,7 +89,7 @@ export function FxRateNote({
               keyboardType="decimal-pad"
               placeholder={fx.lastKnown?.rate ? formatRate(fx.lastKnown.rate) : 'rate'}
               placeholderTextColor={t.textMuted}
-              style={{ minWidth: 80, marginLeft: 4, paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, color: t.text, ...font.money }}
+              style={{ minWidth: 80, marginLeft: 4, paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: t.inputBorder, backgroundColor: t.card, color: t.text, ...font.money }}
             />
           </View>
           {choice.origin === 'none' || (choice.origin === 'manual' && choice.rateMajor === null) ? (

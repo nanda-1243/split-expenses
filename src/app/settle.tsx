@@ -1,4 +1,4 @@
-import * as Haptics from 'expo-haptics';
+import { hapticSuccess } from '../lib/haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Share, TextInput, View } from 'react-native';
@@ -55,7 +55,7 @@ export default function Settle() {
       ...(fxChoice.factor !== null ? { fxRateToBase: fxChoice.factor } : {}),
       ...(method === 'upi' && payInInr ? { note: `Paid ${formatMoney(upiAmount, 'INR')}${rateNote}` } : {}),
     });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    hapticSuccess();
     goBack();
   };
 

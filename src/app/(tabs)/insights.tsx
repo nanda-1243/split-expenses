@@ -118,7 +118,7 @@ export default function Insights() {
 
   return (
     <Screen>
-      <T variant="h1">Insights</T>
+      <T variant="h1" header>Insights</T>
       <T muted style={{ marginBottom: space.md }}>
         Always free and unlimited. Computed on your phone.
       </T>

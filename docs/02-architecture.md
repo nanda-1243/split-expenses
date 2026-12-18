@@ -98,4 +98,17 @@ Every syncable table carries:
 ## 4. Security and privacy
 - RLS: a row is visible if `group_id IN (select group_id from group_members where user_id = auth.uid() and deleted_at is null)`. Personal expenses (`group_id is null`) are visible only if `created_by = auth.uid()`.
 - No analytics SDKs and no third-party trackers. Crash reporting is opt-in (Sentry self-hosted or none).
-- The local DB can be encrypted with SQLCipher (`expo-sqlite` supports `useSQLCipher` in its config plugin), toggled in M4.
+- **App lock (M4, opt-in):** *Privacy & security → Lock Hisaab* asks for biometrics or the phone's own PIN/pattern/password (`expo-local-authentication`, device fallback always allowed) on cold start and after a chosen timeout. On cold start the navigator isn't mounted until the first unlock. On resume, an opaque lock screen covers the still-mounted navigator, which is hidden from screen readers. If the phone loses every way to authenticate (`not_enrolled`, `passcode_not_set`, `not_available`), the lock switches itself off with a visible notice rather than locking the owner out. Anyone able to remove the phone's screen lock already controls the phone.
+- **Hide in recent apps (M4, on by default with the lock):** `expo-screen-capture` sets `FLAG_SECURE` on Android (blank app-switcher preview, no screenshots or recordings); on iOS it blocks recording and blurs the app-switcher snapshot. An in-app privacy cover is also shown whenever the app is inactive or backgrounded.
+- **Encryption at rest: why the DB isn't SQLCipher-encrypted in this release.**
+  - Android (file-based encryption, mandatory since Android 10) and iOS (Data Protection) already encrypt the app sandbox at rest with keys tied to the device unlock. Other apps can't read the file, and a powered-off or locked phone doesn't expose it.
+  - SQLCipher would add protection mainly against someone holding an *unlocked*, rooted or forensically imaged phone. It isn't free:
+    1. **Key management:** a random 256-bit key must be generated and kept in the Keystore/Keychain via `expo-secure-store` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`). Losing that key means losing the data, for example after an OS restore without a Keychain backup.
+    2. **One-time migration:** every existing plaintext DB needs a re-encryption (`ATTACH … KEY …; SELECT sqlcipher_export(…)`, swap the files). A crash mid-way must not lose data, and that can't be shown safely without testing on real devices.
+    3. **Overhead:** about 5–15% I/O cost and a larger binary.
+  - **Plan to enable it (follow-up):**
+    1. Set `["expo-sqlite", { "useSQLCipher": true }]` in `app.json`.
+    2. On first launch of that build, create the key with `expo-crypto` `getRandomBytes(32)` and store it in SecureStore.
+    3. Open the DB and run `PRAGMA key = "x'<hex>'"` before any other statement (in `src/db/client.ts`, before migrations).
+    4. For existing installs, open the plaintext file, `ATTACH` an encrypted copy with the key, `sqlcipher_export`, verify the row counts per table, then atomically rename it over the original. Keep the plaintext file until the next successful launch, then delete it.
+    5. Add a device test matrix (Android 10/14, iOS 17) for upgrade, crash-during-migration, and restore-from-backup before shipping.
