@@ -7,7 +7,7 @@ Each feature in the reference screenshots (Dec 2026 build) is mapped to Hisaab's
 | Home stat cards: month's spend, month's income, overall you get, today's spend | partly free | **M1.5**: Home stat row + **income tracking** (new `incomes` table, Add Income) |
 | Quick actions: From SMS, Import orders, Recurring bills, Personal groups, Scan bill | mixed / premium | **M1.5**: SMS/UPI text → drafts, Recurring, Personal, Search. Scan bill: M4 (on-device ML Kit OCR) |
 | Groups list: type filters (Home/Trip/Couple/Personal), "X pays you ₹" preview lines | free | **M1.5** |
-| Group › Expense tab: search ("paid by Harsha this month"), filters, lent/borrowed/not involved | **search = premium** | **M1.5**: free natural-language-ish search (`paid by`, `this month`, `>500`, category words, free text) |
+| Group › Expense tab: search ("paid by Asha this month"), filters, lent/borrowed/not involved | **search = premium** | **M1.5**: free natural-language-ish search (`paid by`, `this month`, `>500`, category words, free text) |
 | Group › Summary: group total, day-wise totals (trip days / all time / custom) | **premium (locked)** | **M1.5**: free |
 | Group › Summary: Your spending A/B/C/D (paid, share, settlements paid/received) and final balance | **premium (locked)** | **M1.5**: free, for you **and every other member** ("Others' spending") |
 | Group › Summary: category-wise donut + expenses per category | **premium (locked)** | **M1.5**: free, with drill-down |

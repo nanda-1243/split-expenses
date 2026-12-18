@@ -9,7 +9,7 @@ const ctx: SearchContext = {
     { id: 'me', name: 'Nanda' },
     { id: 'p_asha', name: 'Asha Rao' },
     { id: 'p_ravi', name: 'Ravi' },
-    { id: 'p_harsha', name: 'Harsha Vardhan' },
+    { id: 'p_hari', name: 'Hari Vardhan' },
   ],
   categories: DEFAULT_CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
 };
@@ -23,12 +23,12 @@ describe('parseSearchQuery', () => {
   });
 
   it('paid by name prefix + this month', () => {
-    const r = p('paid by Harsha this month');
-    expect(r.payerIds).toEqual(['p_harsha']);
+    const r = p('paid by Hari this month');
+    expect(r.payerIds).toEqual(['p_hari']);
     expect(r.from).toBe('2026-12-01');
     expect(r.to).toBe('2026-12-17');
     expect(r.text).toBe('');
-    expect(r.chips).toEqual(['Paid by Harsha Vardhan', 'This month']);
+    expect(r.chips).toEqual(['Paid by Hari Vardhan', 'This month']);
   });
 
   it('paid by me / I / you -> self', () => {
@@ -38,8 +38,8 @@ describe('parseSearchQuery', () => {
 
   it('paid by matches surname and multi-word names', () => {
     expect(p('paid by rao').payerIds).toEqual(['p_asha']);
-    expect(p('paid by harsha vardhan').payerIds).toEqual(['p_harsha']);
-    expect(p('paid by ha').payerIds).toEqual(['p_harsha']);
+    expect(p('paid by harsha vardhan').payerIds).toEqual(['p_hari']);
+    expect(p('paid by ha').payerIds).toEqual(['p_hari']);
   });
 
   it('unknown payer falls back to free text', () => {
