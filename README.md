@@ -19,6 +19,8 @@ npx eas-cli@latest build -p android --profile preview
 
 **M1:** groups, 1:1 friends, personal expenses · equal / exact / % / shares / ± splits · multiple payers · edit, delete and restore with a full audit log · optimal debt simplification · UPI deep-link and cash settle-up · JSON backup.
 
+**M2 / M3:** optional sync and shared groups (Supabase), invites, receipts · 30+ currencies with ECB rates · budgets · custom-range insights, category-by-month bars, PDF statements · categories learned from your history · local notifications (bills, budgets, nudges) · fast at 50k expenses.
+
 **M1.5 (Splitkaro parity, everything free):** incomes and money flow · Bills tab (paste bank SMS → drafts, recurring bills/income, auto-categorize rules) · group tabs with Remind, day-wise and A/B/C/D summaries, trip checklist, member management and CSV export · global Balances · Insights with donut, daily bars, 6-month trend, comparisons and forecast · natural-language search · custom categories.
 
 ## Turn on sync (optional)
@@ -68,12 +70,14 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 | `npm run typecheck` / `npm run lint` | `tsc --noEmit` / `expo lint` |
 | `npm run db:generate` | After editing `src/db/schema.ts`: generate SQL migration and re-bundle |
 | `npm run test:pg` | Apply Supabase migrations to a throwaway local Postgres and check RLS, integrity, sync and analytics |
+| `npm run bench` | Seed 50k expenses and time every screen's queries (p50/p95); `--indexes`, `KEEP_DB=1` options in `scripts/bench.ts` |
 | `npm run test:sync` | Two/three simulated phones syncing through real local Postgres with the real migrations + RLS |
 | `npm run e2e:web` | With `npx expo start --web` running: drive the full flow in Chromium (needs `playwright`) |
 
 ### Notes
 - **Web** is a dev and testing target only. expo-sqlite on web needs cross-origin isolation. `metro.config.js` adds the headers to bundles, but the Expo dev server doesn't add them to the HTML document, so the E2E script injects them. Real web hosting must send `COEP: credentialless` and `COOP: same-origin`.
-- Money is always an integer of minor units (paise). Balances are always derived, never stored.
+- Money is always an integer of minor units (paise). Balances are always derived from the ledger, never written by app code: `balance_totals` is maintained by SQLite triggers and verified against a from-scratch sum in tests.
+- **Migrations:** after editing `src/db/schema.ts`, run `npm run db:generate` and rename the generated file. Never `DROP` an index or table in a migration: on expo-sqlite a fresh install runs every migration in one session, and a drop fails with "database table is locked" while earlier statements on that table are unfinalized. Add new objects instead.
 
 ## Docs
 1. [Product research & feature spec](docs/01-product-spec.md)

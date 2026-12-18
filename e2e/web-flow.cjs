@@ -17,8 +17,13 @@ const BASE = 'http://localhost:8081';
   });
   const page = await ctx.newPage();
   const errors = [];
+  let fxBlocked = false; // set once the test deliberately cuts off the exchange-rate service
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (fxBlocked && m.text() === 'Failed to load resource: net::ERR_FAILED') return; // the deliberate fx abort
+    errors.push('console: ' + m.text());
+  });
   page.on('dialog', (d) => d.accept());
 
   // Every screenshot doubles as an a11y gate: no interactive element nested inside another
@@ -231,7 +236,64 @@ const BASE = 'http://localhost:8081';
   await page.waitForTimeout(600);
   await shot('24-settings');
 
+  // ---------- M3 ----------
+  step('Budgets: food budget ₹1,000 vs ₹1,250 spent (dinner share 1,000 + Swiggy 250) -> over');
+  await page.goto(`${BASE}/budgets`);
+  await page.getByText('Set a budget').click();
+  await page.locator('text="🍽️ Food & Dining" >> visible=true').first().click();
+  await page.getByLabel('Monthly budget amount').fill('1000');
+  await page.getByText('Add budget', { exact: true }).click();
+  await page.getByText('Over by ₹250.00').waitFor();
+  await shot('26-budgets');
+
+  step('Foreign currency: $10 personal coffee, rate service offline -> typed rate 83.50');
+  // The ECB rate service is unreachable here: prove the offline path (typed rate) works.
+  await page.route('**/api.frankfurter.app/**', (r) => r.abort());
+  fxBlocked = true;
+  await page.goto(`${BASE}/expense/new`);
+  await page.getByText('👤 Personal').click();
+  await page.getByLabel('Amount').fill('10');
+  await page.getByPlaceholder('What was it for?').fill('Coffee in SF');
+  await page.getByLabel(/^Currency: .*Change currency$/).click();
+  await page.getByLabel('Search currencies').fill('USD');
+  await page.getByLabel(/^US dollar, USD/i).first().click();
+  const rateField = page.getByLabel(/^Exchange rate: /);
+  await rateField.waitFor();
+  await rateField.fill('83.5');
+  await page.getByText('≈ ₹835.00').waitFor();
+  await page.waitForTimeout(500); // let the currency sheet finish sliding away
+  await shot('27-expense-usd');
+  await page.getByText('Save', { exact: true }).last().click();
+  await page.goto(`${BASE}/insights`);
+  await page.getByText('BY CATEGORY').waitFor();
+  const insUsd = await body();
+  // 4,350 before + 835 converted at the saved rate
+  if (!insUsd.includes('₹5,185.00')) throw new Error('expected true spending ₹5,185.00 after USD expense\n' + insUsd.slice(0, 700));
+  await shot('28-insights-m3');
+
+  step('Insights: custom range (last 30 days) + category-by-month bars');
+  await page.getByText('Custom range').first().click();
+  await page.getByText('Last 30 days').first().click();
+  await page.getByText('BY CATEGORY').waitFor();
+  await page.getByText('Categories by month'.toUpperCase()).first().waitFor().catch(() => page.getByText('Categories by month').first().waitFor());
+  const rng = await body();
+  if (!rng.includes('₹5,185.00')) throw new Error('last-30-days spend should include all December spend\n' + rng.slice(0, 600));
+  await shot('29-insights-range');
+
+  step('Statement: preview totals for December');
+  await page.goto(`${BASE}/statement`);
+  await page.getByText('Export PDF').waitFor();
+  const stm = await body();
+  if (!stm.includes('₹5,185.00')) throw new Error('statement should show true spending ₹5,185.00\n' + stm.slice(0, 600));
+  await shot('30-statement');
+
+  step('Notifications screen explains web limitation');
+  await page.goto(`${BASE}/notifications`);
+  await page.getByText('Notifications are available in the Android/iOS app').waitFor();
+  await shot('31-notifications');
+
   step('Account & sync: local-only build explains itself, app keeps working');
+  await page.goto(`${BASE}/settings`);
   await page.getByText('Account & sync').first().click();
   await page.getByText('Sync isn’t set up in this build').waitFor();
   await shot('25-account-local');

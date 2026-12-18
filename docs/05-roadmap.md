@@ -48,17 +48,19 @@ Design: [07-sync-protocol.md](07-sync-protocol.md).
 
 **Next for sync:** Supabase Realtime nudges (`group:<id>` broadcast) to replace the 60 s poll latency; Google sign-in; a per-user invite rate limit.
 
-## M3 — Analytics, Multi-currency & Power Features (≈3 weeks)
+## ✅ M3 — Analytics, Multi-currency & Power Features
 
-1. ~~Charts, drill-down, CSV~~: shipped in M1.5 (react-native-svg donut/bars/line, search drill-down, CSV). Remaining: category-by-month stacked bars (`categoryByMonth` exists).
-2. **Custom date-range sheet** for Insights (month stepper exists).
-3. **PDF monthly statement** (`expo-print`, HTML template).
-4. **Multi-currency**: fetch rates from frankfurter.app (ECB, no key) into `fx_rates`; snapshot `fx_rate_to_base` at entry; currency picker per expense; optional "settle in INR".
-5. **Recurring bills**: engine shipped in M1.5 (materialized on app open/foreground). Remaining: `expo-background-task` and a "Rent due tomorrow" local notification.
-6. **Budgets** per category with progress bars on Insights.
-7. **Search**: natural-language parser shipped in M1.5 (LIKE-based). Upgrade to an FTS5 virtual table if the benchmark needs it.
-8. **Smarter categories**: learn the most-used category per normalized merchant.
-9. **Benchmark**: seed 50k expenses on a low-end Android device and keep every analytics query under 100 ms (fallback: trigger-maintained `monthly_rollup`).
+| Area | Delivered |
+|---|---|
+| Multi-currency | 30+ currencies; ECB rates (frankfurter.app, no key) cached locally with nearest-day/inverse/EUR-cross fallbacks; per-entry rate snapshot (`fx_rate_to_base` = base minor per minor unit, so JPY/BHD convert exactly); offline → typed rate, never a silent 1:1; group default currency; settle a USD debt by UPI in ₹ (recorded in USD) |
+| Budgets | Monthly per-category or overall budgets on your share, converted, with month-end projection (ok / warn / over); synced owner-only (local + Supabase migrations, `budgets` in the sync protocol) |
+| Insights | Month or custom range (presets, "vs previous N days"), category-by-month stacked bars, weekly/monthly bars for long ranges, budget card |
+| Statement | PDF monthly/range statement (`expo-print`): totals, categories, group balances, every expense with your share, settle-ups; HTML fully escaped, no external resources |
+| Smarter categories | Rule > your usual category for that merchant (normalized, 12 months, ≥ 2 uses) > keyword guess, in the editor and the SMS inbox |
+| Notifications | Local only: bill due (evening before / morning), budget 80% / 100%, opt-in settle-up nudge and weekly summary, quiet hours, deep links, daily background task (`expo-background-task`) |
+| Performance | 50k-expense benchmark (`npm run bench`): every Home/Groups/Balances/Insights/Search/Statement query < 100 ms here. Balances read trigger-maintained `balance_totals` (cold rebuild 306 ms → 2 ms), cached per `total_changes()`; covering payer/split indexes; property tests prove the totals equal a from-scratch sum under edits, moves, restores, raw writes and identity merges |
+
+Remaining from the original M3 list: none. Device-side numbers (3–6× slower than the benchmark machine) to be confirmed in M4 on a low-end Android phone.
 
 ## M4 — Polish & Store Builds (≈2–3 weeks)
 
