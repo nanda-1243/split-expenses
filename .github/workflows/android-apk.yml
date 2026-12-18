@@ -117,7 +117,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Hisaab APK build ${{ github.run_number }}${{ startsWith(steps.apk.outputs.smoke, 'ALIVE') && '' || ' (smoke test FAILED, do not install)' }}
+          name: Hisaab APK build ${{ github.run_number }}${{ !startsWith(steps.apk.outputs.smoke, 'ALIVE') && ' (smoke test FAILED, do not install)' || '' }}
           prerelease: true
           files: |
             ${{ steps.apk.outputs.standard }}
