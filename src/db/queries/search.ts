@@ -36,14 +36,14 @@ export function searchExpenses(db: AppDB, q: SearchFilters, opts: { groupId?: st
       OR COALESCE(e.notes, '') LIKE ${like} ESCAPE '\\' OR COALESCE(g.name, '') LIKE ${like} ESCAPE '\\')`);
   }
   if (q.payerIds.length) {
-    conds.push(sql`EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.amount_minor > 0
+    conds.push(sql`EXISTS (SELECT 1 FROM expense_payers p WHERE p.expense_id = e.id AND p.amount_minor <> 0
       AND p.person_id IN (${sql.join(q.payerIds.map((id) => sql`${id}`), sql`, `)}))`);
   }
   if (q.categoryIds.length) conds.push(sql`e.category_id IN (${sql.join(q.categoryIds.map((id) => sql`${id}`), sql`, `)})`);
   if (q.from) conds.push(sql`e.spent_on >= ${q.from}`);
   if (q.to) conds.push(sql`e.spent_on <= ${q.to}`);
-  if (q.minMinor !== null) conds.push(sql`e.amount_minor >= ${q.minMinor}`);
-  if (q.maxMinor !== null) conds.push(sql`e.amount_minor <= ${q.maxMinor}`);
+  if (q.minMinor !== null) conds.push(sql`ABS(e.amount_minor) >= ${q.minMinor}`);
+  if (q.maxMinor !== null) conds.push(sql`ABS(e.amount_minor) <= ${q.maxMinor}`);
 
   const rows = db.all<{
     id: string;

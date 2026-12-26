@@ -519,6 +519,18 @@ select pg_temp.check(pg_temp.dep('dddddddd-0000-8000-8000-000000000001', ',"kind
 select pg_temp.check(pg_temp.dep('dddddddd-0000-8000-8000-000000000002', '') = 'applied', 'an older app without kind still syncs');
 select pg_temp.check(pg_temp.dep('dddddddd-0000-8000-8000-000000000003', ',"kind":"gift"') = 'rejected', 'unknown kind is rejected');
 select pg_temp.check((select string_agg(kind, ',' order by id) from settlements where id::text like 'dddddddd%') = 'deposit,settle_up', 'kinds stored');
+create function pg_temp.disc(p_id text, amt bigint, paid bigint, s1 bigint, s2 bigint) returns text language sql as \$\$
+  select public.sync_push(jsonb_build_object('rows', '{}'::jsonb, 'expenses', jsonb_build_array(jsonb_build_object(
+    'expense', jsonb_build_object('id', p_id, 'group_id', '22222222-0000-7000-8000-000000000001', 'description', 'Discount', 'category_id', 'cat_shopping',
+      'amount_minor', amt, 'currency', 'INR', 'spent_on', '2026-12-25', 'split_type', 'exact', 'rev', 1, 'updated_at', '2026-12-28T10:00:00Z'),
+    'payers', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'person_id', '11111111-0000-7000-8000-000000000001', 'amount_minor', paid)),
+    'splits', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'person_id', '11111111-0000-7000-8000-000000000001', 'amount_minor', s1),
+                                jsonb_build_object('id', gen_random_uuid(), 'person_id', '11111111-0000-7000-8000-000000000003', 'amount_minor', s2)))))) -> 'results' -> 0 ->> 'status'
+\$\$;
+select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d1', -700, -700, -350, -350) = 'applied', 'discount syncs');
+select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d2', -700, -700, -800, 100) = 'rejected', 'mixed signs in a discount are rejected');
+select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d3', 700, 700, 800, -100) = 'rejected', 'a negative share in an expense is rejected');
+select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d4', 0, 0, 0, 0) = 'rejected', 'zero is rejected');
 reset role;
 select 'M7 CHECKS PASSED' as result;
 SQL

@@ -184,7 +184,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               </T>
             </View>
             <T variant="small" muted style={{ marginTop: space.sm }}>
-              Total cost is each person’s share of the expenses, whoever paid. Paid is what they paid for expenses. A deposit is money given to another member, so it’s nobody’s cost.
+              Total cost is each person’s share of the expenses, whoever paid. Paid is what they paid for expenses. Discounts are taken off both. A deposit is money given to another member, so it’s nobody’s cost.
             </T>
             <Pressable
               accessibilityRole="button"

@@ -10,7 +10,8 @@
  * - currency: optional, defaults to the caller's base currency.
  * - paid_by: "Name=amount" pairs separated by ";" (a lone "Name" pays the whole amount).
  * - split: "Name=amount" pairs (exact split), or just names "A;B;C" (split equally).
- * - type: optional; "expense" (default) or "deposit" = money paid_by handed to the one person in split.
+ * - type: optional; "expense" (default) or "deposit" = money paid_by handed to the one person in split,
+ *   or "discount" = money paid_by got back on bills, shared by split (amounts stay positive).
  *
  * Amounts must add up exactly (to the paisa) or the row is reported, never guessed.
  */
@@ -71,7 +72,7 @@ export interface ImportRow {
   payers: { name: string; amountMinor: number }[];
   split: ImportShare[];
   splitMode: 'exact' | 'equal';
-  type: 'expense' | 'deposit';
+  type: 'expense' | 'deposit' | 'discount';
 }
 
 export interface ImportParse {
@@ -183,7 +184,7 @@ export function parseImport(text: string, baseCurrency: CurrencyCode): ImportPar
 
     const group = normalizeName(get('group'));
     const type = get('type').toLowerCase() || 'expense';
-    if (type !== 'expense' && type !== 'deposit') return fail(`type “${get('type')}” should be expense or deposit`);
+    if (type !== 'expense' && type !== 'deposit' && type !== 'discount') return fail(`type “${get('type')}” should be expense, deposit or discount`);
     if (type === 'deposit') {
       if (!group) return fail('a deposit needs a group');
       if (payers.length !== 1 || split.shares.length !== 1) return fail('a deposit goes from one person (paid_by) to one person (split)');

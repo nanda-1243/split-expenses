@@ -31,7 +31,10 @@ export interface ExpenseDraft {
   notes?: string | null;
   categoryId: string;
   currency: string;
+  /** Always positive, like every amount in a draft; `discount` decides the stored sign. */
   amountMinor: number;
+  /** A discount or refund: `payers` got the money back, and the split lowers each person's cost. */
+  discount?: boolean;
   spentOn: string; // YYYY-MM-DD
   payers: PayerInput[];
   splitType: SplitType;
@@ -86,6 +89,9 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
   if (!splits.ok) return splits;
   const inputById = new Map(draft.splitInputs.map((s) => [s.personId, s.value ?? null]));
 
+  const sign = draft.discount ? -1 : 1;
+  const signed = (v: number) => (v === 0 ? 0 : v * sign);
+
   const isEdit = !!draft.id;
   const id = draft.id ?? draft.newId ?? uuidv7();
   const before = isEdit ? getExpense(db, id) : undefined;
@@ -110,7 +116,7 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
     merchant: draft.merchant?.trim() || null,
     notes: draft.notes?.trim() || null,
     categoryId: draft.categoryId,
-    amountMinor: draft.amountMinor,
+    amountMinor: signed(draft.amountMinor),
     currency: draft.currency,
     spentOn: draft.spentOn,
     splitType: draft.splitType,
@@ -130,11 +136,11 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
       tx.insert(expenses).values({ id, ...row, createdBy: me }).run();
     }
     for (const p of payers.value) {
-      tx.insert(expensePayers).values({ id: uuidv7(), expenseId: id, personId: p.personId, amountMinor: p.amountMinor }).run();
+      tx.insert(expensePayers).values({ id: uuidv7(), expenseId: id, personId: p.personId, amountMinor: signed(p.amountMinor) }).run();
     }
     for (const s of splits.value) {
       tx.insert(expenseSplits)
-        .values({ id: uuidv7(), expenseId: id, personId: s.personId, amountMinor: s.amountMinor, inputValue: inputById.get(s.personId) ?? null })
+        .values({ id: uuidv7(), expenseId: id, personId: s.personId, amountMinor: signed(s.amountMinor), inputValue: inputById.get(s.personId) ?? null })
         .run();
     }
     const after = getExpense(tx, id);
@@ -144,7 +150,7 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
       groupId: draft.groupId,
       action: isEdit ? 'update' : 'create',
       actorPersonId: me,
-      summary: `${isEdit ? 'Edited' : 'Added'} “${description}” · ${formatMoney(draft.amountMinor, draft.currency)}`,
+      summary: `${isEdit ? 'Edited' : 'Added'} ${draft.discount ? 'discount ' : ''}“${description}” · ${formatMoney(draft.amountMinor, draft.currency)}`,
       before,
       after,
     });

@@ -70,7 +70,7 @@ export default function ImportScreen() {
     if (r.imported) hapticSuccess();
   };
 
-  const total = plan ? plan.rows.filter((p) => p.status === 'new').reduce((a, p) => a + p.row.amountMinor, 0) : 0;
+  const total = plan ? plan.rows.filter((p) => p.status === 'new').reduce((a, p) => a + (p.row.type === 'discount' ? -1 : 1) * p.row.amountMinor, 0) : 0;
 
   return (
     <Screen scroll>
@@ -179,7 +179,7 @@ export default function ImportScreen() {
       <SectionHeader title="File format" />
       <Card>
         <T variant="small" muted>
-          One expense per line. paid_by and split list “Name=amount” separated by “;”. A split with names only (A;B;C) is shared equally; a lone payer name pays everything. Dates: YYYY-MM-DD or DD/MM/YYYY. Currency is optional ({base}). An optional “type” column set to “deposit” records money handed from paid_by to the person in split, which isn’t counted as spending.
+          One expense per line. paid_by and split list “Name=amount” separated by “;”. A split with names only (A;B;C) is shared equally; a lone payer name pays everything. Dates: YYYY-MM-DD or DD/MM/YYYY. Currency is optional ({base}). An optional “type” column set to “deposit” records money handed from paid_by to the person in split, which isn’t counted as spending; “discount” records money paid_by got back on bills, shared by split.
         </T>
         <T variant="small" style={{ marginTop: space.sm, fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }) }}>
           {SAMPLE}

@@ -103,7 +103,7 @@ export function categoryBreakdown(db: AppDB, me: string, r: DateRange, groupId?:
     WHERE e.deleted_at IS NULL
       AND e.spent_on BETWEEN ${r.from} AND ${r.to}
       AND (${groupId ?? null} IS NULL OR e.group_id = ${groupId ?? null})
-      AND s.amount_minor > 0
+      AND s.amount_minor <> 0
     GROUP BY c.id
     ORDER BY total DESC
   `);
@@ -166,6 +166,7 @@ export function topMerchants(db: AppDB, me: string, r: DateRange, limit = 10): M
     JOIN expense_splits s ON s.expense_id = e.id AND s.person_id = ${me}
     WHERE e.deleted_at IS NULL AND e.spent_on BETWEEN ${r.from} AND ${r.to}
     GROUP BY LOWER(TRIM(COALESCE(NULLIF(TRIM(e.merchant), ''), e.description)))
+    HAVING total > 0
     ORDER BY total DESC
     LIMIT ${limit}
   `);
@@ -368,7 +369,7 @@ export function categoryMonthMatrix(db: AppDB, me: string, r: DateRange): Catego
     FROM expenses e
     JOIN expense_splits s ON s.expense_id = e.id AND s.person_id = ${me}
     JOIN categories c     ON c.id = e.category_id
-    WHERE e.deleted_at IS NULL AND e.spent_on BETWEEN ${r.from} AND ${r.to} AND s.amount_minor > 0
+    WHERE e.deleted_at IS NULL AND e.spent_on BETWEEN ${r.from} AND ${r.to} AND s.amount_minor <> 0
     GROUP BY ym, e.category_id
     ORDER BY ym, total DESC
   `);

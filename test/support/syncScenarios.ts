@@ -150,6 +150,32 @@ export function defineSyncScenarios(getBackend: () => Backend) {
     }
   });
 
+  it('discount: a negative expense syncs, edits and balances the same on both phones', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(getBackend());
+    equalExpense(a, groupId, a.me(), [a.me(), bob], 380000, 'Rentals');
+    const save = (d: Device, amount: number, id?: string) => {
+      const r = saveExpense(d.db, {
+        id, groupId, description: 'Rental discount', categoryId: 'cat_shopping', currency: 'INR', amountMinor: amount, discount: true, spentOn: '2026-12-25',
+        payers: [{ personId: a.me(), amountMinor: amount }], splitType: 'equal', splitInputs: [{ personId: a.me() }, { personId: bob }],
+      });
+      if (!r.ok) throw new Error(JSON.stringify(r.error));
+      return r.value.id;
+    };
+    const e = save(a, 60000);
+    await a.sync();
+    await b.sync();
+    expect(expenseShape(b, e)).toEqual(expenseShape(a, e));
+    save(b, 70000, e);
+    await b.sync();
+    await a.sync();
+    expect(pendingCount(b.db)).toBe(0);
+    for (const d of [a, b]) {
+      expect(getExpense(d.db, e)).toMatchObject({ amountMinor: -70000 });
+      expect(groupSummary(d.db, groupId)!.totalSpendMinor).toBe(310000);
+      expect(balances(d, groupId)).toEqual([['INR', [[a.me(), 155000], [bob, -155000]].sort()]]);
+    }
+  });
+
   it('offline creates on both phones converge, with identical balances', async () => {
     const { a, b, groupId, bob, ravi } = await sharedTrip(getBackend());
     const e1 = equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 90000, 'Villa');

@@ -141,7 +141,7 @@ export default function Search() {
                       <T style={font.money}>{formatMoney(r.amountMinor, r.currency)}</T>
                       {r.groupId ? (
                         <T variant="small" color={r.myNetMinor > 0 ? t.owed : r.myNetMinor < 0 ? t.owe : t.textMuted} style={font.money}>
-                          {r.myNetMinor > 0 ? `you lent ${formatMoney(r.myNetMinor, r.currency)}` : r.myNetMinor < 0 ? `you borrowed ${formatMoney(-r.myNetMinor, r.currency)}` : r.myShareMinor > 0 ? `your share ${formatMoney(r.myShareMinor, r.currency)}` : 'not involved'}
+                          {r.myNetMinor > 0 ? `${r.amountMinor < 0 ? 'you get' : 'you lent'} ${formatMoney(r.myNetMinor, r.currency)}` : r.myNetMinor < 0 ? `${r.amountMinor < 0 ? 'you owe' : 'you borrowed'} ${formatMoney(-r.myNetMinor, r.currency)}` : r.myShareMinor !== 0 ? `your share ${formatMoney(r.myShareMinor, r.currency)}` : 'not involved'}
                         </T>
                       ) : null}
                     </View>

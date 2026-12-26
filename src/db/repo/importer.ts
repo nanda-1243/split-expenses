@@ -159,7 +159,9 @@ export function planImport(db: AppDB, parsed: ImportParse, meName: string | null
       plan.push({ row, status: 'invalid', reason: 'could not split the amount', categoryId });
       continue;
     }
-    const key = expenseKey({ group: row.group, date: row.date, description: row.description, amountMinor: row.amountMinor, currency: row.currency, payers: row.payers, split });
+    // Discounts are stored negative, so key them that way too.
+    const signed = <X extends { amountMinor: number }>(x: X): X => (row.type === 'discount' && x.amountMinor ? { ...x, amountMinor: -x.amountMinor } : x);
+    const key = expenseKey({ group: row.group, date: row.date, description: row.description, amountMinor: signed(row).amountMinor, currency: row.currency, payers: row.payers.map(signed), split: split.map(signed) });
     if (seenInFile.has(key)) {
       plan.push({ row, status: 'duplicate_in_file', categoryId });
       continue;
@@ -258,6 +260,7 @@ export function applyImport(db: AppDB, parsed: ImportParse, meName: string | nul
       categoryId: p.categoryId,
       currency: row.currency,
       amountMinor: row.amountMinor,
+      discount: row.type === 'discount',
       spentOn: row.date,
       payers: row.payers.map((x) => ({ personId: groupId ? idFor(row.group, x.name) : meId, amountMinor: x.amountMinor })),
       splitType: groupId ? row.splitMode : 'equal',

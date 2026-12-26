@@ -36,6 +36,8 @@ import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../dom
 import { computeSplits, describeSplitError, validatePayers, type SplitInput, type SplitType } from '../../domain/splits';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate, todayIso, yesterdayIso } from '../../lib/dates';
+import { DiscountBills } from '../../features/group/DiscountBills';
+import { discountShares } from '../../domain/discount';
 import { confirmAction } from '../../features/group/shared';
 import { Button, Card, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
 import { ReceiptPicker } from '../../features/receipts/ReceiptPicker';
@@ -66,6 +68,8 @@ type Params = {
   categoryId?: string;
   draftId?: string;
   repeat?: string;
+  /** '1' opens the editor as "Discount or refund". */
+  discount?: string;
 };
 const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 
@@ -98,6 +102,10 @@ type Init = {
   fxText: string | null;
   /** fx snapshot already saved on the expense being edited; kept unless the currency or rate changes. */
   keptFxFactor: number | null;
+  /** Money that came back, rather than money spent. */
+  discount: boolean;
+  /** Bills the discount was picked against; while set, the split follows them. */
+  offBills: string[];
 };
 
 /** Shape shared by a saved expense and a recurring template, for prefilling. */
@@ -115,7 +123,15 @@ type Prefill = {
   splits: { personId: string; value: number | null | undefined; amountMinor?: number }[];
 };
 
-function fromPrefill(e: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMode' | 'fxText' | 'keptFxFactor'> {
+function fromPrefill(raw: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMode' | 'fxText' | 'keptFxFactor'> {
+  // Discounts are stored negative; the form always works with positive amounts.
+  const abs = Math.abs;
+  const e: Prefill = {
+    ...raw,
+    amountMinor: abs(raw.amountMinor),
+    payers: raw.payers.map((p) => ({ ...p, amountMinor: abs(p.amountMinor) })),
+    splits: raw.splits.map((s) => ({ ...s, amountMinor: s.amountMinor === undefined ? undefined : abs(s.amountMinor) })),
+  };
   const cur = e.currency;
   const values: Record<string, string> = {};
   for (const s of e.splits) {
@@ -143,6 +159,8 @@ function fromPrefill(e: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMode'
     includeOthers: false,
     merchant: e.merchant ?? null,
     currency: e.currency,
+    discount: raw.amountMinor < 0,
+    offBills: [],
   };
 }
 
@@ -197,6 +215,8 @@ function initialState(p: Params): Init {
     includeOthers: true,
     merchant: p.merchant ?? (draft?.source !== 'recurring' ? draft?.merchant : null) ?? null,
     currency: null,
+    discount: p.discount === '1',
+    offBills: [],
   };
 }
 
@@ -213,6 +233,7 @@ export default function ExpenseEditor() {
     categoryId: str(raw.categoryId),
     draftId: str(raw.draftId),
     repeat: str(raw.repeat),
+    discount: str(raw.discount),
   };
   const isEdit = !!params.id;
   const [s, setS] = useState<Init>(() => initialState(params));
@@ -253,6 +274,19 @@ export default function ExpenseEditor() {
   const nameOf = (pid: string) =>
     pid === me ? 'You' : `${members.find((m) => m.id === pid)?.displayName ?? '?'}${formerIds.has(pid) ? ' (left group)' : ''}`;
   const fmt = (minor: number) => formatMoney(minor, currency);
+
+  // ---- discount off picked bills: the split follows them -----------------
+  const offTotal = useDbQuery((db) => s.offBills.reduce((a, id) => a + (getExpense(db, id)?.amountMinor ?? 0), 0), [s.offBills]);
+  const followBills = (bills: string[], amountText: string): Partial<Init> => {
+    if (!bills.length) return {};
+    const { db } = getDb();
+    const shares = discountShares(
+      parseAmountToMinor(amountText, currency) ?? 0,
+      bills.flatMap((id) => getExpense(db, id) ?? []),
+      members.map((m) => m.id),
+    );
+    return shares ? { splitType: 'exact', values: Object.fromEntries([...shares].map(([id, v]) => [id, minorToDecimalString(v, currency)])) } : {};
+  };
 
   // ---- derive the draft + live validation --------------------------------
   const amountMinor = parseAmountToMinor(s.amountText, currency) ?? 0;
@@ -297,6 +331,7 @@ export default function ExpenseEditor() {
     : !s.description.trim() ? 'Add a description.'
     : payerResult && !payerResult.ok ? describeSplitError(payerResult.error, fmt)
     : splitResult && !splitResult.ok ? describeSplitError(splitResult.error, fmt)
+    : s.discount && s.offBills.length > 0 && amountMinor > offTotal ? `That’s more than the bills you picked (${fmt(offTotal)}).`
     : fxChoice.factor === null ? `Enter the ${currency} exchange rate.`
     : null;
 
@@ -310,6 +345,7 @@ export default function ExpenseEditor() {
       categoryId: s.categoryId,
       currency,
       amountMinor,
+      discount: s.discount,
       spentOn: s.spentOn,
       payers,
       splitType: s.groupId ? s.splitType : 'equal',
@@ -347,7 +383,7 @@ export default function ExpenseEditor() {
   };
 
   const remove = () =>
-    Alert.alert('Delete expense?', 'Balances will be recalculated. You can find it in the activity log.', [
+    Alert.alert(s.discount ? 'Delete discount?' : 'Delete expense?', 'Balances will be recalculated. You can find it in the activity log.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -361,7 +397,7 @@ export default function ExpenseEditor() {
 
   const yesterday = yesterdayIso();
   // Repeat applies to new entries only; an entry from a recurring reminder already has its rule.
-  const canRepeat = !isEdit && !fromRecurringDraft;
+  const canRepeat = !isEdit && !fromRecurringDraft && !s.discount;
   // Comments belong to the group the expense is saved in (not an unsaved change in the form).
   const savedGroupId = useDbQuery((db) => (params.id ? (getExpense(db, params.id)?.groupId ?? null) : null), [params.id]);
   // Offered on the saved version only, when one side handed the whole amount to the other.
@@ -387,7 +423,7 @@ export default function ExpenseEditor() {
     <Screen edges={['bottom']}>
       <Stack.Screen
         options={{
-          title: isEdit ? 'Edit expense' : 'Add expense',
+          title: `${isEdit ? 'Edit' : 'Add'} ${s.discount ? 'discount' : 'expense'}`,
           headerRight: () => (
             <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save expense" accessibilityState={{ disabled: !!problem }} hitSlop={12} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
               <T variant="h3" color={problem ? t.textMuted : t.primary}>
@@ -402,11 +438,16 @@ export default function ExpenseEditor() {
 
       {/* Group selector */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: space.md }}>
-        <Chip label="👤 Personal" active={!s.groupId} onPress={() => set({ groupId: null, included: {}, includeOthers: true, values: {}, payerAmounts: {} })} />
+        <Chip label="👤 Personal" active={!s.groupId} onPress={() => set({ groupId: null, included: {}, includeOthers: true, values: {}, payerAmounts: {}, offBills: [] })} />
         {groups.map((g) => (
-          <Chip key={g.id} label={`${g.emoji ?? '👥'} ${g.name}`} active={s.groupId === g.id} onPress={() => set({ groupId: g.id, included: {}, includeOthers: true, values: {}, payerAmounts: {}, payerId: me })} />
+          <Chip key={g.id} label={`${g.emoji ?? '👥'} ${g.name}`} active={s.groupId === g.id} onPress={() => set({ groupId: g.id, included: {}, includeOthers: true, values: {}, payerAmounts: {}, payerId: me, offBills: [] })} />
         ))}
       </ScrollView>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <Chip label="Expense" active={!s.discount} onPress={() => set({ discount: false, offBills: [] })} />
+        <Chip label="Discount or refund" active={s.discount} onPress={() => set({ discount: true })} />
+      </View>
 
       {/* Amount */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: space.lg }}>
@@ -414,7 +455,7 @@ export default function ExpenseEditor() {
         <TextInput
           accessibilityLabel="Amount"
           value={s.amountText}
-          onChangeText={(v) => set({ amountText: v })}
+          onChangeText={(v) => set({ amountText: v, ...followBills(s.offBills, v) })}
           keyboardType="decimal-pad"
           placeholder="0"
           placeholderTextColor={t.textMuted}
@@ -437,12 +478,12 @@ export default function ExpenseEditor() {
         base={baseCurrency}
         onClose={() => setCurrencyPickerOpen(false)}
         onSelect={(code) => {
-          if (code !== currency) set({ currency: code, fxText: null, keptFxFactor: null });
+          if (code !== currency) set({ currency: code, fxText: null, keptFxFactor: null, offBills: [] });
         }}
       />
 
       <Field
-        placeholder="What was it for?"
+        placeholder={s.discount ? 'What was the discount on?' : 'What was it for?'}
         accessibilityLabel="Description"
         value={s.description}
         onChangeText={(v) => {
@@ -497,11 +538,34 @@ export default function ExpenseEditor() {
         </T>
       ) : null}
 
+      {s.groupId && s.discount && (
+        <DiscountBills
+          groupId={s.groupId}
+          currency={currency}
+          selected={s.offBills}
+          onChange={(bills) => {
+            const ids = bills.map((b) => b.id);
+            // Name and file it like the bills it came off, unless the user already chose.
+            const auto = (list: string[]) => (list.length ? `Discount: ${list.join(', ')}` : '');
+            const names = (list: string[]) => list.map((id) => getExpense(getDb().db, id)?.description ?? '').filter(Boolean);
+            const untouched = !s.description.trim() || s.description === auto(names(s.offBills));
+            const biggest = [...bills].sort((a, b) => b.amountMinor - a.amountMinor)[0];
+            set({
+              offBills: ids,
+              ...followBills(ids, s.amountText),
+              ...(ids.length ? {} : { splitType: 'equal' as const, values: {} }),
+              ...(untouched ? { description: auto(names(ids)) } : {}),
+              ...(biggest && !s.categoryTouched ? { categoryId: getExpense(getDb().db, biggest.id)?.categoryId ?? s.categoryId } : {}),
+            });
+          }}
+        />
+      )}
+
       {s.groupId && (
         <>
           {/* Paid by */}
           <SectionHeader
-            title="Paid by"
+            title={s.discount ? 'Who got the money back?' : 'Paid by'}
             right={
               <Pressable onPress={() => set({ payerMode: s.payerMode === 'single' ? 'multiple' : 'single' })}>
                 <T color={t.primary}>{s.payerMode === 'single' ? 'Multiple people' : 'Single payer'}</T>
@@ -527,10 +591,10 @@ export default function ExpenseEditor() {
           )}
 
           {/* Split */}
-          <SectionHeader title="Split" />
+          <SectionHeader title={s.discount ? 'Share the discount' : 'Split'} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {(Object.keys(SPLIT_LABELS) as SplitType[]).map((st) => (
-              <Chip key={st} label={SPLIT_LABELS[st]} active={s.splitType === st} onPress={() => set({ splitType: st, values: {} })} />
+              <Chip key={st} label={SPLIT_LABELS[st]} active={s.splitType === st} onPress={() => set({ splitType: st, values: {}, offBills: [] })} />
             ))}
           </View>
 
@@ -554,7 +618,7 @@ export default function ExpenseEditor() {
                   <TextInput
                     accessibilityLabel={`${SPLIT_LABELS[s.splitType]} for ${nameOf(m.id)}`}
                     value={s.values[m.id] ?? ''}
-                    onChangeText={(v) => set({ values: { ...s.values, [m.id]: v } })}
+                    onChangeText={(v) => set({ values: { ...s.values, [m.id]: v }, offBills: [] })}
                     placeholder={{ exact: '0.00', percent: '0 %', shares: '1', adjustment: '+0', equal: '' }[s.splitType]}
                     placeholderTextColor={t.textMuted}
                     keyboardType={s.splitType === 'adjustment' ? 'numbers-and-punctuation' : 'decimal-pad'}
@@ -573,14 +637,14 @@ export default function ExpenseEditor() {
       <T color={problem ? t.owe : t.owed} style={{ marginTop: space.md }}>
         {problem ??
           (s.groupId
-            ? `✓ ${s.splitType === 'equal' && splitResult?.ok ? `Split equally · ${fmt(splitResult.value[0]?.amountMinor ?? 0)}/person` : 'Split adds up'}`
-            : '✓ Personal expense: only you, counted in your insights')}
+            ? `✓ ${s.splitType === 'equal' && splitResult?.ok ? `${s.discount ? 'Shared' : 'Split'} equally · ${fmt(splitResult.value[0]?.amountMinor ?? 0)}/person` : s.offBills.length ? 'Shared the way those bills were' : 'Split adds up'}`
+            : s.discount ? '✓ Personal refund: lowers your spending in Insights' : '✓ Personal expense: only you, counted in your insights')}
       </T>
 
       <ReceiptPicker value={receiptUri} onChange={setReceiptUri} expenseId={params.id} />
 
       <Button title={isEdit ? 'Save changes' : 'Save'} onPress={save} disabled={!!problem} style={{ marginTop: space.lg }} />
-      {depositLines && (
+      {depositLines && !s.discount && (
         <Card style={{ marginTop: space.lg }}>
           <T variant="h3">Was this a deposit?</T>
           <T variant="small" muted style={{ marginVertical: space.sm }}>
@@ -589,7 +653,7 @@ export default function ExpenseEditor() {
           <Button title="This was a deposit" variant="secondary" onPress={markDeposit} />
         </Card>
       )}
-      {isEdit && <Button title="Delete expense" variant="ghost" onPress={remove} style={{ marginTop: space.sm }} />}
+      {isEdit && <Button title={s.discount ? 'Delete discount' : 'Delete expense'} variant="ghost" onPress={remove} style={{ marginTop: space.sm }} />}
       {isEdit && savedGroupId ? <ExpenseComments expenseId={params.id!} groupId={savedGroupId} /> : null}
     </Screen>
   );

@@ -390,6 +390,31 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await openTab('Summary');
   await seen('Bo: total cost ₹7,770.00, paid ₹9,080.00');
 
+  step('Discount off two bills -> shared in proportion -> costs and total drop');
+  await openTab('Expenses');
+  await page.locator('text="Add a discount or refund" >> visible=true').first().click();
+  await page.getByLabel('Amount', { exact: true }).fill('1018');
+  await page.getByLabel('Discount on Train, ₹9,080.00').click();
+  await page.getByLabel('Discount on Gloves, hats, ₹1,100.00').click();
+  // 10% of 10,180: Bo and Cy had 2,770 of it, Di 2,270, me 2,370.
+  await page.getByText('✓ Shared the way those bills were').waitFor();
+  if ((await page.getByLabel('Description').inputValue()) !== 'Discount: Gloves, hats, Train') throw new Error('discount name: ' + (await page.getByLabel('Description').inputValue()));
+  await shot('37-discount-editor');
+  await page.getByText('✓ Shared the way those bills were').scrollIntoViewIfNeeded();
+  await shot('38-discount-split');
+  await page.getByText('Save', { exact: true }).last().click();
+  await page.locator('text=/You got back ₹1,018.00/ >> visible=true').first().waitFor();
+  await page.locator('text=/You got back ₹1,018.00/ >> visible=true').first().scrollIntoViewIfNeeded();
+  await shot('39-discount-timeline');
+  await openTab('Summary');
+  await seen('Bo: total cost ₹7,493.00, paid ₹9,080.00');
+  await seen('Di: total cost ₹2,043.00, paid ₹0.00');
+  await seen('You: total cost ₹2,133.00, paid ₹82.00');
+  await openTab('Expenses');
+  await page.locator('text="Discount: Gloves, hats, Train" >> visible=true').first().click();
+  await page.getByText('Edit discount').first().waitFor();
+  if ((await page.locator('[aria-label="Amount"] >> visible=true').first().inputValue()) !== '1018.00') throw new Error('discount should edit as a positive amount');
+
   await page.goto(`${BASE}/settings`);
   await page.getByText('Share logs').waitFor();
   await shot('33-settings-diagnostics');

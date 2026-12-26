@@ -247,7 +247,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
 
   type Line = {
     date: string;
-    type: 'expense' | 'settlement' | 'deposit';
+    type: 'expense' | 'discount' | 'settlement' | 'deposit';
     description: string;
     category: string;
     amountMinor: number;
@@ -263,7 +263,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
       const ps = [...(payers.get(e.id) ?? [])].sort((a, b) => (name.get(a.personId) ?? '').localeCompare(name.get(b.personId) ?? ''));
       return {
         date: e.date,
-        type: 'expense' as const,
+        type: e.amountMinor < 0 ? ('discount' as const) : ('expense' as const),
         description: e.description,
         category: e.category,
         amountMinor: e.amountMinor,

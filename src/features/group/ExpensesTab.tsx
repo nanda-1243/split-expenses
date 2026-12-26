@@ -116,6 +116,13 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
         onPress={() => router.push({ pathname: '/expense/new', params: { groupId } })}
         style={{ marginTop: space.md }}
       />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/expense/new', params: { groupId, discount: '1' } })}
+        style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: space.xs }}
+      >
+        <T color={t.primary}>Add a discount or refund</T>
+      </Pressable>
 
       {/* Search: opens the full search screen scoped to this group */}
       <Pressable
@@ -158,14 +165,14 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
             item.kind === 'expense' ? (
               <Row
                 key={item.e.id}
-                left={<T variant="h2">{item.e.categoryIcon}</T>}
+                left={<T variant="h2">{item.e.amountMinor < 0 ? '🏷️' : item.e.categoryIcon}</T>}
                 title={item.e.description}
-                subtitle={`${prettyDate(item.e.spentOn)} · ${item.e.payerIds.length > 1 ? `${item.e.payerIds.length} people` : name(item.e.payerIds[0])} paid ${formatMoney(item.e.amountMinor, item.e.currency)}`}
+                subtitle={`${prettyDate(item.e.spentOn)} · ${item.e.payerIds.length > 1 ? `${item.e.payerIds.length} people` : name(item.e.payerIds[0])} ${item.e.amountMinor < 0 ? 'got back' : 'paid'} ${formatMoney(Math.abs(item.e.amountMinor), item.e.currency)}`}
                 onPress={() => router.push({ pathname: '/expense/new', params: { id: item.e.id } })}
                 right={
                   <View style={{ alignItems: 'flex-end' }}>
                     <T variant="small" muted>
-                      {item.e.myNetMinor > 0 ? 'you lent' : item.e.myNetMinor < 0 ? 'you borrowed' : 'not involved'}
+                      {item.e.myNetMinor > 0 ? (item.e.amountMinor < 0 ? 'you get' : 'you lent') : item.e.myNetMinor < 0 ? (item.e.amountMinor < 0 ? 'you owe' : 'you borrowed') : 'not involved'}
                     </T>
                     {item.e.myNetMinor !== 0 && (
                       <T color={item.e.myNetMinor > 0 ? t.owed : t.owe} variant="h3">
