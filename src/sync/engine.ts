@@ -58,7 +58,7 @@ export class AccountMismatchError extends Error {
 }
 
 /** Apply order inside a page: referenced tables before referencing ones. */
-const APPLY_ORDER: SyncTable[] = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'activity_log'];
+const APPLY_ORDER: SyncTable[] = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'activity_log', 'messages'];
 const PLACEHOLDER_TS = '1970-01-01T00:00:00.000Z';
 /** Engine-private: `${userId}:${selfPersonId}` once sync_register succeeded for that pair. */
 export const REGISTERED_KEY = 'sync_registered';
@@ -239,6 +239,9 @@ export function createSyncEngine(opts: SyncEngineOptions) {
         break;
       case 'incomes':
         placeholderCategory(tx, v.categoryId as string, 'income');
+        break;
+      case 'messages':
+        placeholderPerson(tx, v.authorPersonId); // expense_id / group_id are soft references
         break;
     }
   }

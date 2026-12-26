@@ -16,7 +16,7 @@
  */
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { nowIso } from '../lib/dates';
-import { activityLog, drafts, expensePayers, expenseSplits, expenses, groupMembers, groups, incomes, people, recurringRules, settings, settlements } from '../db/schema';
+import { activityLog, drafts, expensePayers, expenseSplits, expenses, groupMembers, groups, incomes, messages, people, recurringRules, settings, settlements } from '../db/schema';
 import type { AppDB } from '../db/types';
 import type { DbOrTx } from '../db/repo/common';
 
@@ -107,6 +107,11 @@ export function remapPerson(db: AppDB | DbOrTx, oldId: string, newId: string): v
     tx.update(incomes).set({ createdBy: newId }).where(eq(incomes.createdBy, oldId)).run();
     tx.update(recurringRules).set({ createdBy: newId }).where(eq(recurringRules.createdBy, oldId)).run();
     tx.update(activityLog).set({ actorPersonId: newId }).where(eq(activityLog.actorPersonId, oldId)).run();
+    tx.update(messages).set({ authorPersonId: newId }).where(eq(messages.authorPersonId, oldId)).run();
+    const blocked = tx.select().from(settings).where(eq(settings.key, 'chat_blocked')).get();
+    if (blocked?.value.includes(oldId)) {
+      tx.update(settings).set({ value: blocked.value.split(oldId).join(newId) }).where(eq(settings.key, 'chat_blocked')).run();
+    }
 
     // Person ids embedded in JSON: recurring templates (payers/splits) and reminder drafts.
     for (const r of tx.select({ id: recurringRules.id, t: recurringRules.templateJson }).from(recurringRules).where(sql`instr(${recurringRules.templateJson}, ${oldId}) > 0`).all()) {

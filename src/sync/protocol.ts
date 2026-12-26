@@ -19,6 +19,7 @@ export const ROW_TABLES = [
   'rules',
   'budgets',
   'activity_log',
+  'messages',
 ] as const;
 export type RowTable = (typeof ROW_TABLES)[number];
 

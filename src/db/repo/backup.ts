@@ -37,6 +37,7 @@ export function exportBackup(db: AppDB) {
       .all()
       .map(({ rawText: _raw, ...d }) => d),
     activityLog: db.select().from(schema.activityLog).all(),
+    messages: db.select().from(schema.messages).all(),
   };
 }
 

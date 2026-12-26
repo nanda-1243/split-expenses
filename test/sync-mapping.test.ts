@@ -7,6 +7,7 @@ import { saveIncome } from '../src/db/repo/incomes';
 import { createRecurring } from '../src/db/repo/recurring';
 import { saveRule } from '../src/db/repo/rules';
 import { saveBudget } from '../src/db/repo/budgets';
+import { editMessage, sendMessage } from '../src/db/repo/messages';
 import { recordSettlement } from '../src/db/repo/settlements';
 import { expenses } from '../src/db/schema';
 import { RECEIPT_PREFIX, TABLES, fromWire, normalizeTs, toWire } from '../src/sync/mapping';
@@ -26,6 +27,8 @@ function populated() {
   saveIncome(db, { description: 'Salary', categoryId: 'inc_salary', amountMinor: 8_500_000, currency: 'INR', receivedOn: '2026-12-01' });
   saveRule(db, { pattern: 'swiggy|zomato', categoryId: 'cat_food', groupId: null, enabled: true } as never);
   saveBudget(db, { categoryId: 'cat_food', amountMinor: 500000 });
+  sendMessage(db, { groupId: g, body: 'Dinner at 8?' });
+  editMessage(db, sendMessage(db, { groupId: g, expenseId: null, body: 'Shack was 🔥' }), 'Shack was 🔥🔥'); // edited_at set
   createRecurring(db, {
     template: { kind: 'income', income: { description: 'Rent in', categoryId: 'inc_other', amountMinor: 100, currency: 'INR' } },
     mode: 'remind', freq: 'monthly', startsOn: '2026-12-01',

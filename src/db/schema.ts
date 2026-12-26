@@ -281,6 +281,25 @@ export const budgets = sqliteTable(
   (t) => [index('budgets_category_idx').on(t.categoryId)],
 );
 
+/**
+ * Group chat messages and per-expense comments (expense_id set). Synced to group members.
+ * expense_id is a soft reference (no FK): a comment can arrive before its expense on another
+ * phone. Soft delete clears the body; only the author may edit or delete (repo + server RLS).
+ */
+export const messages = sqliteTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id').notNull(),
+    expenseId: text('expense_id'),
+    authorPersonId: text('author_person_id').notNull(),
+    body: text('body').notNull(),
+    editedAt: text('edited_at'),
+    ...syncColumns,
+  },
+  (t) => [index('messages_group_created_idx').on(t.groupId, t.createdAt), index('messages_expense_created_idx').on(t.expenseId, t.createdAt)],
+);
+
 /** Append-only audit trail. Synced, never edited. */
 export const activityLog = sqliteTable(
   'activity_log',
@@ -348,3 +367,4 @@ export type Draft = typeof drafts.$inferSelect;
 export type Rule = typeof rules.$inferSelect;
 export type RecurringRule = typeof recurringRules.$inferSelect;
 export type Budget = typeof budgets.$inferSelect;
+export type Message = typeof messages.$inferSelect;

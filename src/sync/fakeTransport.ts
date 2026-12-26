@@ -35,6 +35,7 @@ const PERSON_COLS: Partial<Record<SyncTable, string[]>> = {
   incomes: ['created_by'],
   recurring_rules: ['created_by'],
   activity_log: ['actor_person_id'],
+  messages: ['author_person_id'],
 };
 
 class Rejected extends Error {}
@@ -93,6 +94,8 @@ export class FakeServer {
       case 'settlements':
       case 'activity_log':
         return this.canAccess(uid, r.group_id, r.owner_user_id);
+      case 'messages':
+        return this.isGroupMember(uid, String(r.group_id));
       default:
         return r.owner_user_id === uid; // incomes, rules, recurring_rules
     }
@@ -177,6 +180,10 @@ export class FakeServer {
             return this.isGroupMember(uid, String(r.group_id)) && (!cur || this.isGroupMember(uid, String(cur.group_id)));
           case 'settlements':
             return this.canAccess(uid, r.group_id, owner) && (!cur || this.canAccess(uid, cur.group_id, cur.owner_user_id));
+          case 'messages':
+            // Mirrors the server: members may post as one of their own people; only the author edits.
+            if (cur) return cur.owner_user_id === uid && cur.group_id === r.group_id && cur.author_person_id === r.author_person_id;
+            return this.isGroupMember(uid, String(r.group_id)) && this.myPersonIds(uid).has(String(r.author_person_id));
           default:
             return owner === uid;
         }
@@ -314,7 +321,7 @@ export class FakeServer {
       }
       if (touched) bump(e.expense);
     }
-    for (const t of ['settlements', 'groups', 'people', 'incomes', 'recurring_rules', 'activity_log'] as const) {
+    for (const t of ['settlements', 'groups', 'people', 'incomes', 'recurring_rules', 'activity_log', 'messages'] as const) {
       for (const r of this.rows[t].values()) {
         let touched = false;
         for (const c of PERSON_COLS[t] ?? []) {

@@ -14,6 +14,8 @@ import { expenses, groups, people } from '../../src/db/schema';
 import type { AppDB } from '../../src/db/types';
 import { createSyncEngine, pendingCount, type SyncEngineOptions } from '../../src/sync/engine';
 import { deleteBudget, listBudgets, saveBudget } from '../../src/db/repo/budgets';
+import { deleteMessage, editMessage, listExpenseComments, listGroupMessages, markRead, sendMessage, unreadCount } from '../../src/db/repo/messages';
+import { messages } from '../../src/db/schema';
 import type { SyncTransport } from '../../src/sync/protocol';
 import { makeDb } from '../helpers';
 
@@ -308,5 +310,53 @@ export function defineSyncScenarios(getBackend: () => Backend) {
     await a2.sync();
     expect(listBudgets(a2.db)).toEqual([]);
     expect(pendingCount(a2.db)).toBe(0);
+  });
+
+  it('chat: messages and expense comments reach every member, only the author edits, outsiders see nothing', async () => {
+    const backend = getBackend();
+    const { a, b, groupId, bob, ravi } = await sharedTrip(backend);
+    const villa = equalExpense(a, groupId, a.me(), [a.me(), bob, ravi], 90000, 'Villa');
+    // both phones write offline first
+    const m1 = sendMessage(a.db, { groupId, body: 'Landed in Goa' });
+    const c1 = sendMessage(a.db, { groupId, expenseId: villa, body: 'Includes the deposit' });
+    await a.sync();
+    await b.sync();
+    expect(unreadCount(b.db, groupId)).toBe(2);
+    const m2 = sendMessage(b.db, { groupId, body: 'On my way' });
+    expect(unreadCount(b.db, groupId)).toBe(0); // posting marks the chat read
+    await b.sync();
+    await a.sync();
+    const timeline = (d: Device) => listGroupMessages(d.db, groupId).map((m) => [m.id, m.authorPersonId, m.body, m.expenseId]);
+    expect(timeline(a).map((t) => t[0])).toEqual([m1, c1, m2]);
+    expect(timeline(b)).toEqual(timeline(a));
+    expect(listExpenseComments(b.db, villa).map((m) => [m.body, m.expenseDescription, m.mine])).toEqual([['Includes the deposit', 'Villa', false]]);
+    expect(unreadCount(a.db, groupId)).toBe(1);
+    markRead(a.db, groupId);
+    expect(unreadCount(a.db, groupId)).toBe(0);
+
+    // a tampered client edits someone else's message: the server refuses and the phone reverts
+    b.db.update(messages).set({ body: 'hacked', rev: 7, dirty: 1, updatedAt: '2027-01-01T00:00:00.000Z' }).where(eq(messages.id, m1)).run();
+    await b.sync();
+    await b.sync();
+    expect(listGroupMessages(b.db, groupId).find((m) => m.id === m1)!.body).toBe('Landed in Goa');
+
+    // the author edits, then deletes: both reach the other phone
+    editMessage(a.db, m1, 'Landed in Goa!');
+    await a.sync();
+    await b.sync();
+    const onB = listGroupMessages(b.db, groupId).find((m) => m.id === m1)!;
+    expect([onB.body, onB.editedAt !== null]).toEqual(['Landed in Goa!', true]);
+    deleteMessage(a.db, m1);
+    await a.sync();
+    await b.sync();
+    const gone = listGroupMessages(b.db, groupId).find((m) => m.id === m1)!;
+    expect([gone.deleted, gone.body]).toEqual([true, '']);
+    expect(b.db.select().from(messages).where(eq(messages.id, m1)).get()!.body).toBe('');
+    expect(pendingCount(a.db)).toBe(0);
+    expect(pendingCount(b.db)).toBe(0);
+
+    const c = device(backend, await backend.newUser());
+    await c.sync();
+    expect(c.db.select().from(messages).all()).toHaveLength(0);
   });
 }

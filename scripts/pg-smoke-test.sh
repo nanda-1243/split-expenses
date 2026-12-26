@@ -395,8 +395,8 @@ $PSQL -d "$DB" <<SQL
 create function pg_temp.check(ok boolean, what text) returns void language plpgsql as
   \$\$ begin if ok is not true then raise exception 'CHECK FAILED: %', what; end if; end \$\$;
 select pg_temp.check(public.sync_row_tables()
-  = array['people','groups','group_members','categories','recurring_rules','settlements','incomes','rules','budgets','activity_log'],
-  'sync_row_tables matches ROW_TABLES');
+  @> array['people','groups','group_members','categories','recurring_rules','settlements','incomes','rules','budgets','activity_log'],
+  'sync_row_tables includes budgets');
 set role authenticated;
 set request.jwt.claim.sub = '$A';
 select pg_temp.check(public.sync_push('{"rows":{"budgets":[
@@ -420,4 +420,90 @@ select pg_temp.check(public.sync_push('{"rows":{"budgets":[{"id":"99999999-0000-
 reset role;
 select pg_temp.check((select amount_minor = 500000 from budgets where id = '99999999-0000-7000-8000-000000000001'), 'A''s budget intact');
 select 'M3 CHECKS PASSED' as result;
+SQL
+
+
+# ---- M6: chat messages + reports. Group ...0002 has A (person ...01) and B (person ...03); C is outside.
+C=00000000-0000-0000-0000-0000000000c3
+$PSQL -d "$DB" <<SQL
+create function pg_temp.check(ok boolean, what text) returns void language plpgsql as
+  \$\$ begin if ok is not true then raise exception 'CHECK FAILED: %', what; end if; end \$\$;
+create function pg_temp.msg(id text, author text, body text, rev int, upd text, extra text default '') returns text language sql as
+  \$\$ select public.sync_push(format('{"rows":{"messages":[{"id":"%s","group_id":"22222222-0000-7000-8000-000000000002",
+       "author_person_id":"%s","body":%s,"rev":%s,"updated_at":"%s"%s}]},"expenses":[]}', id, author, to_jsonb(body)::text, rev, upd, extra)::jsonb)
+       -> 'results' -> 0 ->> 'status' \$\$;
+select pg_temp.check(public.sync_row_tables()
+  = array['people','groups','group_members','categories','recurring_rules','settlements','incomes','rules','budgets','activity_log','messages'],
+  'sync_row_tables matches ROW_TABLES');
+set role authenticated;
+
+set request.jwt.claim.sub = '$A';
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', 'Dinner was great', 1,
+  '2026-12-27T10:00:00Z', ',"created_at":"2026-12-27T10:00:00Z","expense_id":"44444444-0000-7000-8000-000000000002"') = 'applied', 'A posts a comment');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000003', 'I am B', 1, '2026-12-27T10:00:00Z') = 'rejected',
+  'A cannot post as B');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000003', '11111111-0000-7000-8000-000000000001', '   ', 1, '2026-12-27T10:00:00Z') = 'rejected',
+  'blank message rejected');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000004', '11111111-0000-7000-8000-000000000001', repeat('x', 2001), 1, '2026-12-27T10:00:00Z') = 'rejected',
+  'over-long message rejected');
+select pg_temp.check((select owner_user_id = '$A' from messages where id = 'aaaaaaaa-0000-7000-8000-000000000001'), 'message owner comes from auth');
+
+set request.jwt.claim.sub = '$B';
+select pg_temp.check(public.sync_pull(0)->'changes' @> '[{"table":"messages","row":{"id":"aaaaaaaa-0000-7000-8000-000000000001","body":"Dinner was great"}}]',
+  'B (a member) pulls A''s message');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', 'edited by B', 5, '2026-12-28T10:00:00Z') = 'rejected',
+  'B cannot edit A''s message');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-0000000000b1', '11111111-0000-7000-8000-000000000003', 'Count me in', 1, '2026-12-27T11:00:00Z') = 'applied',
+  'B posts as their own person');
+-- the client never asks for the inserted row back (return=minimal), like supabase-js insert()
+insert into message_reports (message_id, group_id, reason) values ('aaaaaaaa-0000-7000-8000-000000000001', '22222222-0000-7000-8000-000000000002', 'spam');
+select pg_temp.check((select count(*) from message_reports) = 0, 'reporters cannot read reports');
+do \$\$ begin
+  insert into message_reports (message_id, group_id, reason, reporter_user_id)
+    values ('aaaaaaaa-0000-7000-8000-0000000000b1', '22222222-0000-7000-8000-000000000002', 'spam', '$A');
+  raise exception 'report filed in someone else''s name';
+exception when insufficient_privilege then null; end \$\$;
+
+set request.jwt.claim.sub = '$C';
+select pg_temp.check(not (public.sync_pull(0)->'changes' @> '[{"table":"messages"}]'), 'C (not a member) sees no messages');
+select public.sync_register('{"id":"cccccccc-0000-7000-8000-0000000000c1","display_name":"Cee"}') is not null as c_registered;
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-0000000000c1', 'cccccccc-0000-7000-8000-0000000000c1', 'let me in', 1, '2026-12-27T10:00:00Z') = 'rejected',
+  'C cannot post into a group they are not in');
+do \$\$ begin
+  insert into message_reports (message_id, group_id, reason) values ('aaaaaaaa-0000-7000-8000-000000000001', '22222222-0000-7000-8000-000000000002', 'abuse');
+  raise exception 'non-member filed a report';
+exception when insufficient_privilege then null; end \$\$;
+
+set request.jwt.claim.sub = '$A';
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', 'Dinner was GREAT', 2, '2026-12-27T12:00:00Z',
+  ',"edited_at":"2026-12-27T12:00:00Z"') = 'applied', 'author edits');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', 'stale', 1, '2026-12-27T11:00:00Z') = 'stale',
+  'older edit is stale');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-0000000000b1', '11111111-0000-7000-8000-000000000003', '', 9, '2026-12-29T10:00:00Z',
+  ',"deleted_at":"2026-12-29T10:00:00Z"') = 'rejected', 'A cannot delete B''s message');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', 'still here', 3, '2026-12-27T13:00:00Z',
+  ',"deleted_at":"2026-12-27T13:00:00Z"') = 'rejected', 'a deleted message must have an empty body');
+select pg_temp.check(public.sync_push('{"rows":{"messages":[{"id":"aaaaaaaa-0000-7000-8000-000000000001","group_id":"22222222-0000-7000-8000-000000000001",
+  "author_person_id":"11111111-0000-7000-8000-000000000001","body":"moved","rev":3,"updated_at":"2026-12-27T13:00:00Z"}]},"expenses":[]}')
+  -> 'results' -> 0 ->> 'status' = 'rejected', 'a message cannot move group');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', '', 3, '2026-12-27T13:00:00Z',
+  ',"deleted_at":"2026-12-27T13:00:00Z"') = 'applied', 'author deletes (soft, body cleared)');
+select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '11111111-0000-7000-8000-000000000001', 'back', 4, '2026-12-27T14:00:00Z',
+  ',"deleted_at":null') = 'rejected', 'a deleted message cannot be restored');
+do \$\$ begin
+  delete from messages where id = 'aaaaaaaa-0000-7000-8000-0000000000b1';
+  if found then raise exception 'hard delete allowed'; end if;
+end \$\$;
+
+reset role;
+select pg_temp.check((select body = '' and deleted_at is not null from messages where id = 'aaaaaaaa-0000-7000-8000-000000000001'), 'deleted body is gone server-side');
+select pg_temp.check((select count(*) = 1 from message_reports), 'one report stored');
+select pg_temp.check((select count(*) = 2 from messages), 'only the valid messages exist');
+-- An identity merge repoints messages (alias trigger used by claim_invite).
+insert into messages (id, group_id, author_person_id, body, owner_user_id)
+  values ('aaaaaaaa-0000-7000-8000-0000000000e1', '22222222-0000-7000-8000-000000000002', 'bbbbbbbb-0000-7000-8000-000000000001', 'old me', '$B');
+update person_aliases set new_id = new_id where old_id = 'bbbbbbbb-0000-7000-8000-000000000001';
+select pg_temp.check((select author_person_id = '11111111-0000-7000-8000-000000000003' and rev = 2 from messages where id = 'aaaaaaaa-0000-7000-8000-0000000000e1'),
+  'merged identity takes its messages');
+select 'M6 CHECKS PASSED' as result;
 SQL

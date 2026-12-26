@@ -43,6 +43,13 @@
       "when": 1797559926893,
       "tag": "0005_m3_balance_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798300682692,
+      "tag": "0006_m6_messages",
+      "breakpoints": true
     }
   ]
 }
