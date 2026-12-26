@@ -3,6 +3,8 @@ import { hapticTap } from '../../lib/haptics';
 import { Pressable, Text, View } from 'react-native';
 import { useTheme } from '../../ui/theme';
 import { useNotificationRouting } from '../../features/notifications/routing';
+import { totalUnread } from '../../db/repo/messages';
+import { useDbQuery } from '../../hooks/useDbQuery';
 
 const icon = (glyph: string) =>
   function TabIcon({ focused }: { focused: boolean }) {
@@ -14,6 +16,7 @@ export default function TabsLayout() {
   // unlocked), so a notification tapped on a cold start can navigate safely.
   useNotificationRouting();
   const t = useTheme();
+  const unread = useDbQuery((db) => totalUnread(db));
   return (
     <Tabs
       screenOptions={{
@@ -24,7 +27,10 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="groups" options={{ title: 'Groups', tabBarIcon: icon('👥') }} />
+      <Tabs.Screen
+        name="groups"
+        options={{ title: 'Groups', tabBarIcon: icon('👥'), tabBarBadge: unread ? (unread > 99 ? '99+' : unread) : undefined, tabBarBadgeStyle: { backgroundColor: t.primary, color: t.primaryText } }}
+      />
       <Tabs.Screen
         name="add"
         options={{

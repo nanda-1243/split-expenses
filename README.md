@@ -22,6 +22,8 @@ npm run verify           # typecheck + lint + ~200 unit/integration tests
 
 **M2 / M3:** optional sync and shared groups (Supabase), invites, receipts · 30+ currencies with ECB rates · budgets · custom-range insights, category-by-month bars, PDF statements · categories learned from your history · local notifications (bills, budgets, nudges) · fast at 50k expenses.
 
+**M5 / M6:** Google Play build with bank-SMS and payment-notification capture, Share to Hisaab · group chat and comments on expenses (with sync), with report and block.
+
 **M1.5 (Splitkaro parity, everything free):** incomes and money flow · Bills tab (paste bank SMS → drafts, recurring bills/income, auto-categorize rules) · group tabs with Remind, day-wise and A/B/C/D summaries, trip checklist, member management and CSV export · global Balances · Insights with donut, daily bars, 6-month trend, comparisons and forecast · natural-language search · custom categories.
 
 ## Turn on sync (optional)
@@ -91,3 +93,5 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 6. [Splitkaro parity plan](docs/06-parity-plan.md)
 7. [Sync protocol (M2)](docs/07-sync-protocol.md)
 8. [Android builds & Google Play release](docs/08-android-release.md)
+9. [Direct capture: SMS, notifications, share](docs/09-data-capture.md)
+10. [Group chat & expense comments](docs/10-chat.md) · [chat rules](docs/chat-rules.md)

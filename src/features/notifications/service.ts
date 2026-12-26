@@ -15,8 +15,10 @@ import { anyEnabled, fingerprint, localIsoDate, NOTIFICATION_ID_PREFIX, planNoti
 import { collectPlanState, loadPrefs, markBudgetAlertsFired } from './state';
 import { autocapturePermissionGranted } from '../autocapture/native';
 import { hasSmsPermission } from '../smscapture/native';
+import { collectMessageNotices, getActiveChat } from '../chat/notify';
 
 export const CHANNEL_ID = 'reminders';
+export const MESSAGES_CHANNEL_ID = 'messages';
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
@@ -29,6 +31,36 @@ async function ensureChannel(): Promise<void> {
     description: 'Bills due, settle-up nudges, weekly summary and budget alerts',
     importance: AndroidImportance.DEFAULT,
   });
+}
+
+async function ensureMessagesChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(MESSAGES_CHANNEL_ID, {
+    name: 'Group messages',
+    description: 'New chat messages and expense comments from your groups',
+    importance: AndroidImportance.DEFAULT,
+  });
+}
+
+/**
+ * Raise "New message in <group>" for what the last sync brought in (see features/chat/notify.ts).
+ * One notification per group, replaced (same identifier) when more arrive.
+ */
+export async function postMessageNotifications(): Promise<number> {
+  if (!isSupported() || !isDbReady()) return 0;
+  const { db } = getDb();
+  if ((await getPermission()) !== 'granted') return 0;
+  const notices = collectMessageNotices(db, loadPrefs(db), new Date(), getActiveChat());
+  if (!notices.length) return 0;
+  await ensureMessagesChannel();
+  for (const n of notices) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: `chat:${n.groupId}`,
+      content: { title: n.title, body: n.body, data: { url: n.url } },
+      trigger: Platform.OS === 'android' ? { channelId: MESSAGES_CHANNEL_ID } : null,
+    });
+  }
+  return notices.length;
 }
 
 export async function getPermission(): Promise<PermissionState> {
@@ -178,7 +210,10 @@ export function startNotificationAutoSync(debounceMs = 1500): () => void {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
-      if (isDbReady()) void syncScheduledNotifications();
+      if (isDbReady()) {
+        void syncScheduledNotifications();
+        void postMessageNotifications();
+      }
     }, debounceMs);
   });
   return () => {

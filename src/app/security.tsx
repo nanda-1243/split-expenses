@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, Switch, View } from 'react-native';
 import { getDb } from '../db/client';
+import { blockedPeople, unblockPerson } from '../db/repo/messages';
+import { useDbQuery } from '../hooks/useDbQuery';
 import { authenticate, checkLockAvailability } from '../features/lock/device';
 import { LOCK_TIMEOUTS, LOCK_TIMEOUT_LABELS, unlockAction, withLockEnabled, type LockAvailability } from '../features/lock/logic';
 import { setLockNotice, setLockPrefs, useLockNotice, useLockPrefs } from '../features/lock/store';
@@ -33,6 +35,7 @@ export default function SecurityScreen() {
   const prefs = useLockPrefs();
   const notice = useLockNotice();
   const auth = useAuth();
+  const blocked = useDbQuery((db) => blockedPeople(db));
   const [availability, setAvailability] = useState<LockAvailability | null>(null);
   const [lockError, setLockError] = useState<string | null>(null);
   const [eraseText, setEraseText] = useState('');
@@ -158,6 +161,30 @@ export default function SecurityScreen() {
         </T>
         <T muted variant="small">
           Bank SMS you paste stays on this phone: the raw text is never synced or exported.
+        </T>
+        <T muted variant="small">
+          Group chat messages and expense comments sync to the members of that group, like its expenses. A deleted message is removed from everyone’s phone on their next sync.
+        </T>
+      </Card>
+
+      <SectionHeader title="Blocked people" />
+      <Card style={{ gap: space.sm }}>
+        {blocked.length === 0 ? (
+          <T muted variant="small">
+            Nobody. Block someone from a chat message to hide their messages and comments on this phone.
+          </T>
+        ) : (
+          blocked.map((b) => (
+            <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md }}>
+              <T style={{ flex: 1 }} numberOfLines={1}>
+                {b.name}
+              </T>
+              <Chip label="Unblock" onPress={() => unblockPerson(getDb().db, b.id)} accessibilityLabel={`Unblock ${b.name}`} />
+            </View>
+          ))
+        )}
+        <T muted variant="small">
+          Blocking only changes what you see. They aren’t told, and shared expenses and balances are unchanged.
         </T>
       </Card>
 

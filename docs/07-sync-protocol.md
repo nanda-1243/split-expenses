@@ -13,7 +13,8 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 | people, groups, group_members, settlements, activity_log | shared with group members (RLS `can_access` / `is_group_member`) | row |
 | expenses (+ expense_payers, expense_splits) | shared with group members, or owner-only when personal | **aggregate doc**: children replaced wholesale |
 | categories | system rows are seeded identically on both sides; custom rows are owner-only, plus read access when a shared expense uses them | row |
-| incomes, rules, recurring_rules | owner only | row |
+| messages (group chat + expense comments) | group members read; only the author edits/deletes (RLS + `tg_guard_message`); see [10-chat.md](10-chat.md) | row |
+| incomes, rules, recurring_rules, budgets | owner only | row |
 | drafts, settings, fx_rates | **never** (raw SMS text never leaves the phone) | n/a |
 
 ## Push

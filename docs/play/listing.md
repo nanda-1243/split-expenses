@@ -22,6 +22,7 @@ SPLIT WITH FRIENDS
 • Settle by UPI in one tap, or record cash
 • Friendly reminders with a UPI link, sent through any chat app
 • Trip summary: day-wise spend, category totals and a clear statement per person
+• Group chat and comments on any expense, with report and block (needs sync)
 
 TRACK YOUR OWN MONEY
 • Personal expenses and income side by side

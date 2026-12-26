@@ -90,5 +90,18 @@ Remaining (owner tasks, see `NEXT_STEPS.md` while it exists, then docs/08): uplo
 
 **Later (deliberately deferred):** bank statement import. SMS + notification capture cover day-to-day use; a statement importer only adds history older than the 90-day SMS backfill and SMS that were deleted or never sent. When it's built, start with **password-protected PDF** (what bank apps and e-mailed statements provide), then Excel/CSV from net banking.
 
+## ✅ M6 — Group chat & expense comments
+
+Details: [10-chat.md](10-chat.md).
+
+| Area | Delivered |
+|---|---|
+| Chat | Chat tab per group (paginated, day separators, edit/delete your own), comments on any group expense, unread chip + Groups tab badge, "local only" banner until someone can receive |
+| Sync | `messages` row table on the existing protocol (offline queue, LWW), RLS member-read / author-write, identity merge repoints authors, optional Supabase Realtime nudge while a chat is open |
+| Moderation | One-time chat rules, report (server `message_reports`, developer-only) and block (local, reversible), per Play's user-generated-content policy |
+| Notifications | Local "New message in <group>" after a sync (Group messages toggle, quiet hours, deep link) |
+
+**Follow-up:** push notifications through FCM (Edge Function plus device tokens; plan in 10-chat.md). Until then, messages arrive when the app syncs.
+
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

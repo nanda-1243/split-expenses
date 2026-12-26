@@ -13,6 +13,7 @@ Everything you enter is stored **only in a database on your phone**:
 - groups and the people in them (names, and optionally phone, email or UPI ID that *you* type);
 - settle-ups and balances;
 - categories, budgets, recurring bills, rules and receipt photos;
+- group chat messages and expense comments, plus who you've blocked and what you've reported;
 - your app settings.
 
 Hisaab has no account by default and no server of its own for this data.
@@ -47,11 +48,14 @@ Only in these cases, and only when you use the feature:
 | Feature | What is sent | To whom |
 |---|---|---|
 | **Exchange rates.** Used when you record an amount in another currency. | The currency codes and the date. No amounts, names or personal data. | `api.frankfurter.app`, a free public service run on data published by the European Central Bank |
-| **Sync & shared groups.** Off unless you sign in under *Account & sync*. | Your email address, used for sign-in. Then your groups, people, expenses, settle-ups, categories, incomes, rules, recurring bills, budgets, activity history and receipt photos. Group data is visible to members of that group. Raw notification and SMS text is **never** synced. | The Supabase project that runs that build's sync service. Data is encrypted in transit (HTTPS). |
+| **Sync & shared groups.** Off unless you sign in under *Account & sync*. | Your email address, used for sign-in. Then your groups, people, expenses, settle-ups, categories, incomes, rules, recurring bills, budgets, activity history, receipt photos and group chat messages. Group data, including chat messages and expense comments, is visible to members of that group. A deleted message keeps no text on the server. While a chat is open, the app keeps a live connection to the same service to hear about new messages. Raw notification and SMS text is **never** synced. | The Supabase project that runs that build's sync service. Data is encrypted in transit (HTTPS). |
+| **Reporting a chat message.** Only when you tap *Report*, and only with sync on. | The message id, its group, your account id, the reason and any note you add | The Hisaab developer, through the same Supabase project. Other members can't see reports. |
 | **Sharing and exporting.** Exports, statements, reminders and logs. | Whatever you choose to share | Whoever you share it with, through Android's share sheet |
 | **Email or UPI apps you open from Hisaab** (e.g. *Pay via UPI*). | The payee, amount and note you see before confirming | The app you pick |
 
 Hisaab includes **no** advertising, analytics or crash-reporting SDKs.
+
+Chat follows the [chat rules](chat-rules.md). Blocking someone only hides their messages on your phone, and nothing is sent to anyone.
 
 ## 5. Crash and diagnostic logs
 

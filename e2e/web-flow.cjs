@@ -167,6 +167,45 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.getByText('This group still has open balances', { exact: false }).waitFor();
   await shot('13-group-settings');
 
+  step('group Chat tab: local-only banner, rules once, send, edit, comment on an expense, delete');
+  await tab('Chat');
+  await page.getByText('Chat reaches your friends once sync is on', { exact: false }).waitFor();
+  await page.getByText('No messages yet').waitFor();
+  await page.getByTestId('chat-input').fill('Villa deposit is refundable');
+  await page.getByTestId('chat-send').click();
+  await page.getByTestId('chat-rules').waitFor(); // first message from this phone: rules first
+  await page.getByText('Agree and send').click();
+  await page.getByText('Villa deposit is refundable').waitFor();
+  await page.getByTestId('chat-input').fill('Second message');
+  await page.getByTestId('chat-send').click(); // no rules the second time
+  await page.getByText('Second message').waitFor();
+  await page.getByText('Villa deposit is refundable').click();
+  await page.getByTestId('message-edit').click();
+  await page.getByText('Editing your message').waitFor();
+  await page.getByTestId('chat-input').fill('Villa deposit (₹2,000) is refundable');
+  await page.getByTestId('chat-send').click();
+  await page.getByText('Villa deposit (₹2,000) is refundable').waitFor();
+  await page.getByText(/edited/).first().waitFor();
+  await shot('13b-group-chat');
+
+  await tab('Expenses');
+  await page.locator('text="Villa stay" >> visible=true').first().click();
+  await page.getByTestId('expense-comments').waitFor();
+  await page.getByText('Add a comment').click();
+  await page.getByTestId('chat-attached-expense').waitFor();
+  await page.getByText('Commenting on Villa stay').waitFor();
+  await page.getByTestId('chat-input').fill('Includes the cleaning fee');
+  await page.getByTestId('chat-send').click();
+  await page.getByText('💬 Villa stay').waitFor(); // comment shows in the timeline with its expense
+  await page.getByText('Second message').click();
+  await page.getByTestId('message-delete').click(); // confirm() is auto-accepted
+  await page.getByText('Message deleted').waitFor();
+  await shot('13c-chat-comment-delete');
+  await page.goBack();
+  await page.getByText('Comments (1)').waitFor();
+  await page.getByText('Includes the cleaning fee').waitFor();
+  await shot('13d-expense-comments');
+
   step('Bills: paste bank SMS (2 txns + OTP) -> drafts -> add one as expense');
   const d = new Date();
   const smsDate = [d.getDate(), d.getMonth() + 1, d.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('/');

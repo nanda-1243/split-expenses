@@ -154,6 +154,12 @@ export default function NotificationsScreen() {
           value={prefs.budgets}
           onChange={(v) => void apply({ ...prefs, budgets: v }, v)}
         />
+        <ToggleRow
+          title="Group messages"
+          subtitle="When a sync brings new chat messages or expense comments from your friends. Hisaab has no push server, so these arrive when the app syncs."
+          value={prefs.messages}
+          onChange={(v) => void apply({ ...prefs, messages: v }, v)}
+        />
       </Card>
 
       <SectionHeader title="Nudges & summaries" />

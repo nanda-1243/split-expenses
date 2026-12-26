@@ -15,6 +15,7 @@
  */
 import { hapticSuccess } from '../../lib/haptics';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { ExpenseComments } from '../../features/chat/ExpenseComments';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { getDb } from '../../db/client';
@@ -359,6 +360,8 @@ export default function ExpenseEditor() {
   const yesterday = yesterdayIso();
   // Repeat applies to new entries only; an entry from a recurring reminder already has its rule.
   const canRepeat = !isEdit && !fromRecurringDraft;
+  // Comments belong to the group the expense is saved in (not an unsaved change in the form).
+  const savedGroupId = useDbQuery((db) => (params.id ? (getExpense(db, params.id)?.groupId ?? null) : null), [params.id]);
   const nextRepeat = s.repeat !== 'never' ? nextOccurrence({ startsOn: s.spentOn, freq: s.repeat }, s.spentOn) : null;
 
   return (
@@ -559,6 +562,7 @@ export default function ExpenseEditor() {
 
       <Button title={isEdit ? 'Save changes' : 'Save'} onPress={save} disabled={!!problem} style={{ marginTop: space.lg }} />
       {isEdit && <Button title="Delete expense" variant="ghost" onPress={remove} style={{ marginTop: space.sm }} />}
+      {isEdit && savedGroupId ? <ExpenseComments expenseId={params.id!} groupId={savedGroupId} /> : null}
     </Screen>
   );
 }

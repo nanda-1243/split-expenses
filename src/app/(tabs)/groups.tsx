@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { listGroups, membersByGroup } from '../../db/repo/groups';
+import { unreadByGroup } from '../../db/repo/messages';
 import { groupListPreview, type GroupPreview, type PreviewLine } from '../../db/repo/ledger';
 import { peopleById } from '../../db/repo/people';
 import type { Group, GroupType } from '../../db/schema';
@@ -33,6 +34,7 @@ export default function Groups() {
       groups,
       members: membersByGroup(db, groups.map((g) => g.id)),
       previews: groupListPreview(db, me),
+      unread: unreadByGroup(db),
       names: new Map([...people].map(([id, p]) => [id, id === me ? 'You' : p.displayName])),
     };
   });
@@ -73,7 +75,7 @@ export default function Groups() {
       <Pressable
         key={g.id}
         accessibilityRole="button"
-        onPress={() => router.push(`/group/${g.id}`)}
+        onPress={() => router.push(data.unread.get(g.id) ? `/group/${g.id}?tab=chat` : `/group/${g.id}`)}
         style={({ pressed }) => ({
           backgroundColor: t.card,
           borderRadius: radius.lg,
@@ -92,9 +94,22 @@ export default function Groups() {
             <T variant="h3" numberOfLines={1}>
               {g.name}
             </T>
-            <T variant="small" muted>
-              {g.type === 'direct' ? '1:1' : `${memberCount} ${memberCount === 1 ? 'person' : 'people'}`}
-            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <T variant="small" muted>
+                {g.type === 'direct' ? '1:1' : `${memberCount} ${memberCount === 1 ? 'person' : 'people'}`}
+              </T>
+              {data.unread.get(g.id) ? (
+                // A label, not a button: the whole card is already the button (no nested controls).
+                <View
+                  accessibilityLabel={`${data.unread.get(g.id)} unread ${data.unread.get(g.id) === 1 ? 'message' : 'messages'}`}
+                  style={{ backgroundColor: t.primary, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 1 }}
+                >
+                  <T variant="caption" color={t.primaryText} style={{ fontWeight: '700' }}>
+                    💬 {data.unread.get(g.id)}
+                  </T>
+                </View>
+              ) : null}
+            </View>
           </View>
           {myNet.length === 0 ? (
             <T color={t.settled}>{p && !p.settled ? 'you’re settled' : 'settled up'}</T>

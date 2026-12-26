@@ -74,10 +74,10 @@ Play Console → *Create app*:
 ## 6. App content (Policy → App content), required before testers outside internal
 
 - [ ] **Privacy policy URL:** `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`.
-  - [x] Contact email filled in `docs/privacy-policy.md` and `docs/play/listing.md`.
+  - [x] Contact email filled in `docs/privacy-policy.md`, `docs/play/listing.md`, `docs/chat-rules.md` and `src/features/chat/contact.ts` (`DEVELOPER_CONTACT`, used by *Report message → Email the developer*).
 - [ ] **Ads:** No.
 - [ ] **App access:** all functionality is available without special access (no login needed).
-- [ ] **Content rating:** questionnaire → category *Utility / productivity*, every answer "No" → rating *Everyone / 3+*.
+- [ ] **Content rating:** questionnaire → category *Utility / productivity*. Answer **Yes** to "users can interact or exchange content" (group chat between invited members); every other answer "No". Expect *Everyone / 3+* with the *Users Interact* notice.
 - [ ] **Target audience:** 18+.
 - [ ] **Data safety:** answer exactly as in `docs/play/data-safety.md`.
 - [ ] **Financial features:** declare *personal finance: budgeting / expense tracking*; no loans, no payments processed by the app.
@@ -116,6 +116,7 @@ Full steps: `docs/08-android-release.md` → *Play service account*.
 - [ ] Follow README → *Turn on sync*: create a free Supabase project, apply `supabase/migrations`, enable email OTP, then add
       `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` as GitHub **secrets** and expose them to the build steps
       in `android-apk.yml` (`env:`). Without them the app runs fully offline.
+- [ ] Group chat needs sync too: friends must join each group from an invite. In Supabase, check that **Database → Publications → supabase_realtime** includes `messages` (the migration adds it when the publication exists), so open chats update live. Review reports under **Table editor → message_reports** (see `docs/10-chat.md`, *Moderation*).
 
 ## 11. Production
 
