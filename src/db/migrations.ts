@@ -78,4 +78,8 @@ export const migrations: Migration[] = [
       "CREATE INDEX `messages_group_created_idx` ON `messages` (`group_id`,`created_at`);",
       "CREATE INDEX `messages_expense_created_idx` ON `messages` (`expense_id`,`created_at`);"
   ] },
+  { version: 8, name: "0007_m7_deposits.sql", statements: [
+      "ALTER TABLE `settlements` ADD `kind` text DEFAULT 'settle_up' NOT NULL;",
+      "ALTER TABLE `settlements` ADD `source_expense_id` text;"
+  ] },
 ];

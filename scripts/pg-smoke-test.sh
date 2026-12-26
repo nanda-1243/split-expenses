@@ -506,4 +506,19 @@ update person_aliases set new_id = new_id where old_id = 'bbbbbbbb-0000-7000-800
 select pg_temp.check((select author_person_id = '11111111-0000-7000-8000-000000000003' and rev = 2 from messages where id = 'aaaaaaaa-0000-7000-8000-0000000000e1'),
   'merged identity takes its messages');
 select 'M6 CHECKS PASSED' as result;
+
+-- ---------- M7: deposits ----------
+set role authenticated;
+set request.jwt.claim.sub = '$A';
+create function pg_temp.dep(p_id text, p_extra text) returns text language sql as \$\$
+  select public.sync_push(('{"expenses":[],"rows":{"settlements":[{"id":"' || p_id || '","group_id":"22222222-0000-7000-8000-000000000001",
+    "from_person_id":"11111111-0000-7000-8000-000000000003","to_person_id":"11111111-0000-7000-8000-000000000001","amount_minor":500000,
+    "currency":"INR","settled_on":"2026-12-25","method":"other","rev":1,"updated_at":"2026-12-28T10:00:00Z"' || p_extra || '}]}}')::jsonb) -> 'results' -> 0 ->> 'status'
+\$\$;
+select pg_temp.check(pg_temp.dep('dddddddd-0000-8000-8000-000000000001', ',"kind":"deposit","source_expense_id":"dddddddd-0000-7000-8000-0000000000e1"') = 'applied', 'deposit syncs');
+select pg_temp.check(pg_temp.dep('dddddddd-0000-8000-8000-000000000002', '') = 'applied', 'an older app without kind still syncs');
+select pg_temp.check(pg_temp.dep('dddddddd-0000-8000-8000-000000000003', ',"kind":"gift"') = 'rejected', 'unknown kind is rejected');
+select pg_temp.check((select string_agg(kind, ',' order by id) from settlements where id::text like 'dddddddd%') = 'deposit,settle_up', 'kinds stored');
+reset role;
+select 'M7 CHECKS PASSED' as result;
 SQL

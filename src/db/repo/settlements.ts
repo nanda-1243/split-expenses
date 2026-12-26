@@ -3,7 +3,7 @@ import { formatMoney } from '../../domain/money';
 import { nowIso, todayIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
 import { emitChange } from '../events';
-import { people, settlements, SETTLEMENT_METHODS } from '../schema';
+import { people, settlements, SETTLEMENT_KINDS, SETTLEMENT_METHODS } from '../schema';
 import type { AppDB } from '../types';
 import { getSelfPersonId, logActivity } from './common';
 import { resolveFxFactor } from './fx';
@@ -18,6 +18,8 @@ export interface SettlementInput {
   settledOn?: string;
   externalRef?: string | null;
   note?: string | null;
+  /** Default 'settle_up'. A 'deposit' is money handed over up front; neither is ever spending. */
+  kind?: (typeof SETTLEMENT_KINDS)[number];
   /**
    * fx_rate_to_base snapshot (base minor per currency minor). Omit: 1 for the base currency, else
    * the cached/last known rate, else 1. The settle screen always passes it for foreign debts.
@@ -55,6 +57,7 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
         fxRateToBase,
         externalRef: input.externalRef ?? null,
         note: input.note ?? null,
+        kind: input.kind ?? 'settle_up',
         createdBy: me,
       })
       .run();
@@ -64,7 +67,7 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
       groupId: input.groupId,
       action: 'create',
       actorPersonId: me,
-      summary: `${name(input.fromPersonId)} paid ${name(input.toPersonId)} ${formatMoney(input.amountMinor, input.currency)}${input.method === 'upi' ? ' via UPI' : ''}`,
+      summary: `${name(input.fromPersonId)} paid ${name(input.toPersonId)} ${formatMoney(input.amountMinor, input.currency)}${input.kind === 'deposit' ? ' as a deposit' : input.method === 'upi' ? ' via UPI' : ''}`,
       after: input,
     });
   });

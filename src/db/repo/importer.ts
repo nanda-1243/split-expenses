@@ -6,18 +6,19 @@
  * - Groups are matched by name among live, non-direct groups; missing ones are created as trips.
  * - Duplicates are skipped, never merged: a row identical to another row of the file, or to a
  *   live expense already in that group (same date, description, amount, payers and split), is
- *   counted and left out. Importing the same file twice therefore adds nothing the second time.
+ *   counted and left out. An expense since marked as a deposit still counts as already there. Importing the same file twice therefore adds nothing the second time.
  */
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { guessCategory } from '../../domain/categorize';
-import { expenseKey, normalizeName, type ImportParse, type ImportRow } from '../../domain/importCsv';
+import { expenseKey, normalizeName, personKey, type ImportParse, type ImportRow } from '../../domain/importCsv';
 import { computeSplits } from '../../domain/splits';
 import { listCategories } from './categories';
 import { getSelfPersonId } from './common';
 import { saveExpense } from './expenses';
 import { addMembers, createGroup, listGroupMembers } from './groups';
 import { DEFAULT_CATEGORY_ID } from '../seed';
-import { expensePayers, expenseSplits, expenses, groups, people } from '../schema';
+import { recordSettlement } from './settlements';
+import { expensePayers, expenseSplits, expenses, groups, people, settlements } from '../schema';
 import type { AppDB } from '../types';
 
 export interface ImportPlanRow {
@@ -77,7 +78,6 @@ function existingKeys(db: AppDB, groupId: string, groupName: string, meId: strin
     .from(expenses)
     .where(and(eq(expenses.groupId, groupId), isNull(expenses.deletedAt)))
     .all();
-  if (!exp.length) return new Set();
   const ids = exp.map((e) => e.id);
   const names = new Map(db.select({ id: people.id, n: people.displayName }).from(people).all().map((p) => [p.id, p.id === meId ? meName : p.n]));
   const pay = new Map<string, { name: string; amountMinor: number }[]>();
@@ -89,11 +89,37 @@ function existingKeys(db: AppDB, groupId: string, groupName: string, meId: strin
     for (const s of db.select().from(expenseSplits).where(inArray(expenseSplits.expenseId, chunk)).all())
       (spl.get(s.expenseId) ?? spl.set(s.expenseId, []).get(s.expenseId)!).push({ name: names.get(s.personId) ?? s.personId, amountMinor: s.amountMinor });
   }
-  return new Set(
+  const keys = new Set(
     exp.map((e) =>
       expenseKey({ group: groupName, date: e.spentOn, description: e.description, amountMinor: e.amountMinor, currency: e.currency, payers: pay.get(e.id) ?? [], split: spl.get(e.id) ?? [] }),
     ),
   );
+  // Deposits, keyed like the expense they were (or would have been) entered as.
+  const deposits = new Map<string, (typeof settlements.$inferSelect)[]>();
+  for (const s of db
+    .select()
+    .from(settlements)
+    .where(and(eq(settlements.groupId, groupId), eq(settlements.kind, 'deposit'), isNull(settlements.deletedAt)))
+    .all())
+    (deposits.get(s.sourceExpenseId ?? s.id) ?? deposits.set(s.sourceExpenseId ?? s.id, []).get(s.sourceExpenseId ?? s.id)!).push(s);
+  const total = (rows: (typeof settlements.$inferSelect)[], side: 'fromPersonId' | 'toPersonId') => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r[side], (m.get(r[side]) ?? 0) + r.amountMinor);
+    return [...m].map(([id, amountMinor]) => ({ name: names.get(id) ?? id, amountMinor }));
+  };
+  for (const rows of deposits.values())
+    keys.add(
+      expenseKey({
+        group: groupName,
+        date: rows[0].settledOn,
+        description: rows[0].note ?? '',
+        amountMinor: rows.reduce((a, r) => a + r.amountMinor, 0),
+        currency: rows[0].currency,
+        payers: total(rows, 'fromPersonId'),
+        split: total(rows, 'toPersonId'),
+      }),
+    );
+  return keys;
 }
 
 /**
@@ -102,7 +128,7 @@ function existingKeys(db: AppDB, groupId: string, groupName: string, meId: strin
  */
 export function planImport(db: AppDB, parsed: ImportParse, meName: string | null): ImportPlan {
   const meId = getSelfPersonId(db);
-  const me = meName ? lower(meName) : null;
+  const me = meName ? personKey(meName) : null;
   const existingGroups = new Map<string, string>();
   const membersByGroup = new Map<string, Map<string, string>>(); // group lower → name lower → person id
   const newPeople = new Map<string, string[]>();
@@ -114,20 +140,20 @@ export function planImport(db: AppDB, parsed: ImportParse, meName: string | null
     const id = findGroup(db, g);
     if (!id) continue;
     existingGroups.set(g, id);
-    membersByGroup.set(lower(g), new Map(listGroupMembers(db, id).map((p) => [p.id === meId ? '\u0000me' : lower(p.displayName), p.id])));
+    membersByGroup.set(lower(g), new Map(listGroupMembers(db, id).map((p) => [p.id === meId ? '\u0000me' : personKey(p.displayName), p.id])));
     keysByGroup.set(lower(g), existingKeys(db, id, g, meId, meName ?? '\u0000me'));
   }
 
   for (const row of parsed.rows) {
     const categoryId = resolveCategory(db, row);
     const names = [...row.payers.map((p) => p.name), ...row.split.map((s) => s.name)];
-    if (!row.group && names.some((n) => lower(n) !== me)) {
+    if (!row.group && names.some((n) => personKey(n) !== me)) {
       plan.push({ row, status: 'invalid', reason: 'a personal expense (no group) can only involve you', categoryId });
       continue;
     }
     // Stable stand-in ids so equal splits round exactly as they will on save.
     const members = membersByGroup.get(lower(row.group));
-    const idOf = (name: string) => (lower(name) === me ? meId : (members?.get(lower(name)) ?? `new:${lower(name)}`));
+    const idOf = (name: string) => (personKey(name) === me ? meId : (members?.get(personKey(name)) ?? `new:${personKey(name)}`));
     const split = concreteSplit(row, idOf);
     if (!split) {
       plan.push({ row, status: 'invalid', reason: 'could not split the amount', categoryId });
@@ -145,9 +171,9 @@ export function planImport(db: AppDB, parsed: ImportParse, meName: string | null
     }
     plan.push({ row, status: 'new', categoryId });
     for (const n of names) {
-      if (lower(n) === me || members?.has(lower(n))) continue;
+      if (personKey(n) === me || members?.has(personKey(n))) continue;
       const list = newPeople.get(row.group) ?? [];
-      if (!list.some((x) => lower(x) === lower(n))) list.push(n);
+      if (!list.some((x) => personKey(x) === personKey(n))) list.push(n);
       newPeople.set(row.group, list);
     }
   }
@@ -177,7 +203,7 @@ export interface ImportResult {
 export function applyImport(db: AppDB, parsed: ImportParse, meName: string | null): ImportResult {
   const plan = planImport(db, parsed, meName);
   const meId = getSelfPersonId(db);
-  const me = meName ? lower(meName) : null;
+  const me = meName ? personKey(meName) : null;
   const result: ImportResult = { imported: 0, duplicates: plan.counts.duplicates, skippedInvalid: plan.counts.invalid, failed: [], groupIds: new Map(plan.existingGroups) };
 
   // Groups and members first, so every row can resolve names to people.
@@ -198,19 +224,34 @@ export function applyImport(db: AppDB, parsed: ImportParse, meName: string | nul
 
   const idsByGroup = new Map<string, Map<string, string>>();
   const idFor = (group: string, name: string): string => {
-    if (lower(name) === me) return meId;
+    if (personKey(name) === me) return meId;
     let m = idsByGroup.get(group);
     if (!m) {
-      m = new Map(listGroupMembers(db, result.groupIds.get(group)!).filter((p) => p.id !== meId).map((p) => [lower(p.displayName), p.id]));
+      m = new Map(listGroupMembers(db, result.groupIds.get(group)!).filter((p) => p.id !== meId).map((p) => [personKey(p.displayName), p.id]));
       idsByGroup.set(group, m);
     }
-    return m.get(lower(name))!;
+    return m.get(personKey(name))!;
   };
 
   for (const p of plan.rows) {
     if (p.status !== 'new') continue;
     const { row } = p;
     const groupId = row.group ? result.groupIds.get(row.group)! : null;
+    if (row.type === 'deposit') {
+      recordSettlement(db, {
+        groupId: groupId!,
+        fromPersonId: idFor(row.group, row.payers[0].name),
+        toPersonId: idFor(row.group, row.split[0].name),
+        amountMinor: row.amountMinor,
+        currency: row.currency,
+        method: 'other',
+        settledOn: row.date,
+        note: row.description,
+        kind: 'deposit',
+      });
+      result.imported++;
+      continue;
+    }
     const res = saveExpense(db, {
       groupId,
       description: row.description,

@@ -6,6 +6,7 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCategory, deleteCategory, hideCategory, updateCategory } from '../src/db/repo/categories';
+import { changeDepositBackToExpense, markExpenseAsDeposit } from '../src/db/repo/deposits';
 import { deleteExpense, restoreExpense, saveExpense } from '../src/db/repo/expenses';
 import { addMembers, archiveGroup, createGroup, deleteGroup, getOrCreateDirectGroup, listGroupMembers, removeMember, setSimplifyDebts, unarchiveGroup, updateGroup } from '../src/db/repo/groups';
 import { deleteIncome, saveIncome } from '../src/db/repo/incomes';
@@ -121,6 +122,14 @@ describe('every local write marks rows for sync', () => {
     let s = '';
     expect(audit(db, 'recordSettlement', () => (s = recordSettlement(db, { groupId: g, fromPersonId: asha, toPersonId: me, amountMinor: 3100, currency: 'INR', method: 'cash' })))).toBe(1);
     expect(audit(db, 'deleteSettlement', () => deleteSettlement(db, s))).toBe(1);
+    let dep = '';
+    audit(db, 'saveExpense (deposit entered as an expense)', () => {
+      const r = saveExpense(db, { ...draft(5000), payers: [{ personId: asha, amountMinor: 5000 }], splitInputs: [{ personId: me }] });
+      dep = r.ok ? r.value.id : '';
+    });
+    expect(audit(db, 'markExpenseAsDeposit', () => markExpenseAsDeposit(db, dep))).toBe(2);
+    expect(audit(db, 'changeDepositBackToExpense', () => changeDepositBackToExpense(db, dep))).toBe(2);
+    expect(audit(db, 'markExpenseAsDeposit again', () => markExpenseAsDeposit(db, dep))).toBe(2);
 
     let c = '';
     expect(audit(db, 'createCategory', () => (c = createCategory(db, { name: 'Shacks', icon: '🏖️', color: '#0EA5E9' })))).toBe(1);

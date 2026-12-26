@@ -37,3 +37,20 @@ export function uuidv7(now: number = Date.now()): string {
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+/**
+ * The same UUID for the same text on every device (RFC 9562 version 8). For rows that two phones
+ * may create independently and that must merge into one when they sync. Not cryptographic.
+ */
+export function derivedUuid(text: string): string {
+  const h = [0x9e3779b9, 0x243f6a88, 0xb7e15162, 0xdeadbeef];
+  const k = [0x85ebca6b, 0xc2b2ae35, 0x27d4eb2f, 0x165667b1];
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    for (let j = 0; j < 4; j++) h[j] = Math.imul(h[j] ^ c ^ (h[(j + 1) & 3] >>> 15), k[j]);
+  }
+  for (let r = 0; r < 8; r++) for (let j = 0; j < 4; j++) h[j] = Math.imul(h[j] ^ (h[j] >>> 16) ^ h[(j + 3) & 3], k[j]);
+  const hex = h.map((x) => ((x ^ (x >>> 16)) >>> 0).toString(16).padStart(8, '0')).join('');
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20)}`;
+}

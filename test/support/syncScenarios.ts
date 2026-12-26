@@ -6,6 +6,9 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { listCategories, createCategory } from '../../src/db/repo/categories';
 import { getSelfPersonId } from '../../src/db/repo/common';
+import { changeDepositBackToExpense, markExpenseAsDeposit } from '../../src/db/repo/deposits';
+import { listSettlements } from '../../src/db/repo/settlements';
+import { groupSummary } from '../../src/db/queries/groupReports';
 import { deleteExpense, getExpense, saveExpense } from '../../src/db/repo/expenses';
 import { createGroup, getGroup, listGroupMembers, listGroups } from '../../src/db/repo/groups';
 import { groupBalanceView } from '../../src/db/repo/ledger';
@@ -117,6 +120,34 @@ export function defineSyncScenarios(getBackend: () => Backend) {
     // B's own old person is gone (soft-deleted) and nothing references it.
     const old = b.db.select().from(people).where(eq(people.id, claim.merged_from!)).get();
     expect(old?.deletedAt ?? 'missing').not.toBeNull();
+  });
+
+  it('deposit: both phones mark the same expense offline and end up with one deposit; undo syncs too', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(getBackend());
+    const e = equalExpense(a, groupId, bob, [a.me()], 500000, 'Bob travel money');
+    await a.sync();
+    await b.sync();
+    const before = balances(a, groupId);
+    markExpenseAsDeposit(a.db, e);
+    markExpenseAsDeposit(b.db, e);
+    const settle = async () => {
+      for (const d of [a, b, a, b]) await d.sync();
+    };
+    await settle();
+    for (const d of [a, b]) {
+      expect(listSettlements(d.db, groupId)).toMatchObject([{ kind: 'deposit', sourceExpenseId: e, amountMinor: 500000, fromPersonId: bob }]);
+      expect(liveExpenseIds(d, groupId)).toEqual([]);
+      expect(balances(d, groupId)).toEqual(before);
+      expect(groupSummary(d.db, groupId)!.totalSpendMinor).toBe(0);
+      expect(pendingCount(d.db)).toBe(0);
+    }
+    changeDepositBackToExpense(b.db, e);
+    await settle();
+    for (const d of [a, b]) {
+      expect(listSettlements(d.db, groupId)).toEqual([]);
+      expect(liveExpenseIds(d, groupId)).toEqual([e]);
+      expect(balances(d, groupId)).toEqual(before);
+    }
   });
 
   it('offline creates on both phones converge, with identical balances', async () => {

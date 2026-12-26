@@ -24,6 +24,7 @@ import { getSetting, setSetting } from '../../db/repo/common';
 import { getBaseCurrency } from '../../db/repo/fx';
 import { listCategories } from '../../db/repo/categories';
 import { getDraft, markDraftResolved } from '../../db/repo/drafts';
+import { depositPairs, markExpenseAsDeposit } from '../../db/repo/deposits';
 import { deleteExpense, editorPeople, getExpense, saveExpense, type ExpenseDraft } from '../../db/repo/expenses';
 import { listGroupMembers, listGroups } from '../../db/repo/groups';
 import { getPerson } from '../../db/repo/people';
@@ -35,7 +36,8 @@ import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../dom
 import { computeSplits, describeSplitError, validatePayers, type SplitInput, type SplitType } from '../../domain/splits';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate, todayIso, yesterdayIso } from '../../lib/dates';
-import { Button, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
+import { confirmAction } from '../../features/group/shared';
+import { Button, Card, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
 import { ReceiptPicker } from '../../features/receipts/ReceiptPicker';
 import { ConflictBanner } from '../../features/sync/ConflictBanner';
 import { CurrencyButton, CurrencyPicker } from '../../features/currency/CurrencyPicker';
@@ -362,6 +364,23 @@ export default function ExpenseEditor() {
   const canRepeat = !isEdit && !fromRecurringDraft;
   // Comments belong to the group the expense is saved in (not an unsaved change in the form).
   const savedGroupId = useDbQuery((db) => (params.id ? (getExpense(db, params.id)?.groupId ?? null) : null), [params.id]);
+  // Offered on the saved version only, when one side handed the whole amount to the other.
+  const savedDeposit = useDbQuery((db) => {
+    const e = params.id ? getExpense(db, params.id) : undefined;
+    return e && !e.deletedAt ? { pairs: depositPairs(e), currency: e.currency } : null;
+  }, [params.id]);
+  const depositLines = savedDeposit?.pairs?.map((p) => `${nameOf(p.from)} gave ${p.to === me ? 'you' : nameOf(p.to)} ${formatMoney(p.amountMinor, savedDeposit.currency)}`);
+  const markDeposit = () =>
+    confirmAction(
+      'Mark as a deposit?',
+      `${depositLines!.join('\n')}\n\nIt will stop counting as spending. Who owes whom stays the same, and you can change it back. Unsaved edits here are dropped.`,
+      'Mark as deposit',
+      () => {
+        markExpenseAsDeposit(getDb().db, params.id!);
+        hapticSuccess();
+        goBack();
+      },
+    );
   const nextRepeat = s.repeat !== 'never' ? nextOccurrence({ startsOn: s.spentOn, freq: s.repeat }, s.spentOn) : null;
 
   return (
@@ -561,6 +580,15 @@ export default function ExpenseEditor() {
       <ReceiptPicker value={receiptUri} onChange={setReceiptUri} expenseId={params.id} />
 
       <Button title={isEdit ? 'Save changes' : 'Save'} onPress={save} disabled={!!problem} style={{ marginTop: space.lg }} />
+      {depositLines && (
+        <Card style={{ marginTop: space.lg }}>
+          <T variant="h3">Was this a deposit?</T>
+          <T variant="small" muted style={{ marginVertical: space.sm }}>
+            {depositLines.join('. ')}. If that was money handed over and not something bought, mark it as a deposit so it isn’t counted as spending.
+          </T>
+          <Button title="This was a deposit" variant="secondary" onPress={markDeposit} />
+        </Card>
+      )}
       {isEdit && <Button title="Delete expense" variant="ghost" onPress={remove} style={{ marginTop: space.sm }} />}
       {isEdit && savedGroupId ? <ExpenseComments expenseId={params.id!} groupId={savedGroupId} /> : null}
     </Screen>

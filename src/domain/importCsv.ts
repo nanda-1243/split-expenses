@@ -10,6 +10,7 @@
  * - currency: optional, defaults to the caller's base currency.
  * - paid_by: "Name=amount" pairs separated by ";" (a lone "Name" pays the whole amount).
  * - split: "Name=amount" pairs (exact split), or just names "A;B;C" (split equally).
+ * - type: optional; "expense" (default) or "deposit" = money paid_by handed to the one person in split.
  *
  * Amounts must add up exactly (to the paisa) or the row is reported, never guessed.
  */
@@ -70,6 +71,7 @@ export interface ImportRow {
   payers: { name: string; amountMinor: number }[];
   split: ImportShare[];
   splitMode: 'exact' | 'equal';
+  type: 'expense' | 'deposit';
 }
 
 export interface ImportParse {
@@ -85,6 +87,11 @@ const REQUIRED = ['date', 'description', 'amount', 'paid_by', 'split'] as const;
 
 export function normalizeName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
+}
+
+/** Names match whatever their case and spacing: "Ann Marie", "annmarie" and "Ann  Marie" are one person. */
+export function personKey(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, '');
 }
 
 export function parseImportDate(s: string): string | null {
@@ -117,7 +124,7 @@ function parseShares(raw: string, currency: CurrencyCode): { shares: ImportShare
   }
   const seen = new Set<string>();
   for (const s of shares) {
-    const k = s.name.toLowerCase();
+    const k = personKey(s.name);
     if (seen.has(k)) return { error: `${s.name} is listed twice` };
     seen.add(k);
   }
@@ -141,7 +148,7 @@ export function parseImport(text: string, baseCurrency: CurrencyCode): ImportPar
   const people = new Map<string, string>();
   const groupsSeen = new Map<string, string>();
   const remember = (name: string) => {
-    if (!people.has(name.toLowerCase())) people.set(name.toLowerCase(), name);
+    if (!people.has(personKey(name))) people.set(personKey(name), name);
   };
 
   table.slice(1).forEach((cells, i) => {
@@ -175,6 +182,13 @@ export function parseImport(text: string, baseCurrency: CurrencyCode): ImportPar
     }
 
     const group = normalizeName(get('group'));
+    const type = get('type').toLowerCase() || 'expense';
+    if (type !== 'expense' && type !== 'deposit') return fail(`type “${get('type')}” should be expense or deposit`);
+    if (type === 'deposit') {
+      if (!group) return fail('a deposit needs a group');
+      if (payers.length !== 1 || split.shares.length !== 1) return fail('a deposit goes from one person (paid_by) to one person (split)');
+      if (personKey(payers[0].name) === personKey(split.shares[0].name)) return fail('a deposit needs two different people');
+    }
     if (group && !groupsSeen.has(group.toLowerCase())) groupsSeen.set(group.toLowerCase(), group);
     payers.forEach((p) => remember(p.name));
     split.shares.forEach((s) => remember(s.name));
@@ -189,6 +203,7 @@ export function parseImport(text: string, baseCurrency: CurrencyCode): ImportPar
       payers: payers as { name: string; amountMinor: number }[],
       split: split.shares,
       splitMode,
+      type,
     });
   });
   out.people = [...people.values()];
@@ -211,7 +226,7 @@ export function expenseKey(e: {
 }): string {
   const pairs = (xs: { name: string; amountMinor: number | null }[]) =>
     xs
-      .map((x) => `${normalizeName(x.name).toLowerCase()}=${x.amountMinor ?? '*'}`)
+      .map((x) => `${personKey(x.name)}=${x.amountMinor ?? '*'}`)
       .sort()
       .join(';');
   return [normalizeName(e.group).toLowerCase(), e.date, normalizeName(e.description).toLowerCase(), e.amountMinor, e.currency, pairs(e.payers), pairs(e.split)].join('|');

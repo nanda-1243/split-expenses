@@ -11,7 +11,7 @@ import { Card, Chip, Field, Money, SectionHeader, T } from '../../ui/components'
 import { Segmented } from '../../ui/Segmented';
 import { space, useTheme } from '../../ui/theme';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
-import { spendingRows, spendingShareText } from './spendingShare';
+import { depositNote, spendingRows, spendingShareText } from './spendingShare';
 
 type RangeKind = DayRange['kind'];
 const RANGE_ERROR: Record<TripDatesError, string> = {
@@ -78,7 +78,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
         </T>
         <Money minor={s.totalSpendMinor} currency={cur} variant="h1" colored={false} />
         <T variant="small" muted>
-          {s.expenseCount} {s.expenseCount === 1 ? 'expense' : 'expenses'} · settle-up payments aren’t spending, so they’re not counted
+          {s.expenseCount} {s.expenseCount === 1 ? 'expense' : 'expenses'} · deposits and settle-up payments aren’t spending, so they’re not counted
         </T>
       </Card>
 
@@ -136,14 +136,14 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       {/* Everyone's totals, visible to every member (with sync, each member's app shows the same). */}
       {s.members.length > 0 && (
         <>
-          <SectionHeader title="Spending by member" />
+          <SectionHeader title="Cost per member" />
           <Card>
             <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: 1, borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <T variant="caption" muted style={{ flex: 1 }}>
                 Member
               </T>
               <T variant="caption" muted style={{ width: 104, textAlign: 'right' }}>
-                Spent
+                Total cost
               </T>
               <T variant="caption" muted style={{ width: 104, textAlign: 'right' }}>
                 Paid
@@ -153,21 +153,26 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               <View
                 key={r.personId}
                 accessible
-                accessibilityLabel={`${r.isMe ? 'You' : r.name}: spent ${formatMoney(r.shareMinor, cur)}, paid ${formatMoney(r.paidMinor, cur)}`}
-                style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, borderBottomWidth: 1, borderBottomColor: t.border }}
+                accessibilityLabel={`${r.isMe ? 'You' : r.name}: total cost ${formatMoney(r.shareMinor, cur)}, paid ${formatMoney(r.paidMinor, cur)}${depositNote(r, cur) ? `, ${depositNote(r, cur)}` : ''}`}
+                style={{ paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: t.border }}
               >
-                <T style={{ flex: 1 }} numberOfLines={1}>
-                  {r.isMe ? 'You' : r.name}
-                </T>
-                <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
-                  {formatMoney(r.shareMinor, cur)}
-                </T>
-                <T muted style={{ width: 104, textAlign: 'right' }}>
-                  {formatMoney(r.paidMinor, cur)}
-                </T>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <T style={{ flex: 1 }}>{r.isMe ? 'You' : r.name}</T>
+                  <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+                    {formatMoney(r.shareMinor, cur)}
+                  </T>
+                  <T muted style={{ width: 104, textAlign: 'right' }}>
+                    {formatMoney(r.paidMinor, cur)}
+                  </T>
+                </View>
+                {depositNote(r, cur) && (
+                  <T variant="small" muted>
+                    {depositNote(r, cur)}
+                  </T>
+                )}
               </View>
             ))}
-            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40 }} accessible accessibilityLabel={`Total spent ${formatMoney(s.totalSpendMinor, cur)}`}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40 }} accessible accessibilityLabel={`Group total ${formatMoney(s.totalSpendMinor, cur)}`}>
               <T variant="h3" style={{ flex: 1 }}>
                 Total
               </T>
@@ -179,11 +184,11 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               </T>
             </View>
             <T variant="small" muted style={{ marginTop: space.sm }}>
-              Spent is each person’s share of the expenses. Paid is what they paid out of pocket.
+              Total cost is each person’s share of the expenses, whoever paid. Paid is what they paid for expenses. A deposit is money given to another member, so it’s nobody’s cost.
             </T>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Share spending by member"
+              accessibilityLabel="Share cost per member"
               onPress={() => void Share.share({ message: spendingShareText(group.name, spendingRows(s.members, me), s.totalSpendMinor, cur) })}
               style={{ marginTop: space.sm, minHeight: 44, justifyContent: 'center' }}
             >
@@ -291,8 +296,8 @@ function Statement({ m, currency, isMe }: { m: MemberStatement; currency: string
   const lines: [string, string, number, string][] = [
     ['A', `${who} paid for the group`, m.paidMinor, '+'],
     ['B', `${isMe ? 'Your' : `${m.name}’s`} share of expenses`, m.shareMinor, '−'],
-    ['C', `Settle-up payments ${isMe ? 'you' : 'they'} made`, m.settledPaidMinor, '+'],
-    ['D', `Settle-up payments ${isMe ? 'you' : 'they'} received`, m.settledReceivedMinor, '−'],
+    ['C', `Deposits & settle-ups ${isMe ? 'you' : 'they'} paid`, m.settledPaidMinor, '+'],
+    ['D', `Deposits & settle-ups ${isMe ? 'you' : 'they'} received`, m.settledReceivedMinor, '−'],
   ];
   return (
     <View>

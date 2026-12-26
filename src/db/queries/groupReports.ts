@@ -4,8 +4,8 @@
  * Statement per member, in one currency (the group's default unless asked):
  *   A  paid           what they paid for group expenses
  *   B  share          their share of those expenses
- *   C  settled paid   settle-up payments they made
- *   D  settled recv   settle-up payments they received
+ *   C  settled paid   payments to other members they made (settle-ups and deposits)
+ *   D  settled recv   payments from other members they received (settle-ups and deposits)
  *   final = A − B + C − D   (+ = gets money back, − = owes)
  * This is exactly netBalances() from the ledger, broken into its parts, so
  * the Summary tab and the Balances tab can never disagree.
@@ -25,6 +25,8 @@ export interface MemberStatement {
   shareMinor: number; // B
   settledPaidMinor: number; // C
   settledReceivedMinor: number; // D
+  depositPaidMinor: number; // part of C
+  depositReceivedMinor: number; // part of D
   finalBalanceMinor: number; // A − B + C − D
 }
 
@@ -113,14 +115,15 @@ export function groupSummary(db: AppDB, groupId: string, currency?: string): Gro
     .groupBy(expenseSplits.personId)
     .all();
   const liveSettlements = and(eq(settlements.groupId, groupId), isNull(settlements.deletedAt), eq(settlements.currency, cur));
+  const depositSum = sql<number>`sum(case when ${settlements.kind} = 'deposit' then ${settlements.amountMinor} else 0 end)`;
   const sentRows = db
-    .select({ personId: settlements.fromPersonId, v: sql<number>`sum(${settlements.amountMinor})` })
+    .select({ personId: settlements.fromPersonId, v: sql<number>`sum(${settlements.amountMinor})`, dep: depositSum })
     .from(settlements)
     .where(liveSettlements)
     .groupBy(settlements.fromPersonId)
     .all();
   const recvRows = db
-    .select({ personId: settlements.toPersonId, v: sql<number>`sum(${settlements.amountMinor})` })
+    .select({ personId: settlements.toPersonId, v: sql<number>`sum(${settlements.amountMinor})`, dep: depositSum })
     .from(settlements)
     .where(liveSettlements)
     .groupBy(settlements.toPersonId)
@@ -139,6 +142,8 @@ export function groupSummary(db: AppDB, groupId: string, currency?: string): Gro
   const B = toMap(share);
   const C = toMap(sentRows);
   const D = toMap(recvRows);
+  const depPaid = toMap(sentRows.map((r) => ({ personId: r.personId, v: r.dep })));
+  const depRecv = toMap(recvRows.map((r) => ({ personId: r.personId, v: r.dep })));
   const everyone = [...new Set([...memberIds, ...A.keys(), ...B.keys(), ...C.keys(), ...D.keys()])];
   const names = new Map(
     (everyone.length ? db.select({ id: people.id, name: people.displayName }).from(people).where(inArray(people.id, everyone)).all() : []).map(
@@ -160,6 +165,8 @@ export function groupSummary(db: AppDB, groupId: string, currency?: string): Gro
         shareMinor: b,
         settledPaidMinor: c,
         settledReceivedMinor: d,
+        depositPaidMinor: depPaid.get(personId) ?? 0,
+        depositReceivedMinor: depRecv.get(personId) ?? 0,
         finalBalanceMinor: a - b + c - d,
       };
     })
@@ -240,7 +247,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
 
   type Line = {
     date: string;
-    type: 'expense' | 'settlement';
+    type: 'expense' | 'settlement' | 'deposit';
     description: string;
     category: string;
     amountMinor: number;
@@ -272,9 +279,9 @@ export function groupCsv(db: AppDB, groupId: string): string {
     }),
     ...setRows.map((s) => ({
       date: s.settledOn,
-      type: 'settlement' as const,
+      type: s.kind === 'deposit' ? ('deposit' as const) : ('settlement' as const),
       description: `${name.get(s.fromPersonId) ?? '?'} paid ${name.get(s.toPersonId) ?? '?'}`,
-      category: 'Settle up',
+      category: s.kind === 'deposit' ? 'Deposit' : 'Settle up',
       amountMinor: s.amountMinor,
       currency: s.currency,
       paidBy: name.get(s.fromPersonId) ?? '?',

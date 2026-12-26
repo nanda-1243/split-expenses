@@ -159,6 +159,9 @@ export const expenseSplits = sqliteTable(
 
 export const SETTLEMENT_METHODS = ['cash', 'upi', 'bank', 'other'] as const;
 
+/** 'deposit' = money handed to a member up front (a pooled trip kitty); 'settle_up' = clearing a debt. */
+export const SETTLEMENT_KINDS = ['settle_up', 'deposit'] as const;
+
 export const settlements = sqliteTable(
   'settlements',
   {
@@ -173,6 +176,9 @@ export const settlements = sqliteTable(
     method: text('method', { enum: SETTLEMENT_METHODS }).notNull().default('cash'),
     externalRef: text('external_ref'), // UPI ref no.
     note: text('note'),
+    kind: text('kind', { enum: SETTLEMENT_KINDS }).notNull().default('settle_up'),
+    /** The (soft-deleted) expense this deposit was entered as, so it can be changed back. Soft reference. */
+    sourceExpenseId: text('source_expense_id'),
     createdBy: text('created_by'),
     ...syncColumns,
   },

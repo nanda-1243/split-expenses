@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { getDb } from '../../db/client';
+import { changeDepositBackToExpense } from '../../db/repo/deposits';
 import { listExpenses } from '../../db/repo/expenses';
 import { getGroup } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
@@ -172,6 +173,24 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
                       </T>
                     )}
                   </View>
+                }
+              />
+            ) : item.s.kind === 'deposit' ? (
+              <Row
+                key={item.s.id}
+                left={<T variant="h2">🤝</T>}
+                title={`${name(item.s.fromPersonId)} gave ${name(item.s.toPersonId)} a deposit`}
+                subtitle={`${prettyDate(item.s.settledOn)} · tap to ${item.s.sourceExpenseId ? 'undo' : 'delete'}${item.s.note ? ` · ${item.s.note}` : ''}`}
+                right={<T variant="h3">{formatMoney(item.s.amountMinor, item.s.currency)}</T>}
+                onPress={() =>
+                  item.s.sourceExpenseId
+                    ? confirmAction(
+                        'Change back to an expense?',
+                        'It will count as spending again. Who owes whom stays the same.',
+                        'Change back',
+                        () => changeDepositBackToExpense(getDb().db, item.s.sourceExpenseId!),
+                      )
+                    : confirmAction('Delete this deposit?', 'Balances will be recalculated.', 'Delete', () => deleteSettlement(getDb().db, item.s.id))
                 }
               />
             ) : (

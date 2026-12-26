@@ -50,6 +50,13 @@
       "when": 1798300682692,
       "tag": "0006_m6_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798314554688,
+      "tag": "0007_m7_deposits",
+      "breakpoints": true
     }
   ]
 }
