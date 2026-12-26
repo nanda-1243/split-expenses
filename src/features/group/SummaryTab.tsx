@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { groupSummary, type MemberStatement } from '../../db/queries/groupReports';
 import { getTripChecklist, setTripChecklistItem } from '../../db/repo/groups';
@@ -11,6 +11,7 @@ import { Card, Chip, Field, Money, SectionHeader, T } from '../../ui/components'
 import { Segmented } from '../../ui/Segmented';
 import { space, useTheme } from '../../ui/theme';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
+import { spendingRows, spendingShareText } from './spendingShare';
 
 type RangeKind = DayRange['kind'];
 const RANGE_ERROR: Record<TripDatesError, string> = {
@@ -131,6 +132,68 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
           </>
         )}
       </Card>
+
+      {/* Everyone's totals, visible to every member (with sync, each member's app shows the same). */}
+      {s.members.length > 0 && (
+        <>
+          <SectionHeader title="Spending by member" />
+          <Card>
+            <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: 1, borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <T variant="caption" muted style={{ flex: 1 }}>
+                Member
+              </T>
+              <T variant="caption" muted style={{ width: 104, textAlign: 'right' }}>
+                Spent
+              </T>
+              <T variant="caption" muted style={{ width: 104, textAlign: 'right' }}>
+                Paid
+              </T>
+            </View>
+            {spendingRows(s.members, me).map((r) => (
+              <View
+                key={r.personId}
+                accessible
+                accessibilityLabel={`${r.isMe ? 'You' : r.name}: spent ${formatMoney(r.shareMinor, cur)}, paid ${formatMoney(r.paidMinor, cur)}`}
+                style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, borderBottomWidth: 1, borderBottomColor: t.border }}
+              >
+                <T style={{ flex: 1 }} numberOfLines={1}>
+                  {r.isMe ? 'You' : r.name}
+                </T>
+                <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+                  {formatMoney(r.shareMinor, cur)}
+                </T>
+                <T muted style={{ width: 104, textAlign: 'right' }}>
+                  {formatMoney(r.paidMinor, cur)}
+                </T>
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40 }} accessible accessibilityLabel={`Total spent ${formatMoney(s.totalSpendMinor, cur)}`}>
+              <T variant="h3" style={{ flex: 1 }}>
+                Total
+              </T>
+              <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+                {formatMoney(s.totalSpendMinor, cur)}
+              </T>
+              <T muted style={{ width: 104, textAlign: 'right' }}>
+                {formatMoney(s.members.reduce((a, m) => a + m.paidMinor, 0), cur)}
+              </T>
+            </View>
+            <T variant="small" muted style={{ marginTop: space.sm }}>
+              Spent is each person’s share of the expenses. Paid is what they paid out of pocket.
+            </T>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share spending by member"
+              onPress={() => void Share.share({ message: spendingShareText(group.name, spendingRows(s.members, me), s.totalSpendMinor, cur) })}
+              style={{ marginTop: space.sm, minHeight: 44, justifyContent: 'center' }}
+            >
+              <T variant="h3" color={t.primary}>
+                Share with the group
+              </T>
+            </Pressable>
+          </Card>
+        </>
+      )}
 
       {/* Your statement */}
       {mine && (

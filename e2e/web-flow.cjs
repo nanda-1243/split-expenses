@@ -158,6 +158,10 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   const sum = await body();
   if (!sum.includes('₹10,800.00')) throw new Error('expected group total ₹10,800.00\n' + sum.slice(0, 800));
   if (!sum.includes('Final balance')) throw new Error('expected final balance statement');
+  // Everyone's totals: Villa 9,300 split 3 ways (3,100 each) + dinner 1,500 (You 1,000, Ravi 500).
+  await page.getByText('Spending by member'.toUpperCase()).first().waitFor().catch(() => page.getByText('Spending by member').first().waitFor());
+  await page.getByLabel('You: spent ₹4,100.00, paid ₹6,300.00').waitFor();
+  await page.getByLabel('Ravi: spent ₹3,600.00, paid ₹1,500.00').waitFor();
   await shot('12-group-summary');
 
   step('group Settings tab: delete is blocked while unsettled');
