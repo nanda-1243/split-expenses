@@ -1,17 +1,17 @@
 /**
  * Account & sync. Optional: the app works fully without an account. Signing in
- * (email + 6-digit code) adds backup, multi-phone sync and shared groups.
+ * (email + a code sent to it) adds backup, multi-phone sync and shared groups.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { maskEmail } from '../sync/account';
-import { eraseAndUseCurrentAccount, isValidEmail, sendEmailCode, signOut, useAuth, verifyEmailCode, type AuthError } from '../sync/auth';
+import { deleteAccount, eraseAndUseCurrentAccount, isValidEmail, sendEmailCode, signOut, useAuth, verifyEmailCode, type AuthError } from '../sync/auth';
 import { syncNow, useSyncStatus } from '../sync/index';
 import { syncStatusLine } from '../features/sync/statusText';
 import { useNow } from '../features/sync/useNow';
 import { Button, Card, Field, SectionHeader, Screen, T } from '../ui/components';
-import { confirmAction } from '../ui/confirm';
+import { confirmAction, notify } from '../ui/confirm';
 import { space, useTheme } from '../ui/theme';
 
 const ERROR_TEXT: Record<AuthError, string> = {
@@ -25,6 +25,9 @@ const ERROR_TEXT: Record<AuthError, string> = {
 };
 
 const ERASE_WORD = 'ERASE';
+const DELETE_WORD = 'DELETE';
+/** Supabase projects send codes of 6 to 10 digits, depending on their settings. */
+const MAX_CODE = 10;
 
 export default function AccountScreen() {
   const auth = useAuth();
@@ -80,7 +83,7 @@ function SignIn({ next }: { next?: string }) {
     if (!res.ok) return setError(ERROR_TEXT[res.error]);
     setStep('code');
     setCode('');
-    setInfo(`We sent a 6-digit code to ${email.trim()}.`);
+    setInfo(`We sent a code to ${email.trim()}. It can take a minute; check spam too.`);
   };
 
   const verify = async () => {
@@ -100,6 +103,10 @@ function SignIn({ next }: { next?: string }) {
         <T muted style={{ marginTop: space.sm }}>
           Sign in to back up your ledger, use it on more than one phone, and let friends see the groups you share. Without an
           account, everything keeps working on this phone.
+        </T>
+        <T variant="small" muted style={{ marginTop: space.sm }}>
+          Synced data is stored on the server run by Hisaab’s developer. Friends see only the groups they share with you, never
+          your personal expenses or income.
         </T>
       </Card>
 
@@ -128,14 +135,14 @@ function SignIn({ next }: { next?: string }) {
         <>
           {info ? <T style={{ marginBottom: space.sm }}>{info}</T> : null}
           <Field
-            accessibilityLabel="6-digit code"
+            accessibilityLabel="Code from the email"
             placeholder="123456"
             value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, MAX_CODE))}
             keyboardType="number-pad"
             autoComplete="one-time-code"
             textContentType="oneTimeCode"
-            maxLength={6}
+            maxLength={MAX_CODE}
             onSubmitEditing={verify}
           />
           <Button title="Verify" onPress={verify} loading={busy} disabled={code.length < 6} />
@@ -204,8 +211,8 @@ function SignedIn({ email }: { email: string | null }) {
       <SectionHeader title="What syncs" />
       <Card>
         <T muted>
-          Groups, people, expenses, settle-ups, income, rules, recurring bills and custom categories. Bank SMS you paste stay on
-          this phone and are never uploaded.
+          Groups, people, expenses, settle-ups, receipts, chat, income, budgets, rules, recurring bills and custom categories.
+          Bank SMS and payment notifications stay on this phone and are never uploaded.
         </T>
       </Card>
 
@@ -219,7 +226,63 @@ function SignedIn({ email }: { email: string | null }) {
           })
         }
       />
+      <DeleteAccount />
     </Screen>
+  );
+}
+
+function DeleteAccount() {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setError(null);
+    setBusy(true);
+    const res = await deleteAccount();
+    setBusy(false);
+    if (!res.ok) return setError(res.error === 'network' ? ERROR_TEXT.network : 'Couldn’t delete the account. Nothing was changed on this phone. Please try again.');
+    notify('Account deleted', 'Your account and personal data are gone from the server. This phone keeps its own copy.');
+  };
+
+  if (!open) return <Button title="Delete account…" variant="ghost" onPress={() => setOpen(true)} />;
+  return (
+    <Card style={{ marginTop: space.md }}>
+      <T color={t.danger} variant="h3">
+        Delete your account?
+      </T>
+      <T muted style={{ marginTop: space.xs }}>
+        Deleted from the server for good: your sign-in, personal expenses, income, budgets, rules, chat messages, and groups no
+        friend has joined.
+      </T>
+      <T muted style={{ marginTop: space.sm }}>
+        Kept for your friends: the bills in groups they joined, because their balances depend on them. You appear there by name
+        only, without your phone, email or UPI ID.
+      </T>
+      <T muted style={{ marginTop: space.sm, marginBottom: space.sm }}>
+        This phone keeps its own copy of everything. Type {DELETE_WORD} to confirm.
+      </T>
+      <Field accessibilityLabel={`Type ${DELETE_WORD} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} />
+      <Button title="Delete account" variant="danger" loading={busy} disabled={typed.trim() !== DELETE_WORD} onPress={run} />
+      <Button
+        title="Cancel"
+        variant="ghost"
+        disabled={busy}
+        onPress={() => {
+          setOpen(false);
+          setTyped('');
+          setError(null);
+        }}
+        style={{ marginTop: space.xs }}
+      />
+      {error ? (
+        <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ marginTop: space.sm }}>
+          <T color={t.danger}>{error}</T>
+        </View>
+      ) : null}
+    </Card>
   );
 }
 

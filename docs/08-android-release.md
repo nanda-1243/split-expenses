@@ -57,6 +57,7 @@ GitHub → repository → *Settings → Secrets and variables → Actions*.
 | Secret | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | keystore password | Signing |
 | Secret | `ANDROID_UPLOAD_KEY_ALIAS` | `upload` (or your alias) | Signing |
 | Secret | `ANDROID_UPLOAD_KEY_PASSWORD` | key password | Signing |
+| Secret | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | project URL and public anon/publishable key ([guide](11-supabase-setup.md)) | Sync. Without them, builds have sync off |
 | Secret | `PLAY_SERVICE_ACCOUNT_JSON` | the full JSON key of a Play service account | Automatic Play upload |
 | Variable | `PLAY_TRACK` | `internal` (default), `alpha` (closed testing), `beta` (open testing) or `production` | Which track CI uploads to |
 | Variable | `PLAY_RELEASE_STATUS` | `draft` (default), `completed`, `inProgress` or `halted` | `draft` until the app's first release has been rolled out by hand; then `completed` |

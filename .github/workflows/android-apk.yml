@@ -13,6 +13,7 @@
 #   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD,
 #   ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD   → sign with the Play upload key
 #   PLAY_SERVICE_ACCOUNT_JSON                               → upload the AAB to Google Play
+#   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY → turn sync on (docs/11-supabase-setup.md)
 # Repository variables (optional): PLAY_TRACK (default internal), PLAY_RELEASE_STATUS (default draft),
 #   PLAY_INCLUDE_SMS (default true; false = Play build without bank SMS capture)
 name: Android build
@@ -39,6 +40,10 @@ jobs:
       # Secrets can't be tested in `if:`; expose whether they exist (never their values).
       HAS_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
       HAS_PLAY_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      # Public values by design: they are bundled into the app (RLS is the security boundary).
+      # Empty when not set, and then the build has sync off.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,6 +69,15 @@ jobs:
         run: npm run verify
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # A secret key in the app would hand every user full access to the database: stop right here.
+      - name: Check the sync settings
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "SYNC_STATE=sync is off (no Supabase keys bundled)" >> "$GITHUB_ENV"; exit 0
+          fi
+          node scripts/check-sync-config.mjs
+          echo "SYNC_STATE=sync is on" >> "$GITHUB_ENV"
 
       # Upload key → read by plugins/withReleaseSigning.js through these env vars. The keystore
       # file lives in the runner's temp dir and is never printed or uploaded.
@@ -234,4 +248,4 @@ jobs:
 
             Google Play: ${{ steps.playsummary.outputs.text }}.
 
-            Final Android permissions: `permissions-standard.txt`, `permissions-play.txt`. Smoke evidence: `smoke-<variant>-errors.txt`, `-logcat.txt`, `-screen.png`, `-crash-files.txt`. Everything works offline; sync is off (no Supabase keys bundled).
+            Final Android permissions: `permissions-standard.txt`, `permissions-play.txt`. Smoke evidence: `smoke-<variant>-errors.txt`, `-logcat.txt`, `-screen.png`, `-crash-files.txt`. Everything works offline; ${{ env.SYNC_STATE }}.

@@ -8,9 +8,17 @@ import { randomUUID } from 'node:crypto';
 import { userInfo } from 'node:os';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCategory } from '../src/db/repo/categories';
+import { getExpense, saveExpense } from '../src/db/repo/expenses';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
+import { saveIncome } from '../src/db/repo/incomes';
+import { listGroupMessages, sendMessage } from '../src/db/repo/messages';
+import { updatePerson } from '../src/db/repo/people';
+import { saveRule } from '../src/db/repo/rules';
+import { detachAccount } from '../src/sync/account';
+import { createSyncEngine } from '../src/sync/engine';
 import { createPgTransport } from './support/pgTransport';
-import { defineSyncScenarios, device, equalExpense, type Backend } from './support/syncScenarios';
+import { balances, defineSyncScenarios, device, equalExpense, sharedTrip, type Backend } from './support/syncScenarios';
 
 const URL = process.env.HISAAB_PG_URL;
 
@@ -74,5 +82,137 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
     const c = device(backend, await backend.newUser());
     await c.sync();
     await expect(c.transport.claimInvite(token)).rejects.toThrow();
+  });
+
+  // ------------------------------------------------------------------ account deletion
+  /** Call an RPC as `uid`, like PostgREST does. */
+  async function rpc<T>(uid: string, fn: string): Promise<T> {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SET LOCAL ROLE authenticated');
+      await c.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
+      const { rows } = await c.query(`select public.${fn}() as r`);
+      await c.query('COMMIT');
+      return rows[0].r as T;
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+  /** Rows anywhere in the public schema that still mention `value` (a user id, a phone number…). */
+  async function mentions(value: string): Promise<string[]> {
+    const { rows } = await pool.query("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
+    const hits: string[] = [];
+    for (const { table_name } of rows) {
+      const r = await pool.query(`select count(*)::int as n from public.${table_name} t where to_jsonb(t)::text like $1`, [`%${value}%`]);
+      if (r.rows[0].n) hits.push(table_name);
+    }
+    return hits;
+  }
+
+  it('delete account (group creator): friends keep the bills and balances, everything personal is gone', async () => {
+    const { a, b, groupId, bob, ravi } = await sharedTrip(backend);
+    updatePerson(a.db, a.me(), { displayName: 'Asha', phone: '9000000001', upiVpa: 'asha@okbank' });
+    const custom = createCategory(a.db, { name: 'Trek gear', icon: '🥾', color: '#123456' });
+    const shared = saveExpense(a.db, {
+      groupId, description: 'Boots', categoryId: custom, currency: 'INR', amountMinor: 90000, spentOn: '2026-12-10',
+      payers: [{ personId: a.me(), amountMinor: 90000 }], splitType: 'equal', splitInputs: [a.me(), bob, ravi].map((personId) => ({ personId })),
+    });
+    if (!shared.ok) throw new Error('save failed');
+    equalExpense(b, groupId, bob, [a.me(), bob], 30000, 'Scooter');
+    const solo = createGroup(a.db, { name: 'Only mine', type: 'home', newMembers: [{ displayName: 'Zubin' }] });
+    const zed = listGroupMembers(a.db, solo).find((m) => m.displayName === 'Zubin')!.id;
+    equalExpense(a, solo, a.me(), [a.me(), zed], 5000, 'Rent');
+    saveIncome(a.db, { description: 'Payday bonus', categoryId: 'inc_salary', amountMinor: 100, currency: 'INR', receivedOn: '2026-12-01' });
+    saveRule(a.db, { pattern: 'swiggy', categoryId: 'cat_food' });
+    sendMessage(a.db, { groupId, body: 'Secret from Asha' });
+    sendMessage(b.db, { groupId, body: 'Hi from Bob' });
+    for (const d of [a, b, a, b]) await d.sync();
+    await a.transport.createInvite(groupId, ravi);
+    const before = balances(b, groupId);
+    const aPerson = a.me();
+
+    expect(await rpc(a.uid, 'delete_account')).toEqual({ deleted: true, groups_deleted: 1, groups_handed_over: 1 });
+
+    // Nothing on the server points at the account, its contact details or its private data.
+    expect(await mentions(a.uid)).toEqual([]);
+    for (const secret of ['9000000001', 'asha@okbank', 'Secret from Asha', 'Only mine', 'Zubin', 'Payday bonus', 'swiggy']) expect(await mentions(secret), secret).toEqual([]);
+    expect((await pool.query('select 1 from auth.users where id = $1', [a.uid])).rowCount).toBe(0);
+
+    // Bob's phone: same people, same balances, his own message, and he now runs the group.
+    await b.sync();
+    expect(balances(b, groupId)).toEqual(before);
+    const asha = listGroupMembers(b.db, groupId).find((m) => m.id === aPerson)!;
+    expect(asha).toMatchObject({ displayName: 'Asha', userId: null, phone: null, upiVpa: null });
+    expect(listGroupMessages(b.db, groupId).filter((m) => !m.deleted).map((m) => m.body)).toEqual(['Hi from Bob']);
+    equalExpense(b, groupId, bob, [bob, ravi], 1000, 'After');
+    expect((await b.sync()).rejected).toBe(0);
+    const c = device(backend, await backend.newUser());
+    await c.sync();
+    const { token } = await b.transport.createInvite(groupId, aPerson); // Asha can come back with a new account
+    await c.transport.claimInvite(token);
+    await c.sync();
+    expect(c.me()).toBe(aPerson);
+    expect(balances(c, groupId)).toEqual(balances(b, groupId));
+  });
+
+  it('delete account (invited member): the creator keeps the group; a second deletion clears the server', async () => {
+    const { a, b, groupId, bob, ravi, claim } = await sharedTrip(backend);
+    equalExpense(b, groupId, bob, [a.me(), bob, ravi], 30000, 'Scooter');
+    for (const d of [b, a]) await d.sync();
+    const before = balances(a, groupId);
+    expect(claim.merged_from).not.toBeNull();
+    expect(await rpc(b.uid, 'delete_account')).toMatchObject({ groups_deleted: 0, groups_handed_over: 0 });
+    expect(await mentions(b.uid)).toEqual([]);
+    await a.sync();
+    expect(balances(a, groupId)).toEqual(before);
+    expect((await a.sync()).rejected).toBe(0);
+    expect(await rpc(a.uid, 'delete_account')).toMatchObject({ groups_deleted: 1 });
+    expect(await mentions(a.uid)).toEqual([]);
+    expect(await mentions(groupId)).toEqual([]);
+  });
+
+  it('delete account: lists only the receipt files that go with it, and needs a sign-in', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const shared = equalExpense(a, groupId, a.me(), [a.me(), bob], 1000, 'Shared');
+    const own = createGroup(a.db, { name: 'Own', type: 'home', newMembers: [{ displayName: 'Yan' }] });
+    const mine = equalExpense(a, own, a.me(), [a.me()], 1000, 'Mine');
+    await a.sync();
+    await pool.query('update public.expenses set receipt_path = group_id || \'/\' || id || \'.jpg\' where id = any($1)', [[shared, mine]]);
+    expect(await rpc(a.uid, 'account_receipt_paths')).toEqual([`${own}/${mine}.jpg`]);
+    expect(await rpc(b.uid, 'account_receipt_paths')).toEqual([]);
+    await expect(rpc('', 'delete_account')).rejects.toThrow(/not authenticated/);
+  });
+
+  it('after deletion, the phone keeps its own copy and can start again with a new account', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const e = equalExpense(a, groupId, a.me(), [a.me(), bob], 1000, 'Dinner');
+    const own = createGroup(a.db, { name: 'Own', type: 'home', newMembers: [{ displayName: 'Yan' }] });
+    for (const d of [a, b]) await d.sync();
+    const ownBalances = balances(a, own);
+    const oldMe = a.me();
+    await rpc(a.uid, 'delete_account');
+    detachAccount(a.db);
+    expect(a.me()).not.toBe(oldMe);
+    expect(getExpense(a.db, e)).toBeTruthy();
+    expect(balances(a, own)).toEqual(ownBalances);
+
+    // A new account on the same phone uploads what is only on this phone; the group that now
+    // belongs to the friends is refused until they invite again, and nothing is lost locally.
+    const uid2 = await backend.newUser();
+    const a2 = createSyncEngine({ db: a.db, transport: backend.transport(uid2), userId: uid2, emit: () => undefined });
+    await a2.syncOnce();
+    expect(await mentions(own)).not.toEqual([]);
+    expect(getExpense(a.db, e)).toBeTruthy();
+    const { token } = await b.transport.createInvite(groupId, oldMe);
+    await backend.transport(uid2).claimInvite(token);
+    await a2.syncOnce();
+    expect(a.me()).toBe(oldMe);
+    expect((await a2.syncOnce()).rejected).toBe(0);
+    await b.sync();
+    expect(balances(a, groupId)).toEqual(balances(b, groupId));
   });
 });

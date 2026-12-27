@@ -8,10 +8,12 @@
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { getDb } from '../db/client';
+import { RECEIPT_BUCKET } from '../features/receipts/paths';
+import { restoreLocalReceipts } from '../features/receipts/restore';
 import { uploadPendingReceipts } from '../features/receipts/upload';
 import { getSupabase, isSyncConfigured } from '../lib/supabase';
-import { bindAccount, checkAccount, eraseLocalDataAndReset } from './account';
-import { configureSync, startSync, stopSync, syncNow } from './index';
+import { bindAccount, checkAccount, detachAccount, eraseLocalDataAndReset } from './account';
+import { configureSync, startSync, stopSync, syncNow, whenSyncIdle } from './index';
 import { createSupabaseTransport } from './supabaseTransport';
 
 export interface AuthState {
@@ -43,7 +45,7 @@ export function useAuth(): AuthState {
 export const getSessionUser = (): User | null => state.user;
 
 // ---------------------------------------------------------------------------
-// Sign-in with a 6-digit email code (no passwords, no SMS cost).
+// Sign-in with an emailed code (no passwords, no SMS cost). Supabase projects send 6 to 10 digits.
 // ---------------------------------------------------------------------------
 
 export type AuthError = 'not_configured' | 'invalid_email' | 'invalid_code' | 'expired_code' | 'rate_limited' | 'network' | 'unknown';
@@ -94,6 +96,39 @@ export async function signOut(): Promise<void> {
   // 'local' scope: sign out this device only, never the user's other phones.
   if (client) await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
   applySession(null);
+}
+
+/**
+ * Delete the account and everything personal on the server (supabase/migrations/*_account_deletion.sql).
+ * Bills in groups shared with friends stay for them, under a plain name. This phone keeps its copy,
+ * belonging to no account. Nothing changes on the phone unless the server confirmed.
+ */
+export async function deleteAccount(): Promise<{ ok: true } | { ok: false; error: AuthError }> {
+  const client = getSupabase();
+  if (!client || !state.user || state.blocked) return { ok: false, error: 'not_configured' };
+  stopSync();
+  try {
+    await whenSyncIdle(); // a sync still running could upload rows again mid-deletion
+    // Files first: only the Storage API can remove them, and it needs the account to still exist.
+    const paths = await client.rpc('account_receipt_paths');
+    if (paths.error) throw paths.error;
+    const files = (paths.data as string[] | null) ?? [];
+    for (let i = 0; i < files.length; i += 100) {
+      const { error } = await client.storage.from(RECEIPT_BUCKET).remove(files.slice(i, i + 100));
+      if (error) throw error;
+    }
+    const { error } = await client.rpc('delete_account');
+    if (error) throw error;
+  } catch (e) {
+    startSync();
+    return { ok: false, error: classify(e) === 'network' ? 'network' : 'unknown' };
+  }
+  const { db } = getDb();
+  restoreLocalReceipts(db);
+  detachAccount(db);
+  await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  applySession(null);
+  return { ok: true };
 }
 
 /**

@@ -57,12 +57,24 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 ## Switching accounts
 `sync_user_id` records which account this device's data belongs to. Signing in with a *different* account is refused. The user must sign back in as the original account, or explicitly erase local data first. Two people's ledgers are never silently mixed.
 
+## Deleting an account
+- `delete_account()` acts on `auth.uid()` only and runs in one transaction. Personal rows, and groups no other account is in, are deleted. In groups with other accounts, ownership moves to the longest-standing other member, the leaver's `people` row stays as an unclaimed name without contact details, and their messages are soft-deleted with an empty body. Finally the `auth.users` row goes.
+- The app removes receipt files first, through the Storage API (`account_receipt_paths()` lists them), then calls `delete_account()`.
+- The phone keeps its ledger. `detachAccount` gives the user a new person id and marks every row as not uploaded, so a later sign-in starts clean. An invite to the old group links them back to their old name.
+
+## Who "me" is can change while the app runs
+Joining from an invite, or signing in on a second phone, replaces the local self person. `getDb().me` follows `self_person_id` on every `people` or `settings` change; code must not cache it.
+
+## Privileges
+`20261229000000_privileges.sql` grants exactly what the app uses, instead of relying on Supabase's defaults. `anon` gets nothing. The database tests add no grants of their own, so a missing one fails there. **A migration that adds a table or a function must grant it explicitly**, and `supabase/setup.sql` must be rebuilt with `node scripts/build-supabase-setup.mjs` (a unit test checks).
+
 ## Receipts
 - **Capture:** a photo is resized to 1280 px JPEG at quality 0.6 and stored under the app's document directory.
 - **Upload:** files upload after a successful push to the private Storage bucket `receipts` at `<group_id>/<expense_id>.jpg`, or `personal-<auth uid>/<expense_id>.jpg` for personal expenses. The bucket policies (`supabase/migrations/20261219000100_storage.sql`) use the same membership checks as the rows: group folders are open to group members, personal folders only to their owner.
 - **Pending uploads:** the expense keeps `receipt_uri` (local file) until the upload succeeds. Then `receipt_uri` becomes `sb://receipts/<path>`, which is the server's `receipt_path`.
 
 ## Testing
+- `e2e/sync-flow.cjs` drives two phones through the real UI against real Postgres: sign-in, invite by paste, balances after joining, a bill each way, account deletion.
 - `test/sync-engine.test.ts` runs two SQLite clients against an in-memory `FakeTransport` with the same LWW, alias and seq semantics.
 - `test/sync-pg.test.ts` runs two or three SQLite clients against **real Postgres with the real migrations and RLS**, through `PgTransport`. That transport impersonates users with `set local role authenticated` plus `request.jwt.claim.sub`. Scenarios covered:
   - invite and claim;

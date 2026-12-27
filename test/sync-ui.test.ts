@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { logActivity } from '../src/db/repo/common';
 import { getExpense, saveExpense } from '../src/db/repo/expenses';
 import { isConflictRelevant, latestConflictAt } from '../src/features/sync/conflicts';
-import { claimErrorText, inviteLink, inviteMessage } from '../src/features/sync/inviteText';
+import { claimErrorText, inviteLink, inviteMessage, parseInvite } from '../src/features/sync/inviteText';
 import { accountSubtitle, relativeTime, syncStatusLine } from '../src/features/sync/statusText';
 import { markReceiptUploaded, pendingReceipts } from '../src/features/receipts/repo';
 import type { SyncStatus } from '../src/sync/protocol';
@@ -42,9 +42,23 @@ describe('sync status wording', () => {
 });
 
 describe('invites', () => {
+  it('finds the token in anything a friend might paste', () => {
+    const token = 'Ab3_-'.repeat(8) + 'xyz';
+    expect(parseInvite(inviteMessage('Asha', 'Goa & back?t=no thanks', token).replace('?t=no', ''))).toBe(token);
+    expect(parseInvite(`  ${inviteLink(token)}\n`)).toBe(token);
+    expect(parseInvite(token)).toBe(token);
+    expect(parseInvite(inviteLink('ab+/='))).toBe('ab+/=');
+    expect(parseInvite('hello')).toBeNull();
+    expect(parseInvite('')).toBeNull();
+    expect(parseInvite('hisaab://join?t=%E0%A4%A')).toBeNull();
+  });
+
   it('builds an encoded deep link and message', () => {
     expect(inviteLink('ab+/=')).toBe('hisaab://join?t=ab%2B%2F%3D');
-    expect(inviteMessage('Nanda', 'Goa Trip', 'tok')).toBe('Nanda added you to “Goa Trip” on Hisaab. Join to see and settle your balance: hisaab://join?t=tok');
+    const msg = inviteMessage('Asha', 'Goa Trip', 'tok');
+    expect(msg).toContain('Asha added you to “Goa Trip” on Hisaab');
+    expect(msg).toContain('hisaab://join?t=tok');
+    expect(msg).toContain('Join with an invite');
   });
 
   it('explains claim failures', () => {

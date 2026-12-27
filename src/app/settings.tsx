@@ -126,7 +126,7 @@ export default function SettingsScreen() {
           {plural(counts.expenses, 'expense')} · {plural(counts.incomes, 'income')} · {plural(counts.groups, 'group')} · {plural(counts.people, 'person', 'people')}
         </T>
         <T muted style={{ marginTop: space.sm }}>
-          Everything is stored on this device. No account, no ads, no tracking. Export it any time, in full.
+          {auth.user ? 'Everything is on this phone, and backed up to your account.' : 'Everything is stored on this phone. No account needed.'} No ads, no tracking. Export it any time, in full.
         </T>
         <Button title="Export expenses (CSV)" variant="secondary" loading={busy === 'expenses'} onPress={() => runExport('expenses')} style={{ marginTop: space.md }} />
         <Button title="Export income (CSV)" variant="secondary" loading={busy === 'incomes'} onPress={() => runExport('incomes')} style={{ marginTop: space.sm }} />

@@ -13,6 +13,7 @@ create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated;
 -- Minimal stand-in for Supabase Storage, so the receipts policies are created and exercised.
@@ -30,9 +31,7 @@ SQL
 for f in supabase/migrations/*.sql; do $PSQL -d "$DB" -f "$f"; done
 
 $PSQL -d "$DB" <<'SQL'
-grant usage on schema public to authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
-grant usage on all sequences in schema public to authenticated;
+-- No grants here: the migrations must bring every privilege the app needs (20261229000000_privileges.sql).
 insert into auth.users values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000b2'),
                               ('00000000-0000-0000-0000-0000000000c3');
 insert into public.categories (id, name, icon, color, is_system) values ('cat_food','Food','🍽️','#F97316', true)
@@ -241,7 +240,10 @@ exception when invalid_parameter_value then null; end $$;
 select public.create_invite('22222222-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000003') ->> 'token' as tok \gset
 select public.create_invite('22222222-0000-7000-8000-000000000002', '11111111-0000-7000-8000-000000000004') ->> 'token' as tok_ravi \gset
 select pg_temp.check(length(:'tok') >= 40 and :'tok' ~ '^[A-Za-z0-9_-]+$', 'token is base64url');
-select pg_temp.check((select count(*) from invites) = 0, 'invites hidden from clients');
+do $$ begin
+  perform count(*) from invites;
+  raise exception 'invites readable by clients';
+exception when insufficient_privilege then null; end $$;
 
 -- ===== B can't see A's group yet, can't invite into it =====
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
@@ -457,7 +459,10 @@ select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-0000000000b1', '111111
   'B posts as their own person');
 -- the client never asks for the inserted row back (return=minimal), like supabase-js insert()
 insert into message_reports (message_id, group_id, reason) values ('aaaaaaaa-0000-7000-8000-000000000001', '22222222-0000-7000-8000-000000000002', 'spam');
-select pg_temp.check((select count(*) from message_reports) = 0, 'reporters cannot read reports');
+do \$\$ begin
+  perform count(*) from message_reports;
+  raise exception 'reports readable by clients';
+exception when insufficient_privilege then null; end \$\$;
 do \$\$ begin
   insert into message_reports (message_id, group_id, reason, reporter_user_id)
     values ('aaaaaaaa-0000-7000-8000-0000000000b1', '22222222-0000-7000-8000-000000000002', 'spam', '$A');
@@ -492,7 +497,8 @@ select pg_temp.check(pg_temp.msg('aaaaaaaa-0000-7000-8000-000000000001', '111111
   ',"deleted_at":null') = 'rejected', 'a deleted message cannot be restored');
 do \$\$ begin
   delete from messages where id = 'aaaaaaaa-0000-7000-8000-0000000000b1';
-  if found then raise exception 'hard delete allowed'; end if;
+  raise exception 'hard delete allowed';
+exception when insufficient_privilege then null;
 end \$\$;
 
 reset role;

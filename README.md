@@ -12,13 +12,13 @@ npm run verify           # typecheck + lint + ~480 unit/integration tests
 
 ## Status
 
-M1–M7 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is optional and off in the published builds, so shared groups across phones and chat between members need the setup below.
+M1–M7 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is optional and off in the published builds, so shared groups across phones and chat between members need the [Supabase setup](docs/11-supabase-setup.md).
 
 ## Install / release
 
 - **Google Play** (recommended; includes payment auto-capture): `app.maarugang.mobile`. Being set up; testers will join through the internal-testing opt-in link.
 - **APK from GitHub:** every push to `main` publishes a release *apk-N* with a standard APK (installs anywhere), an auto-capture APK, the Play AAB, and emulator smoke-test evidence.
-- **Updating:** install a newer GitHub APK over the old one and your data stays. Switching between a GitHub APK and the Play version means uninstalling, which **erases the data on that phone**. JSON backups can be exported but not restored yet.
+- **Updating:** install a newer GitHub APK over the old one and your data stays (except from builds before `apk-20`, which were signed with a different key: Android refuses the update). Switching between a GitHub APK and the Play version means uninstalling, which **erases the data on that phone**. JSON backups can be exported but not restored yet.
 - How builds, signing, versioning, the Play upload and crash diagnostics work: **[docs/08-android-release.md](docs/08-android-release.md)**. Play listing, Data safety, permissions: [docs/play/](docs/play/). Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md).
 
 ## What's in it
@@ -37,15 +37,14 @@ M1–M7 are done. Every push to `main` is tested, built and launched on an emula
 
 The app is complete without an account. To add backup, use on several phones, and shared groups with friends:
 
-1. Create a free project at supabase.com.
-2. Apply the schema: `npx supabase link --project-ref <ref>`, then `npx supabase db push` (runs everything in `supabase/migrations/`, including RLS, sync RPCs and the private `receipts` bucket policies). Create the bucket `receipts` (private) in Storage if your project doesn't have it.
-3. Auth → Providers → Email: enable it, and make the *Magic Link* email template include `{{ .Token }}` so users get a 6-digit code.
-4. Create `.env.local` with:
-   ```
-   EXPO_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
-   EXPO_PUBLIC_SUPABASE_ANON_KEY=<anon public key>
-   ```
-5. Rebuild the app. *You & settings → Account & sync* now offers sign-in. Group settings get an **Invite** button for friends you added by name; they open the `hisaab://join?t=…` link, sign in, and see the same group.
+**Follow [docs/11-supabase-setup.md](docs/11-supabase-setup.md)**: every step, in a browser, no tools needed. In short:
+
+1. Create a free Supabase project, paste [`supabase/setup.sql`](supabase/setup.sql) into its SQL Editor and run it.
+2. Connect an email sender (Gmail with an app password), and put `{{ .Token }}` in **both** the *Confirm signup* and *Magic Link* email templates.
+3. Add the project URL and the public anon/publishable key as GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (or in `.env.local` for local work). Never the `service_role` or secret key.
+4. Build again. *You & settings → Account & sync* now offers sign-in. The person who has the group taps **Invite** next to each member; friends open the link or paste the message under *Groups → Join with an invite*.
+
+People can [delete their account](docs/delete-account.md) in the app. Bills in shared groups stay for the other members.
 
 How sync works (LWW per row, expense aggregates, gap-safe cursor, identity merge on invite): [docs/07-sync-protocol.md](docs/07-sync-protocol.md).
 
@@ -69,6 +68,7 @@ supabase/migrations/   Postgres schema, RLS, integrity triggers, sync RPC, analy
 test/                  vitest: domain + real-SQLite repository tests
 scripts/               bundle-migrations.mjs, pg-smoke-test.sh
 e2e/web-flow.cjs       Playwright script for the full user flow on Expo web
+e2e/sync-flow.cjs      Two phones sharing a group, against a local Postgres (usage at the top of the file)
 docs/                  spec, architecture, schema, UX, roadmap, sync, Android release, capture, chat; play/ has the store listing kit
 ```
 

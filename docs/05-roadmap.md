@@ -113,5 +113,16 @@ Details: [10-chat.md](10-chat.md).
 | Summary | "Cost per member": total cost (share of expenses, whoever paid), paid, deposits given/received and what came from their own pocket; shareable as text |
 | CSV import | Optional `type` column (`expense` / `deposit` / `discount`); names match regardless of case and spacing; an entry since marked as a deposit isn't imported again |
 
+## ✅ M8 — Sync ready to switch on
+
+| Area | Delivered |
+|---|---|
+| Setup | One file to paste (`supabase/setup.sql`) and a step-by-step guide ([11-supabase-setup.md](11-supabase-setup.md)); CI bundles the two public values and refuses a secret key |
+| Joining | *Join with an invite* takes the pasted message, for chat apps that don't make `hisaab://` links tappable; sign-in codes of 6 to 10 digits |
+| Account deletion | In the app and by a [web page](delete-account.md); shared bills stay for friends |
+| Fixes | Balances are right straight after joining from an invite (before, only after a restart); explicit database privileges |
+
+Not yet tested against a hosted Supabase project (only real Postgres with the same migrations and rules).
+
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

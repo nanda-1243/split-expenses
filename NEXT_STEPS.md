@@ -31,13 +31,13 @@ browser/computer access to *your* accounts). Everything in the repo is ready for
 | | State |
 |---|---|
 | App code | Ready for a first internal-testing release. M1–M7 are done and on `main` |
-| Newest checked build | **`apk-17`** (versionCode 117): tests pass, both APKs launched and stayed open on the emulator. A newer `apk-<N>` may exist; **always use the newest release whose title doesn't say FAILED** |
-| Signing | **Not set up as of `apk-17`**: it is *debug-signed*, so Play will refuse its `.aab`. Do steps 1–3 first |
+| Newest checked build | **`apk-20`** (versionCode 120), signed with the Play upload key; both APKs launched and stayed open on the emulator. **Always use the newest release whose title doesn't say FAILED** |
+| Signing | **Done**: builds from `apk-20` on are signed with the Play upload key |
 | Automatic Play upload | Not set up (step 8) |
-| Sync | **Off** in every build so far (no Supabase keys). Shared groups across phones and chat between members don't work until step 10 |
-| Play Console | Not visible from the repo. Tick the boxes below as you finish them |
+| Sync | App side **done**. **Off** in builds until the Supabase project is set up and its two public values are GitHub secrets: step 10 |
+| Play Console | Internal testing is live. Tick the boxes below as you finish the rest |
 
-**Start here:** step 1 (upload key) → 2 (secrets) → 3 (signed build) → 4 and 5.
+**Start here:** step 10 (Supabase, so the group syncs between phones). Then the SMS declaration (step 6), automatic uploads (step 8) and production (step 11).
 
 **New since the first handoff.** None of these adds a permission or a new kind of data, so the Play forms are affected only by chat:
 - group chat and comments on expenses, with report and block (needs sync): affects content rating, Data safety and the listing (steps 6, 7 and 10);
@@ -48,11 +48,10 @@ browser/computer access to *your* accounts). Everything in the repo is ready for
 
 > **⚠ Don't lose data when moving to the Play version.** Android can't update a GitHub APK to the Play
 > version, because the signatures differ, so the old app must be uninstalled, and that **erases its data**.
-> The app can *export* a JSON backup but **can't restore one yet**. Before uninstalling on a phone with real data,
-> either wait for a restore feature, or make sure everything on it can come back through *Settings → Import
-> expenses (CSV)*. That import covers expenses, deposits and discounts. It doesn't cover settle-up payments, incomes,
-> budgets, rules, recurring bills, receipts or chat, and the app's own CSV exports aren't in the import format.
-> Safest for now: test the Play version on a **different phone**.
+> The safe way is sync: install a build with sync over the old app, sign in, wait for *Synced just now*, and check on
+> a **second phone** that everything is there. Only then uninstall, install from Play and sign in again.
+> Sync doesn't carry app settings or unreviewed drafts. The JSON backup is not a way back: the app can't restore one yet.
+> GitHub APKs before `apk-20` were debug-signed, so newer GitHub APKs can't update those phones either.
 
 ## 1. Create the upload key (once, on your own computer, about 2 min)
 
@@ -141,13 +140,20 @@ Full steps: `docs/08-android-release.md` → *Play service account*.
 - [ ] In a group: *Add a discount or refund* → tick a bill → save; the *Summary* tab's cost per member goes down.
 - [ ] If anything crashes: *Settings → Diagnostics → Share logs*, or the files in **Downloads/Hisaab/**.
 
-## 10. Optional: shared groups across phones (Supabase sync)
+## 10. Shared groups across phones (Supabase sync): do this now
 
-- [ ] Follow README → *Turn on sync*: create a free Supabase project, apply `supabase/migrations`, enable email OTP, then add
-      `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` as GitHub **secrets** and expose them to the build steps
-      in `android-apk.yml` (`env:`). Without them the app runs fully offline. `npx supabase db push` applies all the migrations, including chat, deposits and discounts.
-- [ ] **Before a build with sync goes to Play:** sign-in creates an account, and Play then requires a way to delete the account **inside the app** and a **web link** for it. Neither exists yet (today it's by email, privacy policy §7). Build these first, then update Data safety and add the sync lines to the listing.
-- [ ] Group chat needs sync too: friends must join each group from an invite. In Supabase, check that **Database → Publications → supabase_realtime** includes `messages` (the migration adds it when the publication exists), so open chats update live. Review reports under **Table editor → message_reports** (see `docs/10-chat.md`, *Moderation*).
+The app side is done. What's left is the Supabase project, which only its owner can set up. **Follow [`docs/11-supabase-setup.md`](docs/11-supabase-setup.md) from top to bottom**; it has every value to enter and a table of problems.
+
+- [x] Create the Supabase project (under a different email account; that's fine).
+- [ ] Database: paste `supabase/setup.sql` into the SQL Editor → *Hisaab is ready* (guide step 2).
+- [ ] Email sender: Gmail with an app password (guide step 3).
+- [ ] **Both** email templates send `{{ .Token }}` (guide step 4).
+- [ ] GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, then run the workflow (guide step 5). The build stops if a secret key is pasted by mistake.
+- [ ] Release notes say **sync is on**; test with two phones (guide step 6).
+- [ ] **Before uploading that `.aab` to Play:** switch Data safety to the *sync on* answers and enter the account deletion URL `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md` (guide step 7).
+- [ ] Reports of chat messages arrive under **Table Editor → message_reports** (`docs/10-chat.md`, *Moderation*).
+
+**Never** put the database password, the `service_role`/secret key or the Gmail app password in GitHub, a file or a chat.
 
 ## 11. Production
 

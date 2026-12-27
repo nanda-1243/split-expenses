@@ -13,11 +13,11 @@ Google's definitions decide the answers:
 |---|---|---|
 | Does your app collect or share any of the required user data types? | **Yes** | Only because of *optional* sync: the email address, financial info and group chat messages uploaded to the sync backend when the user signs in. Without sign-in nothing is collected. |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** | Sync uses HTTPS (Supabase); exchange-rate lookups use HTTPS |
-| Do you provide a way for users to request that their data is deleted? | **Yes** | Local: *Settings → Privacy & security → Erase*. Synced data: request by email (privacy policy §7). |
+| Do you provide a way for users to request that their data is deleted? | **Yes** | Local: *Settings → Privacy & security → Erase*. Synced data: *Account & sync → Delete account…* in the app, or by email ([delete-account.md](../delete-account.md)). |
 
 **Which answers to use.** Builds so far ship **without** sync (no `EXPO_PUBLIC_SUPABASE_URL`), so nothing is collected and there's no sign-in:
 - **Now, sync off:** answer **No** to the first question, and say the app doesn't let users create an account. The data-type table below doesn't apply.
-- **When a build with sync goes to Play:** change the first question to **Yes** and use everything below, in the same release. Sign-in creates an account, so Play also requires account deletion **in the app** and through a **web link**. Neither exists yet; build them first.
+- **When a build with sync goes to Play:** change the first question to **Yes** and use everything below, in the same release. Account creation method: *other* (a code sent by email, no password). Account deletion URL: `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md`. The app also deletes accounts itself, under *Account & sync → Delete account…*.
 
 Deposits, discounts, cost per member and CSV import send nothing off the phone.
 

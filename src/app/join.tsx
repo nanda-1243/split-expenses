@@ -2,6 +2,7 @@
  * Invite links: hisaab://join?t=<token> (expo-router maps it to this route).
  * A friend added you to a group by name; joining links that placeholder to
  * your account so you see the group and your balance on your own phone.
+ * Opened without a token (Groups → Join with an invite), it takes a pasted invite instead.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -9,15 +10,17 @@ import { View } from 'react-native';
 import { maskEmail } from '../sync/account';
 import { useAuth } from '../sync/auth';
 import { getTransport, syncNow } from '../sync/index';
-import { claimErrorText } from '../features/sync/inviteText';
-import { Button, Card, Screen, T } from '../ui/components';
+import { claimErrorText, parseInvite } from '../features/sync/inviteText';
+import { Button, Card, Field, Screen, T } from '../ui/components';
 import { space, useTheme } from '../ui/theme';
 
 export default function JoinScreen() {
   const t = useTheme();
   const auth = useAuth();
   const raw = useLocalSearchParams<{ t?: string }>();
-  const token = (Array.isArray(raw.t) ? raw.t[0] : raw.t)?.trim() ?? '';
+  const [pasted, setPasted] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const token = pasted ?? (Array.isArray(raw.t) ? raw.t[0] : raw.t)?.trim() ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,11 +40,26 @@ export default function JoinScreen() {
     }
   };
 
+  const acceptPaste = () => {
+    const found = parseInvite(text);
+    setError(found ? null : 'There’s no invite in that text. Copy the whole message your friend sent and paste it here.');
+    setPasted(found);
+  };
+
   let body;
-  if (!token) {
-    body = <T>This invite link is incomplete. Ask your friend to share it again.</T>;
-  } else if (!auth.configured) {
+  if (!auth.configured) {
     body = <T>This version of the app can’t join shared groups: sync isn’t set up in this build.</T>;
+  } else if (!token) {
+    body = (
+      <>
+        <T style={{ marginBottom: space.md }}>Paste the message your friend sent you.</T>
+        <Field accessibilityLabel="Invite message or link" placeholder="hisaab://join?t=…" value={text} onChangeText={(v) => {
+            setText(v);
+            setError(null);
+          }} multiline autoCapitalize="none" autoCorrect={false} style={{ minHeight: 88, textAlignVertical: 'top' }} />
+        <Button title="Continue" onPress={acceptPaste} disabled={!text.trim()} />
+      </>
+    );
   } else if (!auth.ready) {
     body = <T muted>Checking your account…</T>;
   } else if (!auth.user) {
@@ -76,7 +94,7 @@ export default function JoinScreen() {
       <Stack.Screen options={{ title: 'Join group' }} />
       <Card>
         <T variant="h3" style={{ marginBottom: space.sm }}>
-          You’re invited 👋
+          {token ? 'You’re invited 👋' : 'Join with an invite'}
         </T>
         {body}
       </Card>

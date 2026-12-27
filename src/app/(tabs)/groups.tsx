@@ -8,6 +8,7 @@ import { peopleById } from '../../db/repo/people';
 import type { Group, GroupType } from '../../db/schema';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
+import { isSyncConfigured } from '../../lib/supabase';
 import { Button, Card, Chip, Empty, Money, Screen, T } from '../../ui/components';
 import { radius, space, useTheme } from '../../ui/theme';
 
@@ -183,6 +184,13 @@ export default function Groups() {
           {direct.map(card)}
         </>
       )}
+
+      {filter === 'all' && isSyncConfigured() ? (
+        <Card style={{ marginTop: space.xl }}>
+          <T muted>Did a friend send you an invite to their group?</T>
+          <Button title="Join with an invite" variant="secondary" onPress={() => router.push('/join')} style={{ marginTop: space.sm }} />
+        </Card>
+      ) : null}
 
       {filter === 'all' || filter === 'friends' ? (
         <Card style={{ marginTop: space.xl }}>

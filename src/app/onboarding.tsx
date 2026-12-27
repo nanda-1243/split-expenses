@@ -7,6 +7,7 @@ import { getPerson, updatePerson } from '../db/repo/people';
 import { isValidVpa } from '../domain/upi';
 import { DEFAULT_SELF_NAME, markOnboarded } from '../features/onboarding/gate';
 import { hapticSuccess } from '../lib/haptics';
+import { isSyncConfigured } from '../lib/supabase';
 import { Button, Card, Field, Screen, T } from '../ui/components';
 import { radius, space, useTheme } from '../ui/theme';
 
@@ -14,7 +15,7 @@ type Step = 0 | 1 | 2;
 const STEPS = 3;
 
 /** Leave onboarding for Home, optionally opening a first screen on top of it. */
-function finish(next?: '/group/new' | '/balances?add=1') {
+function finish(next?: '/group/new' | '/balances?add=1' | '/join') {
   markOnboarded(getDb().db);
   router.replace('/');
   if (next) router.push(next);
@@ -117,6 +118,7 @@ export default function Onboarding() {
             {name.trim() ? `Hi ${name.trim().split(/\s+/)[0]}, where to start?` : 'Where to start?'}
           </T>
           <T muted>You can do all of these later from Home.</T>
+          {isSyncConfigured() ? <Choice emoji="💌" title="Join with an invite" body="A friend already added you to their group." onPress={() => finish('/join')} /> : null}
           <Choice emoji="👥" title="Create a group" body="A trip, your flat, a dinner: split costs with several people." onPress={() => finish('/group/new')} />
           <Choice emoji="🤝" title="Add a friend" body="Keep a running balance with one person." onPress={() => finish('/balances?add=1')} />
           <Choice emoji="📒" title="Just track my own spending" body="Personal expenses, income, budgets and insights." onPress={() => finish()} />

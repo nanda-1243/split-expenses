@@ -11,9 +11,12 @@
 import { sql } from 'drizzle-orm';
 import { emitChange } from '../db/events';
 import { getSelfPersonId, getSetting, setSetting } from '../db/repo/common';
+import { getPerson } from '../db/repo/people';
 import { seed } from '../db/seed';
 import type { AppDB } from '../db/types';
+import { uuidv7 } from '../lib/id';
 import { SYNC_KEYS } from './protocol';
+import { remapPerson } from './remap';
 
 /** Email of the owning account, kept only to explain a refusal ("belongs to a…@…"). */
 export const ACCOUNT_EMAIL_KEY = 'sync_user_email';
@@ -94,4 +97,29 @@ export function eraseLocalDataAndReset(db: AppDB): void {
   });
   seed(db); // restores any system category; self person and base currency already exist
   emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'drafts', 'rules', 'budgets', 'messages', 'recurring', 'categories', 'settings');
+}
+
+/** Every synced table: after detaching, all of it is "not uploaded yet" again. */
+const SYNCED_TABLES = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'activity_log', 'messages'] as const;
+
+/**
+ * The server account was deleted: keep this phone's ledger as a plain local copy that belongs to no
+ * account. The user gets a fresh person id, because in groups shared with friends the old one stays
+ * behind on the server as a name. Signing in later (any account) uploads this copy as new data.
+ */
+export function detachAccount(db: AppDB): void {
+  const oldId = getSelfPersonId(db);
+  const old = getPerson(db, oldId);
+  const newId = uuidv7();
+  db.transaction((tx) => {
+    remapPerson(tx, oldId, newId);
+    tx.run(sql`UPDATE people SET display_name = ${old?.displayName ?? 'You'}, user_id = NULL, rev = 1, created_by = ${newId},
+      updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ${newId}`);
+    for (const table of SYNCED_TABLES) {
+      const own = table === 'categories' ? ' WHERE is_system = 0 AND external = 0' : table === 'activity_log' ? '' : ' WHERE rev > 0';
+      tx.run(sql.raw(`UPDATE ${table} SET dirty = 1, server_seq = NULL${own}`));
+    }
+    for (const key of [...Object.values(SYNC_KEYS), ACCOUNT_EMAIL_KEY]) tx.run(sql`DELETE FROM settings WHERE key = ${key}`);
+  });
+  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'messages', 'recurring', 'categories', 'settings');
 }

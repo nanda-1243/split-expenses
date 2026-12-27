@@ -1,6 +1,6 @@
 # Hisaab Privacy Policy
 
-_Last updated: 18 December 2026_
+_Last updated: 27 December 2026_
 
 Hisaab is a free expense tracker and bill splitter. It's built so that **your financial data stays on your phone**. There are no ads, no analytics and no tracking, and we don't sell or share data with anyone.
 
@@ -48,7 +48,7 @@ Only in these cases, and only when you use the feature:
 | Feature | What is sent | To whom |
 |---|---|---|
 | **Exchange rates.** Used when you record an amount in another currency. | The currency codes and the date. No amounts, names or personal data. | `api.frankfurter.app`, a free public service run on data published by the European Central Bank |
-| **Sync & shared groups.** Off unless you sign in under *Account & sync*. | Your email address, used for sign-in. Then your groups, people, expenses, settle-ups, categories, incomes, rules, recurring bills, budgets, activity history, receipt photos and group chat messages. Group data, including chat messages and expense comments, is visible to members of that group. A deleted message keeps no text on the server. While a chat is open, the app keeps a live connection to the same service to hear about new messages. Raw notification and SMS text is **never** synced. | The Supabase project that runs that build's sync service. Data is encrypted in transit (HTTPS). |
+| **Sync & shared groups.** Off unless you sign in under *Account & sync*. | Your email address, used for sign-in. Then your groups, people, expenses, settle-ups, categories, incomes, rules, recurring bills, budgets, activity history, receipt photos and group chat messages. Group data, including chat messages and expense comments, is visible to members of that group. A deleted message keeps no text on the server. While a chat is open, the app keeps a live connection to the same service to hear about new messages. Raw notification and SMS text is **never** synced. | The Supabase project that runs that build's sync service, operated by the Hisaab developer, who can technically access the data stored there. Other people see only the groups they share with you. Data is encrypted in transit (HTTPS). |
 | **Reporting a chat message.** Only when you tap *Report*, and only with sync on. | The message id, its group, your account id, the reason and any note you add | The Hisaab developer, through the same Supabase project. Other members can't see reports. |
 | **Sharing and exporting.** Exports, statements, reminders and logs. | Whatever you choose to share | Whoever you share it with, through Android's share sheet |
 | **Email or UPI apps you open from Hisaab** (e.g. *Pay via UPI*). | The payee, amount and note you see before confirming | The app you pick |
@@ -76,7 +76,7 @@ To help fix problems, Hisaab keeps a small log of app events and errors **on you
 ## 7. Deleting your data
 
 - **On your phone:** *Settings → Privacy & security → Erase all data on this phone*, or uninstall the app.
-- **If you used sync:** signing out keeps your synced data on the server. To delete it there, contact us at the address below and we'll delete your account and data within 30 days.
+- **If you used sync:** signing out keeps your synced data on the server. To delete it, use *Settings → Account & sync → Delete account…*. It takes effect straight away. If you no longer have the app, contact us at the address below and we'll do it within 30 days. Bills in groups that friends have joined stay for them, showing you by name only. Details: [Delete your Hisaab account](delete-account.md).
 
 ## 8. Children
 

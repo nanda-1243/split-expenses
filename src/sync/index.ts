@@ -183,6 +183,12 @@ export function stopSync() {
   setStatus({ phase: idlePhase(), pending: localPending() });
 }
 
+/** Resolves once no sync is running (and drops a queued follow-up). Call after stopSync(). */
+export function whenSyncIdle(): Promise<void> {
+  followUp = false;
+  return running ?? Promise.resolve();
+}
+
 export const getSyncStatus = () => status;
 
 export function subscribeSyncStatus(l: () => void): () => void {
