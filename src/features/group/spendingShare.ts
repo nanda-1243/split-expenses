@@ -22,13 +22,22 @@ export interface MemberSpendingRow extends MemberSpendingInput {
   isMe: boolean;
 }
 
-/** "gave ₹5,000.00 deposit", or null when the member has none. */
+/**
+ * "received ₹5,000.00 in deposits · ₹4,080.00 from own pocket", or null when the member has no deposits.
+ * Own pocket = bills they paid − deposits received + deposits given. Below zero, they haven't
+ * spent all of the deposit money yet.
+ */
 export function depositNote(m: MemberSpendingInput, currency: string): string | null {
   const parts = [
     ...(m.depositPaidMinor > 0 ? [`gave ${formatMoney(m.depositPaidMinor, currency)} deposit`] : []),
     ...(m.depositReceivedMinor > 0 ? [`received ${formatMoney(m.depositReceivedMinor, currency)} in deposits`] : []),
   ];
-  return parts.length ? parts.join(' · ') : null;
+  if (!parts.length) return null;
+  // Paid no bills and only gave a deposit: the deposit is the whole story.
+  if (m.paidMinor === 0 && m.depositReceivedMinor === 0) return parts.join(' · ');
+  const pocket = m.paidMinor - m.depositReceivedMinor + m.depositPaidMinor;
+  parts.push(pocket >= 0 ? `${formatMoney(pocket, currency)} from own pocket` : `${formatMoney(-pocket, currency)} of it not spent yet`);
+  return parts.join(' · ');
 }
 
 /** Highest cost first; ties by name so every phone shows the same order. */

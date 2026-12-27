@@ -380,7 +380,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.locator('text="Cy gave Bo a deposit" >> visible=true').first().waitFor();
   await shot('35-deposit-timeline');
   await openTab('Summary');
-  await seen('Bo: total cost ₹2,770.00, paid ₹9,080.00, received ₹5,000.00 in deposits');
+  await seen('Bo: total cost ₹2,770.00, paid ₹9,080.00, received ₹5,000.00 in deposits · ₹4,080.00 from own pocket');
   await seen('Cy: total cost ₹2,770.00, paid ₹0.00, gave ₹5,000.00 deposit');
   await page.locator('text="Share with the group" >> visible=true').first().scrollIntoViewIfNeeded();
   await shot('36-deposit-summary');
