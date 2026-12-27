@@ -145,10 +145,10 @@ Full steps: `docs/08-android-release.md` → *Play service account*.
 The app side is done. What's left is the Supabase project, which only its owner can set up. **Follow [`docs/11-supabase-setup.md`](docs/11-supabase-setup.md) from top to bottom**; it has every value to enter and a table of problems.
 
 - [x] Create the Supabase project (under a different email account; that's fine).
-- [ ] Database: paste `supabase/setup.sql` into the SQL Editor → *Hisaab is ready* (guide step 2).
-- [ ] Email sender: Gmail with an app password (guide step 3).
-- [ ] **Both** email templates send `{{ .Token }}` (guide step 4).
-- [ ] GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, then run the workflow (guide step 5). The build stops if a secret key is pasted by mistake.
+- [x] Database: paste `supabase/setup.sql` into the SQL Editor → *Hisaab is ready* (guide step 2).
+- [x] Email sender: Gmail with an app password (guide step 3).
+- [x] **Both** email templates send `{{ .Token }}` (guide step 4).
+- [x] GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, then run the workflow (guide step 5). The build stops if a secret key is pasted by mistake.
 - [ ] Release notes say **sync is on**; test with two phones (guide step 6).
 - [ ] **Before uploading that `.aab` to Play:** switch Data safety to the *sync on* answers and enter the account deletion URL `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md` (guide step 7).
 - [ ] Reports of chat messages arrive under **Table Editor → message_reports** (`docs/10-chat.md`, *Moderation*).
