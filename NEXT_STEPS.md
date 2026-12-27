@@ -26,6 +26,34 @@
 **What Claude can't do from a cloud session:** set GitHub secrets, use Play Console, or create Google Cloud service accounts. Those steps need a person (or Claude with
 browser/computer access to *your* accounts). Everything in the repo is ready for them.
 
+## 0a. Where things stand (27 December 2026)
+
+| | State |
+|---|---|
+| App code | Ready for a first internal-testing release. M1–M7 are done and on `main` |
+| Newest checked build | **`apk-17`** (versionCode 117): tests pass, both APKs launched and stayed open on the emulator. A newer `apk-<N>` may exist; **always use the newest release whose title doesn't say FAILED** |
+| Signing | **Not set up as of `apk-17`**: it is *debug-signed*, so Play will refuse its `.aab`. Do steps 1–3 first |
+| Automatic Play upload | Not set up (step 8) |
+| Sync | **Off** in every build so far (no Supabase keys). Shared groups across phones and chat between members don't work until step 10 |
+| Play Console | Not visible from the repo. Tick the boxes below as you finish them |
+
+**Start here:** step 1 (upload key) → 2 (secrets) → 3 (signed build) → 4 and 5.
+
+**New since the first handoff.** None of these adds a permission or a new kind of data, so the Play forms are affected only by chat:
+- group chat and comments on expenses, with report and block (needs sync): affects content rating, Data safety and the listing (steps 6, 7 and 10);
+- CSV import of a whole trip;
+- cost per member on the Summary tab, shareable as text;
+- "This was a deposit" for money handed to another member;
+- discounts and refunds, off one or several bills.
+
+> **⚠ Don't lose data when moving to the Play version.** Android can't update a GitHub APK to the Play
+> version, because the signatures differ, so the old app must be uninstalled, and that **erases its data**.
+> The app can *export* a JSON backup but **can't restore one yet**. Before uninstalling on a phone with real data,
+> either wait for a restore feature, or make sure everything on it can come back through *Settings → Import
+> expenses (CSV)*. That import covers expenses, deposits and discounts. It doesn't cover settle-up payments, incomes,
+> budgets, rules, recurring bills, receipts or chat, and the app's own CSV exports aren't in the import format.
+> Safest for now: test the Play version on a **different phone**.
+
 ## 1. Create the upload key (once, on your own computer, about 2 min)
 
 ```bash
@@ -50,8 +78,8 @@ GitHub → `nanda-1243/split-expenses` → *Settings → Secrets and variables �
 
 - [ ] Push any commit to `main`, or *Actions → Android APK → Run workflow*.
 - [ ] Open the new release `apk-<N>` (repo → *Releases*) and check:
-  - its notes say **signed with the upload key** (not debug);
-  - the smoke table says **ALIVE** for both `standard` and `play`. If not, open `smoke-<label>-errors.txt` / `smoke-<label>-logcat.txt` (search `FATAL`) and fix before continuing;
+  - its notes say **signed with the Play upload key** (not *debug-signed*);
+  - the smoke table says **ALIVE** for both the *standard APK* and the *auto-capture APK* (same code as the Play bundle). If not, open `smoke-standard-errors.txt` / `smoke-autocapture-errors.txt` or the matching `-logcat.txt` (search `FATAL`) and fix before continuing;
   - it has `hisaab-<ver>-build<N>-<sha>.aab`: you'll upload this in step 5.
 
 ## 4. Create the app in Play Console (about 5 min)
@@ -69,7 +97,7 @@ Play Console → *Create app*:
 - [ ] Release notes: paste `distribution/whatsnew/whatsnew-en-US`.
 - [ ] *Testers* tab → create an email list (your Gmail and friends) → save → copy the **opt-in link**.
 - [ ] *Review release → Start rollout to Internal testing*.
-- [ ] On your phone: open the opt-in link → *Become a tester* → install **from Play**. Uninstall any sideloaded Hisaab first: different signatures can't update each other.
+- [ ] On your phone: open the opt-in link → *Become a tester* → install **from Play**. A sideloaded Hisaab on that phone has to be uninstalled first, which **erases its data**: read the warning in §0a before doing that.
 
 ## 6. App content (Policy → App content), required before testers outside internal
 
@@ -77,9 +105,10 @@ Play Console → *Create app*:
   - [x] Contact email filled in `docs/privacy-policy.md`, `docs/play/listing.md`, `docs/chat-rules.md` and `src/features/chat/contact.ts` (`DEVELOPER_CONTACT`, used by *Report message → Email the developer*).
 - [ ] **Ads:** No.
 - [ ] **App access:** all functionality is available without special access (no login needed).
-- [ ] **Content rating:** questionnaire → category *Utility / productivity*. Answer **Yes** to "users can interact or exchange content" (group chat between invited members); every other answer "No". Expect *Everyone / 3+* with the *Users Interact* notice.
+- [ ] **Content rating:** questionnaire → category *Utility / productivity*. Answer **Yes** to "users can interact or exchange content" (group chat between invited members, which reaches other people once sync is on); every other answer "No". Expect *Everyone / 3+* with the *Users Interact* notice.
 - [ ] **Target audience:** 18+.
-- [ ] **Data safety:** answer exactly as in `docs/play/data-safety.md`.
+- [ ] **Data safety:** answer as in `docs/play/data-safety.md`. It has one set of answers for builds without sync (now) and one for builds with sync.
+- [ ] **Account deletion** (part of Data safety): the app has **no account creation** while sync is off. See step 10 before turning sync on.
 - [ ] **Financial features:** declare *personal finance: budgeting / expense tracking*; no loans, no payments processed by the app.
 - [ ] **Sensitive permissions:**
   - **Notification access:** no form; the in-app disclosure screen (*Settings → Auto-capture payments*) is what reviewers look for.
@@ -88,7 +117,7 @@ Play Console → *Create app*:
 
 ## 7. Store listing (Grow → Store presence → Main store listing)
 
-- [ ] Short and full description from `docs/play/listing.md`.
+- [ ] Short and full description from `docs/play/listing.md`. The copy describes only what works without sync; chat and shared-group lines to add later are listed under it.
 - [ ] App icon: `docs/play/icon-512.png` · Feature graphic: `docs/play/feature-graphic.png`.
 - [ ] Phone screenshots: `docs/play/screenshots/01…06*.png` (1080×2400).
 - [ ] Category **Finance**; contact email; website (repo URL is fine).
@@ -109,13 +138,15 @@ Full steps: `docs/08-android-release.md` → *Play service account*.
 - [ ] *Settings → Bank SMS → Allow* → *Import the last 90 days* → drafts appear; running it again adds nothing.
 - [ ] Share an order email from Gmail to Hisaab → a draft or enrichment appears.
 - [ ] *Settings → Import expenses* → import a CSV (format on that screen); importing again adds nothing.
+- [ ] In a group: *Add a discount or refund* → tick a bill → save; the *Summary* tab's cost per member goes down.
 - [ ] If anything crashes: *Settings → Diagnostics → Share logs*, or the files in **Downloads/Hisaab/**.
 
 ## 10. Optional: shared groups across phones (Supabase sync)
 
 - [ ] Follow README → *Turn on sync*: create a free Supabase project, apply `supabase/migrations`, enable email OTP, then add
       `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` as GitHub **secrets** and expose them to the build steps
-      in `android-apk.yml` (`env:`). Without them the app runs fully offline.
+      in `android-apk.yml` (`env:`). Without them the app runs fully offline. `npx supabase db push` applies all the migrations, including chat, deposits and discounts.
+- [ ] **Before a build with sync goes to Play:** sign-in creates an account, and Play then requires a way to delete the account **inside the app** and a **web link** for it. Neither exists yet (today it's by email, privacy policy §7). Build these first, then update Data safety and add the sync lines to the listing.
 - [ ] Group chat needs sync too: friends must join each group from an invite. In Supabase, check that **Database → Publications → supabase_realtime** includes `messages` (the migration adds it when the publication exists), so open chats update live. Review reports under **Table editor → message_reports** (see `docs/10-chat.md`, *Moderation*).
 
 ## 11. Production

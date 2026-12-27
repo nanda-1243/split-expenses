@@ -67,7 +67,7 @@ Code: `modules/share-intent`, `plugins/withShareIntent.js`, `src/domain/orderTex
 
 ## CSV expense import
 
-*Settings → Import expenses (CSV)* brings a whole trip or group over from another app or a spreadsheet: one row per expense, `group,date,description,category,amount,currency,paid_by,split`. The user picks which name is "me"; groups and people are created as needed. Rows identical to an expense already in the group are skipped, so re-importing is safe.
+*Settings → Import expenses (CSV)* brings a whole trip or group over from another app or a spreadsheet: one row per expense, `group,date,description,category,amount,currency,paid_by,split`, plus an optional `type`: `expense` (default), `deposit` (money `paid_by` handed to the one person in `split`; not spending) or `discount` (money `paid_by` got back on bills, shared by `split`). Amounts are always positive. The user picks which name is "me"; groups and people are created as needed. Names match regardless of case and spacing. Rows identical to an entry already in the group are skipped, including one since marked as a deposit, so re-importing is safe.
 
 Code: `src/domain/importCsv.ts`, `src/db/repo/importer.ts`, `src/app/import.tsx`.
 

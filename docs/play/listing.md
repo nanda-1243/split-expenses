@@ -22,7 +22,9 @@ SPLIT WITH FRIENDS
 • Settle by UPI in one tap, or record cash
 • Friendly reminders with a UPI link, sent through any chat app
 • Trip summary: day-wise spend, category totals and a clear statement per person
-• Group chat and comments on any expense, with report and block (needs sync)
+• Cost per member: what the trip really cost each person, whoever paid
+• Deposits: money handed to a friend for bookings isn't counted as spending
+• Discounts and refunds, off one bill or several, shared fairly
 
 TRACK YOUR OWN MONEY
 • Personal expenses and income side by side
@@ -44,13 +46,19 @@ INSIGHTS, FREE AND UNLIMITED
 
 PRIVATE BY DESIGN
 • Everything is stored on your phone and works fully offline
-• No account needed. Optional sync if you want to share groups
+• No account needed
 • Bank SMS and payment notifications are read on your phone and never uploaded
 • No analytics, no tracking, no ads
 • App lock with fingerprint or PIN, and hide from recent apps
 
 Made for India, useful everywhere.
 ```
+
+**Add these lines only when a build with sync is on Play** (they don't work without it, and the listing must match the app):
+- under *Split with friends*: `• Group chat and comments on any expense, with report and block`
+- under *Private by design*, replacing "No account needed": `• No account needed. Optional sync if you want to share groups`
+
+If the build has `PLAY_INCLUDE_SMS=false`, also leave out the *Bank SMS (optional)* line and shorten the privacy line to "Payment notifications are read on your phone and never uploaded" until SMS is approved.
 
 **Category:** Finance
 **Tags** (choose up to 5 in the Console): Budgeting, Personal finance, Expense tracker, Bill splitting, Money management

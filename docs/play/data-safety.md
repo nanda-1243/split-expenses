@@ -1,6 +1,6 @@
 # Google Play: Data safety form answers
 
-Answers for *Play Console → Policy → App content → Data safety*. They're accurate to the code as of build 100+ (December 2026). Re-check them whenever a feature that sends data is added.
+Answers for *Play Console → Policy → App content → Data safety*. They're accurate to the code as of build 17, versionCode 117 (27 December 2026). Re-check them whenever a feature that sends data is added.
 
 Google's definitions decide the answers:
 - **Collected** means data transmitted *off the device* (to us or a third party).
@@ -15,7 +15,11 @@ Google's definitions decide the answers:
 | Is all of the user data collected by your app encrypted in transit? | **Yes** | Sync uses HTTPS (Supabase); exchange-rate lookups use HTTPS |
 | Do you provide a way for users to request that their data is deleted? | **Yes** | Local: *Settings → Privacy & security → Erase*. Synced data: request by email (privacy policy §7). |
 
-If the build ships **without** sync configured (no `EXPO_PUBLIC_SUPABASE_URL`, which is the current state), the strictly accurate answer to the first question is **No**. Answer "Yes" once sync ships, so the form doesn't need changing later.
+**Which answers to use.** Builds so far ship **without** sync (no `EXPO_PUBLIC_SUPABASE_URL`), so nothing is collected and there's no sign-in:
+- **Now, sync off:** answer **No** to the first question, and say the app doesn't let users create an account. The data-type table below doesn't apply.
+- **When a build with sync goes to Play:** change the first question to **Yes** and use everything below, in the same release. Sign-in creates an account, so Play also requires account deletion **in the app** and through a **web link**. Neither exists yet; build them first.
+
+Deposits, discounts, cost per member and CSV import send nothing off the phone.
 
 ## Data types (only if "Yes" above)
 

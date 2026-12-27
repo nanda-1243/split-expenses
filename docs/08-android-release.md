@@ -32,7 +32,7 @@ Play rejects an upload whose `versionCode` it has seen before. Never upload an A
 - **Upload key.** You create it once and keep it secret. CI signs the AAB and both APKs with it.
 - **App signing key.** Google holds it under **Play App Signing**, which is mandatory for new apps. Google re-signs what users download. If the upload key is lost, ask Google Play support to reset it: Console → *Setup → App signing → Request upload key reset*.
 - `plugins/withReleaseSigning.js`, an Expo config plugin, adds a `hisaabUpload` signing config to `android/app/build.gradle` and uses it for `release` **only when `HISAAB_UPLOAD_STORE_FILE` is set**. Otherwise release builds keep the template's debug signing, so forks and local builds still work.
-- Debug-signed and upload-key-signed APKs can't update each other. Uninstall once when switching.
+- Debug-signed and upload-key-signed APKs can't update each other. Neither can update the version installed from Play, which Google signs with its own key. Switching means uninstalling once, which erases the data on that phone; a JSON backup can't be restored yet.
 
 ### Create the upload key (once)
 
@@ -74,7 +74,7 @@ Without the signing secrets, builds are debug-signed and nothing is uploaded to 
 ## 5. The CI pipeline, step by step
 
 1. **Version code:** `APP_VERSION_CODE = 100 + run number`.
-2. **Checks:** `npm ci` → `npm run verify`, which runs typecheck, lint and about 400 tests. A failure stops everything.
+2. **Checks:** `npm ci` → `npm run verify`, which runs typecheck, lint and about 480 tests. A failure stops everything.
 3. **Upload key:** decoded into the runner's temp directory if the secret exists. Never printed or uploaded.
 4. **Standard APK:**
    1. Module excluded → `expo prebuild --clean` → `assembleRelease`.
@@ -128,7 +128,7 @@ The Play API can't create the first release of a new app. That has to happen in 
    - Privacy policy: `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`
    - App access: all features usable without an account.
    - Ads: no.
-   - Content rating questionnaire: a finance utility with no user-generated public content.
+   - Content rating questionnaire: a finance utility. Answer **Yes** to users interacting or exchanging content (group chat between invited members); everything else No.
    - Target audience: 18+.
    - Data safety: answers in `docs/play/data-safety.md`.
    - Government app: no.
@@ -181,4 +181,4 @@ Internal testing (up to 100 testers, available in minutes) → **Closed testing*
 | "App blocked to protect your device" when sideloading | Play Protect blocks the auto-capture APK (notification listener / SMS). Install the standard APK, or install from Play. |
 | Play rejects the bundle: "uses SMS permissions" / restricted permissions | The SMS declaration isn't approved yet (§8a). Set `PLAY_INCLUDE_SMS=false` and re-run. |
 | App closes at launch | Read `smoke-standard-errors.txt` from the release. On a phone, look in Downloads/Hisaab for `hisaab-crash-…` / `hisaab-exit-…`. |
-| Update fails to install over an older build | The signing keys differ (debug vs upload key). Uninstall the old build; local data is lost unless sync was on. Export a JSON backup first. |
+| Update fails to install over an older build | The signing keys differ (debug vs upload key). Uninstall the old build; local data is lost unless sync was on. A JSON backup can be exported but **not restored** yet, so don't uninstall a copy with data you need; CSV import brings back expenses, deposits and discounts only. |

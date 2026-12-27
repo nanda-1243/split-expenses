@@ -7,13 +7,18 @@ A free, offline-first expense tracker and bill splitter. Every feature is unlock
 ```bash
 npm install
 npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlite is native)
-npm run verify           # typecheck + lint + ~200 unit/integration tests
+npm run verify           # typecheck + lint + ~480 unit/integration tests
 ```
+
+## Status
+
+M1–M7 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is optional and off in the published builds, so shared groups across phones and chat between members need the setup below.
 
 ## Install / release
 
-- **Google Play** (recommended; includes payment auto-capture): `app.maarugang.mobile`. Testers join through the internal-testing opt-in link.
+- **Google Play** (recommended; includes payment auto-capture): `app.maarugang.mobile`. Being set up; testers will join through the internal-testing opt-in link.
 - **APK from GitHub:** every push to `main` publishes a release *apk-N* with a standard APK (installs anywhere), an auto-capture APK, the Play AAB, and emulator smoke-test evidence.
+- **Updating:** install a newer GitHub APK over the old one and your data stays. Switching between a GitHub APK and the Play version means uninstalling, which **erases the data on that phone**. JSON backups can be exported but not restored yet.
 - How builds, signing, versioning, the Play upload and crash diagnostics work: **[docs/08-android-release.md](docs/08-android-release.md)**. Play listing, Data safety, permissions: [docs/play/](docs/play/). Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md).
 
 ## What's in it
@@ -23,6 +28,8 @@ npm run verify           # typecheck + lint + ~200 unit/integration tests
 **M2 / M3:** optional sync and shared groups (Supabase), invites, receipts · 30+ currencies with ECB rates · budgets · custom-range insights, category-by-month bars, PDF statements · categories learned from your history · local notifications (bills, budgets, nudges) · fast at 50k expenses.
 
 **M5 / M6:** Google Play build with bank-SMS and payment-notification capture, Share to Hisaab · group chat and comments on expenses (with sync), with report and block.
+
+**M7:** cost per member (what the trip cost each person, whoever paid), shareable as text · deposits: money handed to another member moves balances but isn't spending · discounts and refunds as separate entries, off one or several bills and shared the way those bills were.
 
 **M1.5 (Splitkaro parity, everything free):** incomes and money flow · Bills tab (paste bank SMS → drafts, recurring bills/income, auto-categorize rules) · group tabs with Remind, day-wise and A/B/C/D summaries, trip checklist, member management and CSV export · global Balances · Insights with donut, daily bars, 6-month trend, comparisons and forecast · natural-language search · custom categories.
 
@@ -62,7 +69,7 @@ supabase/migrations/   Postgres schema, RLS, integrity triggers, sync RPC, analy
 test/                  vitest: domain + real-SQLite repository tests
 scripts/               bundle-migrations.mjs, pg-smoke-test.sh
 e2e/web-flow.cjs       Playwright script for the full user flow on Expo web
-docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roadmap, Splitkaro parity plan
+docs/                  spec, architecture, schema, UX, roadmap, sync, Android release, capture, chat; play/ has the store listing kit
 ```
 
 ## Scripts
@@ -80,7 +87,8 @@ docs/                  Phase 1–5 spec, architecture, schema, UX blueprint, roa
 ### Notes
 - **Web** is a dev and testing target only. expo-sqlite on web needs cross-origin isolation. `metro.config.js` adds the headers to bundles, but the Expo dev server doesn't add them to the HTML document, so the E2E script injects them. Real web hosting must send `COEP: credentialless` and `COOP: same-origin`.
 - **Diagnostics:** every console line, startup checkpoint and uncaught error is written to an on-device log (`modules/crash-log`, installed in `Application.onCreate` before any JS). A crash also saves a report with the stack and this process's logcat to `Downloads/Hisaab/`; the previous run's abnormal exit (native crash, ANR) is recorded on the next start. Settings → Diagnostics → *Share logs*. Render errors show a recovery screen with the same button instead of closing.
-- **Import:** Settings → Import expenses (CSV): `group,date,description,category,amount,currency,paid_by,split` with `Name=amount;…` lists. Duplicates are skipped, so re-importing is safe.
+- **Import:** Settings → Import expenses (CSV): `group,date,description,category,amount,currency,paid_by,split` with `Name=amount;…` lists, plus an optional `type` column (`expense`, `deposit` or `discount`; amounts are always positive). Duplicates are skipped, so re-importing is safe.
+- **Discounts** are stored as expenses with negative amounts (payers and splits too); **deposits** are settlements with `kind = 'deposit'`. Queries over expenses must allow for negative amounts.
 - Money is always an integer of minor units (paise). Balances are always derived from the ledger, never written by app code: `balance_totals` is maintained by SQLite triggers and verified against a from-scratch sum in tests.
 - **Migrations:** after editing `src/db/schema.ts`, run `npm run db:generate` and rename the generated file. Never `DROP` an index or table in a migration: on expo-sqlite a fresh install runs every migration in one session, and a drop fails with "database table is locked" while earlier statements on that table are unfinalized. Add new objects instead.
 
