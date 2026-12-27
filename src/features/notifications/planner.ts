@@ -31,7 +31,9 @@ export interface NotificationPrefs {
   weekly: { enabled: boolean };
   /** Category budget crossing 80% / 100% (default ON: you set the budget to hear about it). */
   budgets: boolean;
-  /** "New message in Goa" when a sync brings group chat messages (default ON). Not a push service. */
+  /** "Asha added “Dinner” · ₹2,640": other members' changes in shared groups (default ON). */
+  changes: boolean;
+  /** "New message in Goa" when a sync brings group chat messages (default ON). */
   messages: boolean;
   /** No notification is delivered inside quiet hours; it moves to the end of them. */
   quiet: { enabled: boolean; start: string; end: string };
@@ -42,6 +44,7 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   nudge: { enabled: false, weekday: 6, thresholdMinor: 50_000 }, // Saturday, ₹500
   weekly: { enabled: false },
   budgets: true,
+  changes: true,
   messages: true,
   quiet: { enabled: true, start: '22:00', end: '08:00' },
 };
@@ -66,6 +69,7 @@ export function parsePrefs(json: string | undefined | null): NotificationPrefs {
     nudge: { enabled: bool(n.enabled, DEFAULT_PREFS.nudge.enabled), weekday, thresholdMinor: threshold },
     weekly: { enabled: bool(raw.weekly?.enabled, DEFAULT_PREFS.weekly.enabled) },
     budgets: bool(raw.budgets, DEFAULT_PREFS.budgets),
+    changes: bool(raw.changes, DEFAULT_PREFS.changes),
     messages: bool(raw.messages, DEFAULT_PREFS.messages),
     quiet: { enabled: bool(q.enabled, DEFAULT_PREFS.quiet.enabled), start: hhmm(q.start, DEFAULT_PREFS.quiet.start), end: hhmm(q.end, DEFAULT_PREFS.quiet.end) },
   };

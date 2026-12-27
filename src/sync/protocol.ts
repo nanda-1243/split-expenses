@@ -128,7 +128,8 @@ export interface SyncTransport {
 
 /** Optional engine hooks (receipt uploads run after a successful push). */
 export interface SyncHooks {
-  afterPush?: () => Promise<void>;
+  /** `groupIds`: shared groups whose activity or chat this push changed on the server. */
+  afterPush?: (groupIds: string[]) => Promise<void>;
 }
 
 export type SyncPhase = 'disabled' | 'signed_out' | 'idle' | 'syncing' | 'error';

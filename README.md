@@ -46,6 +46,8 @@ The app is complete without an account. To add backup, use on several phones, an
 
 People can [delete their account](docs/delete-account.md) in the app. Bills in shared groups stay for the other members.
 
+**Notifications:** when a friend adds or changes something in a shared group, the others are told. Out of the box that relies on the background sync (15 minutes at best); [docs/12-push-setup.md](docs/12-push-setup.md) makes it instant.
+
 How sync works (LWW per row, expense aggregates, gap-safe cursor, identity merge on invite): [docs/07-sync-protocol.md](docs/07-sync-protocol.md).
 
 ## Project layout

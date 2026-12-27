@@ -143,6 +143,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
 
   async function push(report: SyncReport) {
     const items = collectPush();
+    const touchedGroups = new Set<string>();
     for (let i = 0; i < items.length; i += batchSize) {
       const chunk = items.slice(i, i + batchSize);
       const changes: PushChanges = { rows: {}, expenses: [] };
@@ -174,7 +175,11 @@ export function createSyncEngine(opts: SyncEngineOptions) {
             continue;
           }
           if (r.status === 'stale') report.stale++;
-          else report.pushed++;
+          else {
+            report.pushed++;
+            // What friends are told about: activity entries and chat messages.
+            if ((r.table === 'activity_log' || r.table === 'messages') && it.table === r.table && typeof it.row.group_id === 'string') touchedGroups.add(it.row.group_id);
+          }
           const table = TABLES[r.table].table;
           const conds = [eq(col(table, 'id'), r.id)];
           // An edit made while this push was in flight bumped rev: leave that row dirty.
@@ -192,7 +197,7 @@ export function createSyncEngine(opts: SyncEngineOptions) {
         }
       });
     }
-    if (opts.hooks?.afterPush) await opts.hooks.afterPush();
+    if (opts.hooks?.afterPush) await opts.hooks.afterPush([...touchedGroups]);
   }
 
   // ---------------------------------------------------------------- pull

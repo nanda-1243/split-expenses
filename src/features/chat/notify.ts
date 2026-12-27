@@ -4,7 +4,7 @@
  *
  * - A device-local watermark (highest server_seq already considered) makes each message notify at
  *   most once, whatever its created_at (a friend's offline message can arrive hours later).
- * - The very first run only sets the watermark: installing or signing in never floods you.
+ * - The very first run, and joining from an invite, only sets the watermark: neither floods you.
  * - Never for your own messages, deleted ones, blocked people, read ones or the chat on screen.
  * - Inside quiet hours nothing is raised and the watermark waits, so the next sync after quiet
  *   hours reports what is still unread.
@@ -17,6 +17,8 @@ import type { AppDB } from '../../db/types';
 import { shiftOutOfQuietHours, type NotificationPrefs } from '../notifications/planner';
 
 const WATERMARK_KEY = 'chat_notified_seq';
+/** Whose watermark it is: joining a group from an invite changes who "me" is and brings old messages along. */
+const WATERMARK_ME_KEY = 'chat_notified_me';
 
 export interface MessageNotice {
   groupId: string;
@@ -34,8 +36,11 @@ function clip(s: string, n: number) {
 
 export function collectMessageNotices(db: AppDB, prefs: NotificationPrefs, now: Date, activeGroupId: string | null): MessageNotice[] {
   const top = db.select({ s: messages.serverSeq }).from(messages).orderBy(desc(messages.serverSeq)).limit(1).get()?.s ?? 0;
+  const me = getSelfPersonId(db);
   const stored = getSetting(db, WATERMARK_KEY);
-  if (stored === undefined) {
+  const storedMe = getSetting(db, WATERMARK_ME_KEY);
+  if (storedMe !== me) setSetting(db, WATERMARK_ME_KEY, me);
+  if (stored === undefined || (storedMe !== undefined && storedMe !== me)) {
     setSetting(db, WATERMARK_KEY, String(top));
     return [];
   }
@@ -45,7 +50,6 @@ export function collectMessageNotices(db: AppDB, prefs: NotificationPrefs, now: 
   setSetting(db, WATERMARK_KEY, String(top));
   if (!prefs.messages) return [];
 
-  const me = getSelfPersonId(db);
   const blocked = new Set(listBlocked(db));
   const rows = db
     .select({ m: messages, author: people.displayName, groupName: groups.name, groupDeleted: groups.deletedAt })

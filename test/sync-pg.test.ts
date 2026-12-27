@@ -15,6 +15,8 @@ import { saveIncome } from '../src/db/repo/incomes';
 import { listGroupMessages, sendMessage } from '../src/db/repo/messages';
 import { updatePerson } from '../src/db/repo/people';
 import { saveRule } from '../src/db/repo/rules';
+import { collectChangeNotices } from '../src/features/notifications/changes';
+import { DEFAULT_PREFS } from '../src/features/notifications/planner';
 import { detachAccount } from '../src/sync/account';
 import { createSyncEngine } from '../src/sync/engine';
 import { createPgTransport } from './support/pgTransport';
@@ -85,16 +87,16 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
   });
 
   // ------------------------------------------------------------------ account deletion
-  /** Call an RPC as `uid`, like PostgREST does. */
-  async function rpc<T>(uid: string, fn: string): Promise<T> {
+  /** Run SQL as `uid`, like PostgREST does. */
+  async function asUser(uid: string, sqlText: string, args: unknown[]) {
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
       await c.query('SET LOCAL ROLE authenticated');
       await c.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
-      const { rows } = await c.query(`select public.${fn}() as r`);
+      const res = await c.query(sqlText, args);
       await c.query('COMMIT');
-      return rows[0].r as T;
+      return res;
     } catch (e) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw e;
@@ -102,6 +104,7 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
       c.release();
     }
   }
+  const rpc = async <T>(uid: string, fn: string) => (await asUser(uid, `select public.${fn}() as r`, [])).rows[0].r as T;
   /** Rows anywhere in the public schema that still mention `value` (a user id, a phone number…). */
   async function mentions(value: string): Promise<string[]> {
     const { rows } = await pool.query("select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
@@ -214,5 +217,54 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
     expect((await a2.syncOnce()).rejected).toBe(0);
     await b.sync();
     expect(balances(a, groupId)).toEqual(balances(b, groupId));
+  });
+
+  // ------------------------------------------------------------------ notifications
+  it('a friend’s new bill becomes a notification after sync, and joining stays quiet', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    const collect = (d: typeof a) => collectChangeNotices(d.db, DEFAULT_PREFS, noon, null);
+    expect(collect(b)).toEqual([]); // the group's history is not news
+    equalExpense(a, groupId, a.me(), [a.me(), bob], 264000, 'Dinner');
+    collect(a);
+    await a.sync();
+    await b.sync();
+    expect(collect(b).map((n) => n.body)).toEqual([expect.stringMatching(/ added “Dinner” · ₹2,640\.00\. Your share ₹1,320\.00\.$/)]);
+    await a.sync();
+    expect(collect(a)).toEqual([]);
+  });
+
+  it('push: wakes only the other members’ phones, and only for my own groups', async () => {
+    const touched: string[][] = [];
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const token = (n: string) => `${n}-${randomUUID()}`;
+    const [ta, tb, tc] = [token('phone-a'), token('phone-b'), token('phone-c')];
+    const c = device(backend, await backend.newUser());
+    await c.sync();
+    const register = (uid: string, t: string) => asUser(uid, 'select public.register_device($1, $2)', [t, 'android']);
+    await register(a.uid, ta);
+    await register(b.uid, tb);
+    await register(c.uid, tc);
+    const targets = async (uid: string) => (await pool.query('select public.push_targets($1, $2) as t', [uid, [groupId]])).rows.map((r) => r.t);
+    expect(await targets(a.uid)).toEqual([tb]);
+    expect(await targets(b.uid)).toEqual([ta]);
+    expect(await targets(c.uid)).toEqual([]); // not a member: learns nothing
+    await expect(asUser(a.uid, 'select public.push_targets($1, $2)', [a.uid, [groupId]])).rejects.toThrow(/permission denied/);
+    await expect(asUser(a.uid, 'select * from public.device_tokens', [])).rejects.toThrow(/permission denied/);
+
+    await register(c.uid, tb); // someone else signs in on Bob's old phone
+    expect(await targets(a.uid)).toEqual([]);
+    await asUser(b.uid, 'select public.unregister_device($1)', [ta]); // not Bob's phone: ignored
+    expect(await targets(b.uid)).toEqual([ta]);
+    await rpc(a.uid, 'delete_account');
+    expect((await pool.query('select 1 from public.device_tokens where token = $1', [ta])).rowCount).toBe(0);
+
+    // The engine reports exactly the shared groups a push touched.
+    const b2 = createSyncEngine({ db: b.db, transport: b.transport, userId: b.uid, emit: () => undefined, hooks: { afterPush: async (g) => void touched.push(g) } });
+    equalExpense(b, groupId, bob, [bob], 1000, 'Tea');
+    await b2.syncOnce();
+    await b2.syncOnce();
+    expect(touched).toEqual([[groupId], []]);
   });
 });

@@ -14,6 +14,7 @@
 #   ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD   → sign with the Play upload key
 #   PLAY_SERVICE_ACCOUNT_JSON                               → upload the AAB to Google Play
 #   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY → turn sync on (docs/11-supabase-setup.md)
+#   GOOGLE_SERVICES_JSON                                    → instant push (docs/12-push-setup.md)
 # Repository variables (optional): PLAY_TRACK (default internal), PLAY_RELEASE_STATUS (default draft),
 #   PLAY_INCLUDE_SMS (default true; false = Play build without bank SMS capture)
 name: Android build
@@ -78,6 +79,18 @@ jobs:
           fi
           node scripts/check-sync-config.mjs
           echo "SYNC_STATE=sync is on" >> "$GITHUB_ENV"
+
+      - name: Prepare Firebase for push
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "PUSH_STATE=instant push is off (changes arrive with the background sync)" >> "$GITHUB_ENV"; exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/google-services.json"
+          node scripts/check-firebase-config.mjs "$RUNNER_TEMP/google-services.json"
+          echo "GOOGLE_SERVICES_FILE=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+          echo "PUSH_STATE=instant push is on" >> "$GITHUB_ENV"
 
       # Upload key → read by plugins/withReleaseSigning.js through these env vars. The keystore
       # file lives in the runner's temp dir and is never printed or uploaded.
@@ -248,4 +261,4 @@ jobs:
 
             Google Play: ${{ steps.playsummary.outputs.text }}.
 
-            Final Android permissions: `permissions-standard.txt`, `permissions-play.txt`. Smoke evidence: `smoke-<variant>-errors.txt`, `-logcat.txt`, `-screen.png`, `-crash-files.txt`. Everything works offline; ${{ env.SYNC_STATE }}.
+            Final Android permissions: `permissions-standard.txt`, `permissions-play.txt`. Smoke evidence: `smoke-<variant>-errors.txt`, `-logcat.txt`, `-screen.png`, `-crash-files.txt`. Everything works offline; ${{ env.SYNC_STATE }}; ${{ env.PUSH_STATE }}.

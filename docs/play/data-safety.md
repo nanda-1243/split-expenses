@@ -32,7 +32,8 @@ Deposits, discounts, cost per member and CSV import send nothing off the phone.
 | Photos and videos → **Photos** | Yes | No | Optional | App functionality | Receipt photos, uploaded only when signed in with sync on |
 | Messages → **Other in-app messages** | Yes | No | Optional (only with sync on) | App functionality | Group chat messages and expense comments, synced to the backend so members of that group receive them. Delivery to the members the user writes to is a user-initiated transfer, so under Play's definitions it isn't *sharing*. Message reports go only to the developer |
 | Messages → **SMS or MMS** | **No** | No | n/a | n/a | The Play build reads bank/UPI transaction SMS (`READ_SMS`/`RECEIVE_SMS`) and payment notifications, but the text is processed **on device only** and never transmitted, so under Play's definitions it isn't *collected*. The parsed amount/merchant only leaves the phone as part of an expense the user saves, and only with sync on (see Financial info) |
-| App activity, Web browsing, Location, Contacts, Calendar, Audio, Files, Health, Device IDs, App info & performance | No | No | n/a | n/a | No analytics or crash reporting. Crash logs stay on the device unless the user shares them manually (user-initiated sharing isn't "collection") |
+| Device or other IDs → **Device or other IDs** | Yes | No | Optional (only when signed in, in builds with push) | App functionality | The Firebase push token of the phone, stored with the account so friends' changes arrive at once. Answer *No* while the release notes say "instant push is off" |
+| App activity, Web browsing, Location, Contacts, Calendar, Audio, Files, Health, App info & performance | No | No | n/a | n/a | No analytics or crash reporting. Crash logs stay on the device unless the user shares them manually (user-initiated sharing isn't "collection") |
 
 For each collected type, Play asks:
 - **Is this data processed ephemerally?** No.
@@ -40,6 +41,7 @@ For each collected type, Play asks:
 - **Purposes:** App functionality (+ Account management for email). Not analytics, ads, personalization or fraud prevention.
 
 ## Third parties
+- **Google (Firebase Cloud Messaging)** delivers empty wake-up messages as a *service provider*. No Firebase Analytics or Crashlytics is included.
 - **Supabase** acts as a *service provider* processing data on our behalf. Per Play's definition this is **not "sharing"**.
 - **api.frankfurter.app** receives only currency codes and dates. That isn't user data, so nothing to declare.
 

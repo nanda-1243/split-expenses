@@ -8,21 +8,26 @@ import { Platform } from 'react-native';
 
 export const DAILY_TASK = 'hisaab-daily';
 
-/** 12 hours, in minutes. The OS treats it as a minimum and picks the actual time (iOS: often overnight). */
-const MIN_INTERVAL_MINUTES = 12 * 60;
+/** In minutes. The OS treats these as minimums and picks the actual time (iOS: often overnight). */
+const LOCAL_INTERVAL_MINUTES = 12 * 60;
+/** Signed in: also fetch friends' changes. 15 is the shortest Android allows. */
+const SYNC_INTERVAL_MINUTES = 15;
 
 /**
  * Register the task when there's something for it to do (a notification kind is on, or repeating
- * bills exist and need materializing), unregister otherwise. Safe to call repeatedly.
+ * bills exist and need materializing), unregister otherwise. `syncing` runs it as often as the OS
+ * allows, so friends' changes arrive even without push. Safe to call repeatedly.
  */
-export async function ensureBackgroundTask(needed: boolean): Promise<void> {
+export async function ensureBackgroundTask(needed: boolean, syncing = false): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
     const registered = await TaskManager.isTaskRegisteredAsync(DAILY_TASK);
-    if (needed && !registered) {
+    const minimumInterval = syncing ? SYNC_INTERVAL_MINUTES : LOCAL_INTERVAL_MINUTES;
+    const current = registered ? (await TaskManager.getTaskOptionsAsync<{ minimumInterval?: number }>(DAILY_TASK))?.minimumInterval : undefined;
+    if (needed && (!registered || current !== minimumInterval)) {
       const status = await BackgroundTask.getStatusAsync();
       if (status !== BackgroundTask.BackgroundTaskStatus.Available) return;
-      await BackgroundTask.registerTaskAsync(DAILY_TASK, { minimumInterval: MIN_INTERVAL_MINUTES });
+      await BackgroundTask.registerTaskAsync(DAILY_TASK, { minimumInterval });
     } else if (!needed && registered) {
       await BackgroundTask.unregisterTaskAsync(DAILY_TASK);
     }

@@ -11,6 +11,7 @@ import { getDb } from '../db/client';
 import { RECEIPT_BUCKET } from '../features/receipts/paths';
 import { restoreLocalReceipts } from '../features/receipts/restore';
 import { uploadPendingReceipts } from '../features/receipts/upload';
+import { registerForPush, reportChanges, unregisterFromPush } from '../features/notifications/push';
 import { getSupabase, isSyncConfigured } from '../lib/supabase';
 import { bindAccount, checkAccount, detachAccount, eraseLocalDataAndReset } from './account';
 import { configureSync, startSync, stopSync, syncNow, whenSyncIdle } from './index';
@@ -93,6 +94,7 @@ export async function verifyEmailCode(email: string, code: string): Promise<{ ok
 export async function signOut(): Promise<void> {
   stopSync();
   const client = getSupabase();
+  if (client) await unregisterFromPush(client); // while the session can still say whose phone this is
   // 'local' scope: sign out this device only, never the user's other phones.
   if (client) await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
   applySession(null);
@@ -171,10 +173,25 @@ function applySession(session: Session | null) {
   if (!wasSignedIn) {
     startSync();
     void syncNow().catch(() => undefined);
+    const client = getSupabase();
+    if (client) void registerForPush(client);
   }
 }
 
 let initialized = false;
+let sessionRestored: Promise<void> = Promise.resolve();
+
+/**
+ * One sync from a headless background task (no screen mounted). Resolves false when there's nothing
+ * to sync with: no backend in this build, signed out, or blocked.
+ */
+export async function syncInBackground(): Promise<boolean> {
+  initAccountSync();
+  await sessionRestored;
+  if (!state.user || state.blocked) return false;
+  await syncNow();
+  return true;
+}
 
 /** Call once from the root layout, after the database is ready. Safe to call again. */
 export function initAccountSync(): void {
@@ -185,8 +202,10 @@ export function initAccountSync(): void {
     // A transport exists only for a signed-in, non-blocked session; otherwise the engine idles as signed_out/disabled.
     transportFactory: () => (client && state.session && !state.blocked ? createSupabaseTransport(client) : null),
     hooks: {
-      afterPush: async () => {
-        if (client && state.session && state.user) await uploadPendingReceipts(getDb().db, client, state.user.id);
+      afterPush: async (groupIds) => {
+        if (!client || !state.session || !state.user) return;
+        if (groupIds.length) void reportChanges(client, groupIds); // friends' phones hear about it right away
+        await uploadPendingReceipts(getDb().db, client, state.user.id);
       },
     },
   });
@@ -194,7 +213,7 @@ export function initAccountSync(): void {
     setState({ ready: true });
     return;
   }
-  client.auth
+  sessionRestored = client.auth
     .getSession()
     .then(({ data }) => applySession(data.session))
     .catch(() => setState({ ready: true }));

@@ -2,7 +2,7 @@
  * Imperative side of local notifications: permissions, the Android channel, and diff-applying the
  * planner's output to the OS queue. Web is a no-op everywhere (isSupported() === false).
  *
- * Nothing here talks to a server. Notifications are scheduled on the device, for the device owner.
+ * Nothing here talks to a server. Notifications are created on the device, for the device owner.
  */
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -10,7 +10,10 @@ import { Linking, Platform } from 'react-native';
 import { getDb, isDbReady } from '../../db/client';
 import { subscribeChanges } from '../../db/events';
 import type { AppDB } from '../../db/types';
+import { SYNC_KEYS } from '../../sync/protocol';
+import { getSetting, setSetting } from '../../db/repo/common';
 import { ensureBackgroundTask } from './backgroundRegistration';
+import { collectChangeNotices, getActiveGroup } from './changes';
 import { anyEnabled, fingerprint, localIsoDate, NOTIFICATION_ID_PREFIX, planNotifications, type PlannedNotification } from './planner';
 import { collectPlanState, loadPrefs, markBudgetAlertsFired } from './state';
 import { autocapturePermissionGranted } from '../autocapture/native';
@@ -19,6 +22,7 @@ import { collectMessageNotices, getActiveChat } from '../chat/notify';
 
 export const CHANNEL_ID = 'reminders';
 export const MESSAGES_CHANNEL_ID = 'messages';
+export const CHANGES_CHANNEL_ID = 'changes';
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
@@ -39,6 +43,15 @@ async function ensureMessagesChannel(): Promise<void> {
     name: 'Group messages',
     description: 'New chat messages and expense comments from your groups',
     importance: AndroidImportance.DEFAULT,
+  });
+}
+
+async function ensureChangesChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANGES_CHANNEL_ID, {
+    name: 'Group changes',
+    description: 'When a friend adds, changes or deletes something in a shared group',
+    importance: AndroidImportance.HIGH,
   });
 }
 
@@ -63,6 +76,38 @@ export async function postMessageNotifications(): Promise<number> {
   return notices.length;
 }
 
+/** Tell the user what friends added or changed in shared groups, per the last sync (changes.ts). */
+export async function postChangeNotifications(): Promise<number> {
+  if (!isSupported() || !isDbReady()) return 0;
+  const { db } = getDb();
+  if ((await getPermission()) !== 'granted') return 0;
+  const notices = collectChangeNotices(db, loadPrefs(db), new Date(), getActiveGroup());
+  if (!notices.length) return 0;
+  await ensureChangesChannel();
+  for (const n of notices) {
+    await Notifications.scheduleNotificationAsync({
+      identifier: n.id,
+      content: { title: n.title, body: n.body, data: { url: n.url } },
+      trigger: Platform.OS === 'android' ? { channelId: CHANGES_CHANNEL_ID } : null,
+    });
+  }
+  return notices.length;
+}
+
+const ASKED_KEY = 'notif_asked_for_groups';
+
+/**
+ * Sharing groups is the moment notifications start to matter: ask once, after signing in (or on the
+ * first start of a version that has this, for people already signed in). Never asks twice.
+ */
+export async function askForGroupNotificationsOnce(): Promise<void> {
+  if (!isSupported() || !isDbReady()) return;
+  const { db } = getDb();
+  if (!getSetting(db, SYNC_KEYS.userId) || getSetting(db, ASKED_KEY) || !loadPrefs(db).changes) return;
+  setSetting(db, ASKED_KEY, '1');
+  if ((await getPermission()) === 'undetermined') await requestPermission();
+}
+
 export async function getPermission(): Promise<PermissionState> {
   if (!isSupported()) return 'unsupported';
   try {
@@ -74,7 +119,7 @@ export async function getPermission(): Promise<PermissionState> {
   }
 }
 
-/** Ask the OS. Only call this from a user action (turning a notification on, "Allow"). */
+/** Ask the OS. Call it from a user action (turning a notification on, "Allow") or askForGroupNotificationsOnce. */
 export async function requestPermission(): Promise<PermissionState> {
   if (!isSupported()) return 'unsupported';
   await ensureChannel(); // Android 13+: the prompt only appears once a channel exists.
@@ -137,7 +182,9 @@ async function applyPlan(): Promise<SyncOutcome> {
 
   // Keep the background task registered only while it has work to do.
   // Also needed while payment auto-capture is on, so captures are drained even if the app isn't opened.
-  void ensureBackgroundTask(anyEnabled(prefs) || state.recurring.some((r) => !r.paused && !r.finished) || autocapturePermissionGranted() || hasSmsPermission());
+  // Signed in, it also brings friends' changes.
+  const syncing = !!getSetting(db, SYNC_KEYS.userId) && (prefs.changes || prefs.messages);
+  void ensureBackgroundTask(syncing || anyEnabled(prefs) || state.recurring.some((r) => !r.paused && !r.finished) || autocapturePermissionGranted() || hasSmsPermission(), syncing);
 
   if ((await getPermission()) !== 'granted') return { scheduled: 0, cancelled: 0, kept: 0, skipped: 'no-permission' };
   await ensureChannel();
@@ -213,6 +260,7 @@ export function startNotificationAutoSync(debounceMs = 1500): () => void {
       if (isDbReady()) {
         void syncScheduledNotifications();
         void postMessageNotifications();
+        void postChangeNotifications();
       }
     }, debounceMs);
   });

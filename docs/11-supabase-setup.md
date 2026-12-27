@@ -15,7 +15,7 @@ Everything here is done once, in a browser, by whoever owns the Supabase project
 
 - [ ] Open [`supabase/setup.sql`](../supabase/setup.sql) on GitHub and use **Copy raw file**.
 - [ ] Supabase → **SQL Editor** → *New query* → paste **all** of it → **Run**. If Supabase warns about destructive operations, continue: the project is new and empty.
-- [ ] The result says **Hisaab is ready** with **19** tables.
+- [ ] The result says **Hisaab is ready** with **20** tables.
 
 It is all or nothing: on an error nothing is changed, so copy the error message and stop. Running it twice is refused with *already set up* and does no harm. It creates the tables, the access rules (RLS), the sync functions, the private `receipts` bucket and live chat updates.
 
@@ -81,6 +81,10 @@ Use two phones, or one phone and an emulator, with two email addresses. Use a th
 - [ ] Add an expense on each phone. Each shows up on the other within about a minute, or straight away with *Sync now*.
 - [ ] Attach a receipt photo on one phone and open it on the other.
 - [ ] Phone 2: *Account & sync → Delete account…*. Phone 1 still has the bills; **Authentication → Users** in Supabase no longer lists that email.
+
+## 6a. Instant notifications (optional, recommended)
+
+Follow [12-push-setup.md](12-push-setup.md). A new project already has its step 1.
 
 ## 7. Before a build with sync goes to Google Play
 

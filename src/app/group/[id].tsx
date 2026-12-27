@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { getGroup, listGroupMembers } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
 import { peopleById } from '../../db/repo/people';
@@ -12,6 +12,7 @@ import { ExpensesTab } from '../../features/group/ExpensesTab';
 import { SettingsTab } from '../../features/group/SettingsTab';
 import { shortDate, type GroupCtx } from '../../features/group/shared';
 import { SummaryTab } from '../../features/group/SummaryTab';
+import { setActiveGroup } from '../../features/notifications/changes';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { Empty, Screen, T } from '../../ui/components';
 import { Segmented } from '../../ui/Segmented';
@@ -30,6 +31,17 @@ export default function GroupDetail() {
   const t = useTheme();
   const { id, tab: initialTab, expense: commentOn } = useLocalSearchParams<{ id: string; tab?: Tab; expense?: string }>();
   const [tab, setTab] = useState<Tab>(TABS.some((x) => x.key === initialTab) ? (initialTab as Tab) : 'expenses');
+
+  // While this group is open its changes are already on screen: no notification for them.
+  useEffect(() => {
+    const follow = (s: string) => setActiveGroup(s === 'active' ? id : null);
+    follow(AppState.currentState ?? 'active');
+    const sub = AppState.addEventListener('change', follow);
+    return () => {
+      sub.remove();
+      setActiveGroup(null);
+    };
+  }, [id]);
 
   const data = useDbQuery(
     (db, me) => {

@@ -34,10 +34,11 @@ browser/computer access to *your* accounts). Everything in the repo is ready for
 | Newest checked build | **`apk-20`** (versionCode 120), signed with the Play upload key; both APKs launched and stayed open on the emulator. **Always use the newest release whose title doesn't say FAILED** |
 | Signing | **Done**: builds from `apk-20` on are signed with the Play upload key |
 | Automatic Play upload | Not set up (step 8) |
-| Sync | App side **done**. **Off** in builds until the Supabase project is set up and its two public values are GitHub secrets: step 10 |
+| Sync | **On** since `apk-23` |
+| Notifications of friends' changes | Work through the background sync. Instant push needs Firebase: step 10a |
 | Play Console | Internal testing is live. Tick the boxes below as you finish the rest |
 
-**Start here:** step 10 (Supabase, so the group syncs between phones). Then the SMS declaration (step 6), automatic uploads (step 8) and production (step 11).
+**Start here:** step 10a (instant notifications). Then the unticked boxes in step 10, the SMS declaration (step 6), automatic uploads (step 8) and production (step 11).
 
 **New since the first handoff.** None of these adds a permission or a new kind of data, so the Play forms are affected only by chat:
 - group chat and comments on expenses, with report and block (needs sync): affects content rating, Data safety and the listing (steps 6, 7 and 10);
@@ -154,6 +155,17 @@ The app side is done. What's left is the Supabase project, which only its owner 
 - [ ] Reports of chat messages arrive under **Table Editor → message_reports** (`docs/10-chat.md`, *Moderation*).
 
 **Never** put the database password, the `service_role`/secret key or the Gmail app password in GitHub, a file or a chat.
+
+## 10a. Instant notifications (Firebase): do this now
+
+Friends' changes already raise notifications, but only when the app checks in the background (15 minutes at best). To make them instant, **follow [`docs/12-push-setup.md`](docs/12-push-setup.md) from top to bottom**.
+
+- [ ] Run `supabase/migrations/20261230000000_push.sql` in the SQL Editor (guide step 1).
+- [ ] Firebase project with the Android app `app.maarugang.mobile`, Analytics off; `google-services.json` → GitHub secret `GOOGLE_SERVICES_JSON` (step 2).
+- [ ] Service-account key → Supabase Edge Functions secret `FCM_SERVICE_ACCOUNT` (step 3). **Never in GitHub or a chat.**
+- [ ] Edge Function `notify` deployed, legacy JWT check off (step 4).
+- [ ] Run the workflow; the release notes say **instant push is on**; test with a closed app (step 5).
+- [ ] When that build goes to Play: Data safety → add *Device or other IDs* (`docs/play/data-safety.md`).
 
 ## 11. Production
 

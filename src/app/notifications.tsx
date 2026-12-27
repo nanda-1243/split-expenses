@@ -1,6 +1,6 @@
 /**
- * Notification settings. Everything is local to this phone: notifications are scheduled on the
- * device for its owner, and nothing is ever sent to friends (reminding someone stays the explicit
+ * Notification settings. Notifications are created on this phone for its owner. Friends' changes
+ * arrive through sync; nothing here sends them anything (reminding someone stays the explicit
  * Remind/share action on their balance).
  */
 import { format, isToday, isTomorrow } from 'date-fns';
@@ -155,8 +155,14 @@ export default function NotificationsScreen() {
           onChange={(v) => void apply({ ...prefs, budgets: v }, v)}
         />
         <ToggleRow
+          title="Group changes"
+          subtitle="When a friend adds, changes or deletes a bill or payment in a group you share. Needs sync."
+          value={prefs.changes}
+          onChange={(v) => void apply({ ...prefs, changes: v }, v)}
+        />
+        <ToggleRow
           title="Group messages"
-          subtitle="When a sync brings new chat messages or expense comments from your friends. Hisaab has no push server, so these arrive when the app syncs."
+          subtitle="New chat messages and comments from your friends. Needs sync."
           value={prefs.messages}
           onChange={(v) => void apply({ ...prefs, messages: v }, v)}
         />
@@ -239,7 +245,7 @@ export default function NotificationsScreen() {
         <Button title="Send a test notification" variant="ghost" onPress={() => void sendTestNotification()} style={{ marginTop: space.md }} />
       )}
       <T variant="small" muted style={{ marginTop: space.md }}>
-        Notifications are created on this phone and never leave it. To remind a friend, use Remind on their balance.
+        Notifications are written on this phone. When you change a shared group, your friends’ phones are told only that something changed, never what. To remind a friend, use Remind on their balance.
       </T>
     </Screen>
   );

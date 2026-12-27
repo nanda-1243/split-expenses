@@ -50,16 +50,9 @@ A tampered client that edits someone else's message gets `rejected` from `sync_p
 - **Realtime (optional):** while a chat is open and you're signed in, `useChatRealtime` subscribes to Supabase Realtime `postgres_changes` on `messages` filtered by `group_id`. Each event (debounced 400 ms) just runs `syncNow()`. The protocol stays the only source of truth, so a dropped socket only delays delivery to the next sync. The migration adds `messages` to the `supabase_realtime` publication when that publication exists. Realtime applies the SELECT policy to each subscriber.
 - **Local notifications:** after any sync, `collectMessageNotices` (`src/features/chat/notify.ts`) raises one *"New message in Goa"* per group on the **Group messages** Android channel. It never notifies about your own, deleted, blocked or read messages, or the chat on screen. In quiet hours it waits. A `server_seq` watermark means each message notifies at most once, and the first run never floods. Tapping opens `/group/<id>?tab=chat`.
 
-### Known limitation: no push (follow-up)
+### Push
 
-Hisaab has no push server, so a phone learns about a new message only when it syncs: on open, on returning to the foreground, or while the chat is open (Realtime). A closed app is **not** woken for messages. The daily background task does no network sync.
-
-To add push later:
-1. Add `expo-notifications` push tokens (FCM on Android) and a `device_tokens` table (user_id, token, platform, updated_at; RLS owner-only).
-2. Add a Supabase **Database Webhook** or `pg_net` trigger on `messages` insert that calls an Edge Function.
-3. The Edge Function looks up the group's members (minus the author, minus anyone who blocked the author, which needs `chat_blocked` mirrored to the server) and sends FCM via the HTTP v1 API, using a service account stored as an Edge Function secret.
-4. Keep the payload contentless ("New message in Goa") and let the app sync to read it. Message text then never passes through Google.
-5. Update the privacy policy and Data safety form: device push tokens become *Device or other IDs*, shared with Google (FCM).
+A closed app is woken by a silent push when a friend writes, then syncs and raises the notification itself: see [12-push-setup.md](12-push-setup.md). Until that's set up, messages arrive with the background sync, every 15 minutes at best. A blocked person's message still wakes the phone but raises nothing.
 
 ## Moderation (Google Play user-generated-content policy)
 

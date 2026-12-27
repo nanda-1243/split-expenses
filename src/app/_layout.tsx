@@ -12,10 +12,11 @@ import { CrashScreen } from '../features/diagnostics/CrashScreen';
 import { AppLockGate } from '../features/lock/AppLockGate';
 import { useOnboardingRedirect } from '../features/onboarding/useOnboardingRedirect';
 import { useShareIntent } from '../features/share/useShareIntent';
+import { askForGroupNotificationsOnce } from '../features/notifications/service';
 import { useForegroundJobs } from '../hooks/useForegroundJobs';
 import { checkpoint } from '../lib/logger';
 import { useReducedMotion } from '../lib/motion';
-import { initAccountSync } from '../sync/auth';
+import { initAccountSync, useAuth } from '../sync/auth';
 import { useTheme } from '../ui/theme';
 
 // Native: open + migrate + seed synchronously before the first render (a few ms).
@@ -56,6 +57,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready) initAccountSync();
   }, [ready]);
+
+  const auth = useAuth();
+  const sharing = !!auth.user && !auth.blocked;
+  useEffect(() => {
+    if (ready && sharing) void askForGroupNotificationsOnce();
+  }, [ready, sharing]);
 
   if (!ready) {
     checkpoint(error ? 'showing startup error' : 'waiting for database');

@@ -57,6 +57,11 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 ## Switching accounts
 `sync_user_id` records which account this device's data belongs to. Signing in with a *different* account is refused. The user must sign back in as the original account, or explicitly erase local data first. Two people's ledgers are never silently mixed.
 
+## Telling friends about changes
+- After a push, `SyncHooks.afterPush(groupIds)` names the shared groups whose activity or chat changed. `reportChanges` passes them to the Edge Function `notify`, which finds the other active members' phones (`push_targets`, service role only) and sends each a silent Firebase message without content.
+- The receiving phone runs `syncInBackground()`, then `collectChangeNotices` (`src/features/notifications/changes.ts`) turns new `activity_log` rows by other people into notifications. A `server_seq` watermark, tied to the current self person, makes each change notify once and keeps a joined group's history quiet.
+- Without Firebase, the background task does the same sync about every 15 minutes at best. Setup: [12-push-setup.md](12-push-setup.md).
+
 ## Deleting an account
 - `delete_account()` acts on `auth.uid()` only and runs in one transaction. Personal rows, and groups no other account is in, are deleted. In groups with other accounts, ownership moves to the longest-standing other member, the leaver's `people` row stays as an unclaimed name without contact details, and their messages are soft-deleted with an empty body. Finally the `auth.users` row goes.
 - The app removes receipt files first, through the Storage API (`account_receipt_paths()` lists them), then calls `delete_account()`.
