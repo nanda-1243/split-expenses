@@ -15,6 +15,7 @@ import { tripDates, type GroupCtx } from '../../features/group/shared';
 import { SummaryTab } from '../../features/group/SummaryTab';
 import { setActiveGroup } from '../../features/notifications/changes';
 import { useDbQuery } from '../../hooks/useDbQuery';
+import { useSyncStatus } from '../../sync/index';
 import { goBack } from '../../lib/nav';
 import { Button, Empty, Screen } from '../../ui/components';
 import { space } from '../../ui/theme';
@@ -43,6 +44,10 @@ export default function GroupDetail() {
     };
   }, [id]);
 
+  // Just joined from an invite: the group exists, it's only not on this phone yet.
+  const sync = useSyncStatus();
+  const arriving = sync.phase === 'syncing' || sync.phase === 'error';
+
   const data = useDbQuery(
     (db, me) => {
       const group = getGroup(db, id);
@@ -63,7 +68,10 @@ export default function GroupDetail() {
   if (!data)
     return (
       <Screen>
-        <Empty emoji="🤷" title="Group not found" body="It may have been deleted." action={<Button title="Go back" variant="secondary" onPress={goBack} />} />
+        <Empty
+          emoji={arriving ? '👥' : '🤷'}
+          title={arriving ? 'Getting the group…' : 'Group not found'}
+          body={arriving ? 'It appears here as soon as it has arrived. On a slow connection this can take a minute.' : 'It may have been deleted.'} action={<Button title="Go back" variant="secondary" onPress={goBack} />} />
       </Screen>
     );
   const { me, group, people } = data;

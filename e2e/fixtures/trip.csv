@@ -1,0 +1,75 @@
+group,date,description,category,amount,currency,paid_by,split,type
+Kedarkantha Trek,2026-12-07,Train from chen…,Travel,9080,INR,Arjun=9080,Sameer=2270;Karthik=2270;Arjun=2270;Rohan=2270,expense
+Kedarkantha Trek,2026-12-07,Train from delhi …,Travel,4900,INR,Arjun=4900,Arjun=1225;Sameer=1225;Rohan=1225;Karthik=1225,expense
+Kedarkantha Trek,2026-12-07,Train from itrasi …,Travel,6880,INR,Arjun=6880,Rohan=1720;Sameer=1720;Arjun=1720;Karthik=1720,expense
+Kedarkantha Trek,2026-12-09,Rain covers,Shopping,525,INR,Arjun=525,Vikram=175;Arjun=175;Karthik=175,expense
+Kedarkantha Trek,2026-12-11,Bus from delhi t…,Travel,3590,INR,Arjun=3590,Nanda=598.33;Vikram=598.33;Sameer=598.33;Arjun=598.33;Karthik=598.33;Rohan=598.35,expense
+Kedarkantha Trek,2026-12-13,"Gloves, head & n…",Shopping,1100,INR,Nanda=1100,Nanda=100;Rohan=200;Sameer=200;Vikram=200;Arjun=200;Karthik=200,expense
+Kedarkantha Trek,2026-12-13,Thermals,Shopping,1750,INR,Nanda=1750,Karthik=350;Sameer=350;Vikram=350;Rohan=350;Arjun=350,expense
+Kedarkantha Trek,2026-12-13,Wollen socks,Shopping,500,INR,Nanda=500,Nanda=100;Sameer=100;Vikram=100;Arjun=100;Karthik=100,expense
+Kedarkantha Trek,2026-12-13,Shopping kosam…,Shopping,170,INR,Nanda=170,Karthik=34;Sameer=34;Vikram=34;Rohan=34;Arjun=34,expense
+Kedarkantha Trek,2026-12-14,Bus from dehra…,Travel,3280,INR,Arjun=3280,Nanda=546.67;Sameer=546.67;Arjun=546.67;Vikram=546.67;Rohan=546.67;Karthik=546.65,expense
+Kedarkantha Trek,2026-12-15,Torchs,Shopping,300,INR,Arjun=300,Arjun=150;Rohan=150,expense
+Kedarkantha Trek,2026-12-16,Bza - ndls,Travel,2415,INR,Rohan=2415,Vikram=2415,expense
+Kedarkantha Trek,2026-12-17,6 trek pants,Shopping,4200,INR,Nanda=4200,Nanda=700;Rohan=700;Sameer=700;Karthik=700;Vikram=700;Arjun=700,expense
+Kedarkantha Trek,2026-12-17,6 trekking poles …,Shopping,3000,INR,Nanda=3000,Nanda=500;Vikram=500;Karthik=500;Sameer=500;Arjun=500;Rohan=500,expense
+Kedarkantha Trek,2026-12-17,2 hand torches,Shopping,250,INR,Nanda=250,Nanda=250,expense
+Kedarkantha Trek,2026-12-17,Transport,Transport,150,INR,Nanda=150,Arjun=30;Rohan=30;Vikram=30;Sameer=30;Karthik=30,expense
+Kedarkantha Trek,2026-12-17,Ors packets,Health,300,INR,Arjun=300,Nanda=50;Rohan=50;Vikram=50;Arjun=50;Karthik=50;Sameer=50,expense
+Kedarkantha Trek,2026-12-17,Medicines,Health,100,INR,Arjun=100,Vikram=25;Karthik=25;Arjun=25;Rohan=25,expense
+Kedarkantha Trek,2026-12-17,Soap vasiline,Groceries,220,INR,Arjun=220,Nanda=36.67;Rohan=36.67;Vikram=36.67;Sameer=36.67;Arjun=36.67;Karthik=36.65,expense
+Kedarkantha Trek,2026-12-19,Qutub minar cab,Transport,260,INR,Nanda=260,Nanda=43.33;Vikram=43.33;Karthik=43.33;Sameer=43.33;Arjun=43.33;Rohan=43.35,expense
+Kedarkantha Trek,2026-12-19,Qutub minar ent…,Entertainment,600,INR,Nanda=600,Nanda=100;Karthik=100;Arjun=100;Rohan=100;Vikram=100;Sameer=100,expense
+Kedarkantha Trek,2026-12-19,Travel for lunch,Transport,258,INR,Nanda=258,Nanda=43;Karthik=43;Arjun=43;Sameer=43;Rohan=43;Vikram=43,expense
+Kedarkantha Trek,2026-12-19,Metro from stati…,Transport,215,INR,Arjun=215,Karthik=43;Rohan=43;Arjun=43;Vikram=43;Sameer=43,expense
+Kedarkantha Trek,2026-12-19,Auto to qm metro,Transport,120,INR,Arjun=120,Nanda=20;Arjun=20;Karthik=20;Vikram=20;Rohan=20;Sameer=20,expense
+Kedarkantha Trek,2026-12-19,Lunch,Food,2300,INR,Nanda=2300,Nanda=383.33;Rohan=383.33;Vikram=383.33;Sameer=383.33;Karthik=383.33;Arjun=383.35,expense
+Kedarkantha Trek,2026-12-19,Tuuk tuuk,Transport,60,INR,Arjun=60,Nanda=10;Rohan=10;Vikram=10;Arjun=10;Sameer=10;Karthik=10,expense
+Kedarkantha Trek,2026-12-19,Jacket,Shopping,2100,INR,Rohan=2100,Rohan=700;Vikram=700;Sameer=700,expense
+Kedarkantha Trek,2026-12-19,Rohan sling bag,Shopping,220,INR,Arjun=220,Rohan=220,expense
+Kedarkantha Trek,2026-12-19,Cab To Sadar Bazar,Transport,500,INR,Arjun=500,Nanda=83.33;Vikram=83.33;Sameer=83.33;Arjun=83.33;Rohan=83.33;Karthik=83.35,expense
+Kedarkantha Trek,2026-12-20,Cab from Sarojini to Munirka,Transport,260,INR,Arjun=260,Nanda=43.33;Vikram=43.33;Sameer=43.33;Arjun=43.33;Rohan=43.33;Karthik=43.35,expense
+Kedarkantha Trek,2026-12-20,Cab from KailashHS to Pickup,Transport,200,INR,Arjun=200,Nanda=33.33;Rohan=33.33;Arjun=33.33;Vikram=33.33;Sameer=33.33;Karthik=33.35,expense
+Kedarkantha Trek,2026-12-20,Trip package,Travel,24000,INR,Arjun=24000,Nanda=4000;Karthik=4000;Rohan=4000;Arjun=4000;Vikram=4000;Sameer=4000,expense
+Kedarkantha Trek,2026-12-20,Trip Package Advance,Travel,3000,INR,Nanda=3000,Nanda=500;Karthik=500;Rohan=500;Arjun=500;Vikram=500;Sameer=500,expense
+Kedarkantha Trek,2026-12-20,Tea ☕,Food,120,INR,Sameer=120,Nanda=20;Vikram=20;Rohan=20;Karthik=20;Sameer=20;Arjun=20,expense
+Kedarkantha Trek,2026-12-20,Trek bags,Shopping,2450,INR,Nanda=2450,Nanda=750;Arjun=750;Sameer=750;Rohan=200,expense
+Kedarkantha Trek,2026-12-20,Gloves (inner),Shopping,400,INR,Nanda=400,Nanda=150;Arjun=50;Karthik=50;Vikram=50;Sameer=50;Rohan=50,expense
+Kedarkantha Trek,2026-12-20,Cab from Sadar to Sarojini,Transport,454,INR,Nanda=454,Nanda=75.67;Vikram=75.67;Rohan=75.67;Karthik=75.67;Sameer=75.67;Arjun=75.65,expense
+Kedarkantha Trek,2026-12-20,Socks,Shopping,100,INR,Nanda=100,Karthik=66.67;Vikram=33.33,expense
+Kedarkantha Trek,2026-12-20,Breakfast,Food,50,INR,Nanda=50,Arjun=50,expense
+Kedarkantha Trek,2026-12-20,Toiletries,Shopping,780,INR,Nanda=780,Nanda=130;Rohan=130;Vikram=130;Sameer=130;Karthik=130;Arjun=130,expense
+Kedarkantha Trek,2026-12-20,Bread omlet,Food,300,INR,Nanda=300,Nanda=50;Sameer=50;Karthik=50;Vikram=50;Arjun=50;Rohan=50,expense
+Kedarkantha Trek,2026-12-20,Chai,Drinks,225,INR,Rohan=225,Nanda=37.5;Rohan=37.5;Vikram=37.5;Sameer=37.5;Karthik=37.5;Arjun=37.5,expense
+Kedarkantha Trek,2026-12-20,"Lunch , breakfast",Food,930,INR,Rohan=930,Nanda=155;Vikram=155;Sameer=155;Arjun=155;Rohan=155;Karthik=155,expense
+Kedarkantha Trek,2026-12-24,Black coffee,Drinks,240,INR,Arjun=240,Nanda=40;Sameer=40;Arjun=40;Vikram=40;Rohan=40;Karthik=40,expense
+Kedarkantha Trek,2026-12-24,Cash (guide),Other,1400,INR,Rohan=1400,Nanda=233.33;Sameer=233.33;Rohan=233.33;Vikram=233.33;Karthik=233.33;Arjun=233.35,expense
+Kedarkantha Trek,2026-12-24,Cab in Dehradun to Bus pickup,Transport,250,INR,Arjun=250,Nanda=41.67;Vikram=41.67;Arjun=41.67;Rohan=41.67;Karthik=41.67;Sameer=41.65,expense
+Kedarkantha Trek,2026-12-24,Water (descend),Drinks,170,INR,Rohan=170,Nanda=28.33;Sameer=28.33;Rohan=28.33;Arjun=28.33;Karthik=28.33;Vikram=28.35,expense
+Kedarkantha Trek,2026-12-24,Food (juda - base),Food,550,INR,Rohan=550,Nanda=91.67;Karthik=91.67;Arjun=91.67;Vikram=91.67;Rohan=91.67;Sameer=91.65,expense
+Kedarkantha Trek,2026-12-25,Delhi 🚌 to PG,Transport,370,INR,Nanda=370,Nanda=61.67;Rohan=61.67;Karthik=61.67;Sameer=61.67;Vikram=61.67;Arjun=61.65,expense
+Kedarkantha Trek,2026-12-25,Drop to pickup,Transport,250,INR,Arjun=250,Nanda=41.67;Arjun=41.67;Sameer=41.67;Rohan=41.67;Karthik=41.67;Vikram=41.65,expense
+Kedarkantha Trek,2026-12-25,Dinner,Food,890,INR,Nanda=890,Nanda=148.33;Rohan=148.33;Sameer=148.33;Arjun=148.33;Karthik=148.33;Vikram=148.35,expense
+Kedarkantha Trek,2026-12-25,Lunch (return),Food,750,INR,Nanda=750,Nanda=150;Sameer=150;Karthik=150;Vikram=150;Rohan=150,expense
+Kedarkantha Trek,2026-12-25,Mules,Transport,400,INR,Karthik=400,Nanda=80;Karthik=80;Vikram=80;Sameer=80;Rohan=80,expense
+Kedarkantha Trek,2026-12-25,Sun glasses,Shopping,800,INR,Nanda=800,Rohan=200;Arjun=200;Karthik=200;Vikram=200,expense
+Kedarkantha Trek,2026-12-25,Shoes & bottles,Shopping,3100,INR,Nanda=3100,Nanda;Sameer;Karthik;Vikram;Rohan;Arjun,expense
+Kedarkantha Trek,2026-12-25,Poncho,Shopping,300,INR,Nanda=300,Nanda=150;Sameer=150,expense
+Kedarkantha Trek,2026-12-25,Jacket,Shopping,500,INR,Nanda=500,Arjun=500,expense
+Kedarkantha Trek,2026-12-25,Vikram Travel Expenses,Travel,15000,INR,Vikram=15000,Arjun=15000,deposit
+Kedarkantha Trek,2026-12-25,Karthik Travel Expenses,Travel,15000,INR,Karthik=15000,Arjun=15000,deposit
+Kedarkantha Trek,2026-12-25,Cab from India Gate to Jama MQ,Transport,236,INR,Arjun=236,Nanda=47.2;Rohan=47.2;Sameer=47.2;Arjun=47.2;Karthik=47.2,expense
+Kedarkantha Trek,2026-12-25,Zips,Shopping,100,INR,Rohan=100,Arjun=100,expense
+Kedarkantha Trek,2026-12-25,Sharbath,Drinks,140,INR,Rohan=140,Sameer=46.67;Rohan=46.67;Arjun=46.66,expense
+Kedarkantha Trek,2026-12-25,Shopping (Sarojini),Shopping,1750,INR,Rohan=1750,Rohan=1750,expense
+Kedarkantha Trek,2026-12-25,Juice,Drinks,300,INR,Rohan=300,Nanda=100;Rohan=100;Sameer=100,expense
+Kedarkantha Trek,2026-12-26,General ticket to Agra,Travel,340,INR,Arjun=340,Karthik=85;Arjun=85;Sameer=85;Rohan=85,expense
+Kedarkantha Trek,2026-12-26,Cab To New Delhi Station,Transport,600,INR,Arjun=600,Rohan=150;Sameer=150;Arjun=150;Karthik=150,expense
+Kedarkantha Trek,2026-12-26,Hot,Food,550,INR,Arjun=550,Vikram=550,expense
+Kedarkantha Trek,2026-12-26,Tiffen and plates,Food,280,INR,Arjun=280,Arjun=70;Sameer=70;Rohan=70;Karthik=70,expense
+Kedarkantha Trek,2026-12-26,Cargo track pant,Shopping,530,INR,Arjun=530,Arjun=530,expense
+Kedarkantha Trek,2026-12-26,Taj Mahal Agra,Travel,1580,INR,Arjun=1580,Rohan=395;Karthik=395;Arjun=395;Sameer=395,expense
+Kedarkantha Trek,2026-12-26,Nawabs Lunch Agra,Food,1400,INR,Arjun=1400,Arjun=350;Sameer=350;Rohan=350;Karthik=350,expense
+Kedarkantha Trek,2026-12-26,Dinner & Fruits Agra,Food,580,INR,Arjun=580,Rohan=145;Sameer=145;Arjun=145;Karthik=145,expense
+Kedarkantha Trek,2026-12-26,Cloak room,Travel,90,INR,Rohan=90,Karthik=22.5;Sameer=22.5;Rohan=22.5;Arjun=22.5,expense
+Kedarkantha Trek,2026-12-26,Water,Drinks,40,INR,Rohan=40,Karthik=10;Arjun=10;Rohan=10;Sameer=10,expense

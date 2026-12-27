@@ -5,7 +5,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { getDb } from '../db/client';
 import { dataCounts, expensesCsv, exportBackup, incomesCsv } from '../db/repo/backup';
 import { getSetting, setSetting } from '../db/repo/common';
@@ -19,6 +19,7 @@ import { Avatar, Button, Card, Chip, Row, SectionHeader, Screen, T } from '../ui
 import { notify } from '../ui/confirm';
 import { usePeopleColors } from '../ui/peopleColors';
 import { space, useTheme } from '../ui/theme';
+import { USER_GUIDE_URL } from '../features/tutorial/links';
 import { LOOK_INFO } from '../ui/look';
 import { accountSubtitle } from '../features/sync/statusText';
 import { useNow } from '../features/sync/useNow';
@@ -87,6 +88,12 @@ export default function SettingsScreen() {
           onPress={() => router.push(`/person/${self.id}`)}
           right={<T muted>›</T>}
         />
+      </Card>
+
+      <SectionHeader title="Learn" />
+      <Card style={{ paddingVertical: 0 }}>
+        <Row title="Tutorial" subtitle="A short practice trip. Nothing in it is saved." onPress={() => router.push('/tutorial')} right={<T muted>›</T>} />
+        <Row title="User guide" subtitle="Everything the app does, with pictures (opens the web)" onPress={() => void Linking.openURL(USER_GUIDE_URL)} right={<T muted>›</T>} />
       </Card>
 
       <SectionHeader title="Preferences" />

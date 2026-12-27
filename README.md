@@ -10,9 +10,19 @@ npx expo run:android     # or: npx expo run:ios   (development build; expo-sqlit
 npm run verify           # typecheck + lint + ~480 unit/integration tests
 ```
 
+## Using the app
+
+**[User guide](docs/user-guide.md)**: every feature, with pictures. In the app, **Settings → Tutorial** is a two-minute practice trip you tap through; nothing in it is saved.
+
+<p>
+<img src="docs/guide/03-home.webp" width="200" alt="Home">
+<img src="docs/guide/05-bills.webp" width="200" alt="Bills of a trip">
+<img src="docs/guide/13-cost.webp" width="200" alt="Cost per member">
+</p>
+
 ## Status
 
-M1–M9 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is optional and off in the published builds, so shared groups across phones and chat between members need the [Supabase setup](docs/11-supabase-setup.md).
+M1–M9 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is on in the published builds since `apk-23`; the app still works without an account. Your own build needs the [Supabase setup](docs/11-supabase-setup.md) for shared groups and chat.
 
 ## Install / release
 
@@ -72,6 +82,8 @@ supabase/migrations/   Postgres schema, RLS, integrity triggers, sync RPC, analy
 test/                  vitest: domain + real-SQLite repository tests
 scripts/               bundle-migrations.mjs, pg-smoke-test.sh
 e2e/web-flow.cjs       Playwright script for the full user flow on Expo web
+e2e/tutorial.cjs       Taps through the tutorial in each look
+e2e/manual.cjs         Takes the user guide's pictures (setup: e2e/trip-phone.cjs)
 e2e/sync-flow.cjs      Two phones sharing a group, against a local Postgres (usage at the top of the file)
 docs/                  spec, architecture, schema, UX, roadmap, sync, Android release, capture, chat; play/ has the store listing kit
 ```

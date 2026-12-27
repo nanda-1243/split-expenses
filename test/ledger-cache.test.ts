@@ -152,5 +152,5 @@ describe('groupLedgers cache', () => {
       // Home agrees with the per-group view it is built from.
       expect(dashboard(db, me).myDebts.length).toBeGreaterThanOrEqual(0);
     }
-  });
+  }, 30_000); // about 2 s alone, but over the 5 s default on a busy machine
 });

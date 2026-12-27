@@ -37,8 +37,10 @@ export function GroupCover({ type, children }: { type: GroupType; children: Reac
 function Mountains({ left }: { left: number }) {
   return (
     <>
-      <Path d={`M${left} 178 L60 152 L110 166 L176 128 L214 146 L300 56 L336 96 L358 80 L400 122 V240 H${left}Z`} fill="#6E9BD2" />
+      <G transform="translate(48 20)">
+        <Path d={`M${left - 48} 178 L60 152 L110 166 L176 128 L214 146 L300 56 L336 96 L358 80 L400 122 V240 H${left - 48}Z`} fill="#6E9BD2" />
       <Path d="M300 56 L336 96 L324 100 L311 91 L298 107 L284 95 L268 102 L262 96Z M358 80 L385 107 L372 105 L360 114 L346 91Z" fill="#FFFFFF" />
+      </G>
       <G transform="translate(20 8)">
         <Path d={`M${left - 20} 202 L84 164 L130 178 L236 116 L300 158 L350 134 L400 164 V240 H${left}Z`} fill="#3B69A8" />
       <Path d="M236 116 L300 158 L284 162 L262 150 L246 161 L230 145 L212 153 L194 140Z" fill="#EAF4FB" />

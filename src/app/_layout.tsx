@@ -108,6 +108,7 @@ export default function RootLayout() {
           <Stack.Screen name="person/[id]" options={{ presentation: 'modal', title: 'Edit person' }} />
           <Stack.Screen name="income/new" options={{ presentation: 'modal', title: 'Add income' }} />
           <Stack.Screen name="settings" options={{ title: 'You & settings' }} />
+          <Stack.Screen name="tutorial" options={{ title: 'How Hisaab works' }} />
           <Stack.Screen name="look" options={{ title: 'Look' }} />
           <Stack.Screen name="categories" options={{ title: 'Categories' }} />
           <Stack.Screen name="balances" options={{ title: 'Balances' }} />

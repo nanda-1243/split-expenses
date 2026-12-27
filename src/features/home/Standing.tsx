@@ -32,6 +32,9 @@ const MAX_LINES = 5;
 /** Whole rupees where there's no room for paise ("₹2,590"). */
 const short = (minor: number, currency: string) => formatMoney(Math.abs(minor), currency, minor % 100 === 0 ? { compact: true } : undefined);
 
+/** For the narrow rows of people: whole rupees only. The exact amount is one tap away. */
+const round = (minor: number, currency: string) => formatMoney(Math.abs(minor), currency, { compact: true });
+
 function headline(d: StandingData) {
   const main = d.totals[0];
   const net = main ? main.owedToMe - main.iOwe : 0;
@@ -226,7 +229,7 @@ function Station({ data }: { data: StandingData }) {
               </T>
               <T variant="h2" fit color={f.minor < 0 ? '#FF938B' : '#7FE3A4'} style={{ width: 96, textAlign: 'right', ...font.money }}>
                 {f.minor < 0 ? '−' : '+'}
-                {short(f.minor, f.currency)}
+                {round(f.minor, f.currency)}
               </T>
             </Pressable>
           ))}
@@ -294,7 +297,7 @@ function Faces({ data }: { data: StandingData }) {
               </T>
               <T variant="h3" fit color={f.minor < 0 ? t.owe : t.owed} style={{ ...font.money, maxWidth: 84 }}>
                 {f.minor < 0 ? '−' : '+'}
-                {short(f.minor, f.currency)}
+                {round(f.minor, f.currency)}
               </T>
             </Pressable>
           ))}

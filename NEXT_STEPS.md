@@ -171,6 +171,8 @@ Friends' changes already raise notifications, but only when the app checks in th
 
 - [ ] Replace the icon, feature graphic, screenshots and both descriptions with the current files in `docs/play/` (step 7 again). The old teal pictures no longer match the app.
 
+For testers: send them the [user guide](docs/user-guide.md). The app also has a tutorial (*Settings → Tutorial*).
+
 ## 11. Production
 
 - [ ] Personal developer accounts created after Nov 2023 must run a **closed test with ≥ 12 testers for 14 days** before production access. Then *Production → Create release* (or promote the tested release).
