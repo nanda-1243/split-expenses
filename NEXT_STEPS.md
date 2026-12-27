@@ -62,22 +62,22 @@ keytool -genkeypair -v -storetype JKS -keystore hisaab-upload.jks \
   -dname "CN=Hisaab, O=Maarugang, C=IN"
 base64 -w0 hisaab-upload.jks > hisaab-upload.jks.base64      # macOS: base64 -i hisaab-upload.jks
 ```
-- [ ] Keystore created; passwords saved in a password manager; `.jks` backed up **outside** the repo. **Never commit or paste it into chat.**
+- [x] Keystore created; passwords saved in a password manager; `.jks` backed up **outside** the repo. **Never commit or paste it into chat.**
 
 ## 2. Add the GitHub secrets (about 3 min)
 
 GitHub → `nanda-1243/split-expenses` → *Settings → Secrets and variables → Actions → New repository secret*
 (or from your computer: `gh secret set NAME < file` / `gh secret set NAME --body '…'`).
 
-- [ ] `ANDROID_UPLOAD_KEYSTORE_BASE64`: contents of `hisaab-upload.jks.base64`
-- [ ] `ANDROID_UPLOAD_KEYSTORE_PASSWORD`
-- [ ] `ANDROID_UPLOAD_KEY_ALIAS`: `upload`
-- [ ] `ANDROID_UPLOAD_KEY_PASSWORD`
+- [x] `ANDROID_UPLOAD_KEYSTORE_BASE64`: contents of `hisaab-upload.jks.base64`
+- [x] `ANDROID_UPLOAD_KEYSTORE_PASSWORD`
+- [x] `ANDROID_UPLOAD_KEY_ALIAS`: `upload`
+- [x] `ANDROID_UPLOAD_KEY_PASSWORD`
 
 ## 3. Produce a signed build
 
-- [ ] Push any commit to `main`, or *Actions → Android APK → Run workflow*.
-- [ ] Open the new release `apk-<N>` (repo → *Releases*) and check:
+- [x] Push any commit to `main`, or *Actions → Android APK → Run workflow*.
+- [x] Open the new release `apk-<N>` (repo → *Releases*) and check:
   - its notes say **signed with the Play upload key** (not *debug-signed*);
   - the smoke table says **ALIVE** for both the *standard APK* and the *auto-capture APK* (same code as the Play bundle). If not, open `smoke-standard-errors.txt` / `smoke-autocapture-errors.txt` or the matching `-logcat.txt` (search `FATAL`) and fix before continuing;
   - it has `hisaab-<ver>-build<N>-<sha>.aab`: you'll upload this in step 5.
@@ -85,31 +85,31 @@ GitHub → `nanda-1243/split-expenses` → *Settings → Secrets and variables �
 ## 4. Create the app in Play Console (about 5 min)
 
 Play Console → *Create app*:
-- [ ] App name **Hisaab** (if taken, see `docs/play/listing.md` for alternatives) · default language English (India) · **App** · **Free**.
-- [ ] Accept the declarations. Leave **Play App Signing** on (default).
+- [x] App name **Hisaab** (if taken, see `docs/play/listing.md` for alternatives) · default language English (India) · **App** · **Free**.
+- [x] Accept the declarations. Leave **Play App Signing** on (default).
 
 ## 5. First internal-testing release (the first upload must be manual)
 
-- [ ] *Testing → Internal testing → Create new release* → upload the `.aab` from step 3.
+- [x] *Testing → Internal testing → Create new release* → upload the `.aab` from step 3.
 - [ ] **If Play refuses the bundle because of SMS permissions** (READ_SMS/RECEIVE_SMS need an approved declaration), take one of two paths:
   - **(a, fastest)** set the repository variable `PLAY_INCLUDE_SMS` = `false`, push or re-run the workflow, and upload that new `.aab` (notification capture only). Turn SMS on later (step 6);
   - **(b)** fill the SMS declaration first (step 6, *Sensitive permissions*) and upload once it's accepted.
-- [ ] Release notes: paste `distribution/whatsnew/whatsnew-en-US`.
-- [ ] *Testers* tab → create an email list (your Gmail and friends) → save → copy the **opt-in link**.
-- [ ] *Review release → Start rollout to Internal testing*.
+- [x] Release notes: paste `distribution/whatsnew/whatsnew-en-US`.
+- [x] *Testers* tab → create an email list (your Gmail and friends) → save → copy the **opt-in link**.
+- [x] *Review release → Start rollout to Internal testing*.
 - [ ] On your phone: open the opt-in link → *Become a tester* → install **from Play**. A sideloaded Hisaab on that phone has to be uninstalled first, which **erases its data**: read the warning in §0a before doing that.
 
 ## 6. App content (Policy → App content), required before testers outside internal
 
-- [ ] **Privacy policy URL:** `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`.
+- [x] **Privacy policy URL:** `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`.
   - [x] Contact email filled in `docs/privacy-policy.md`, `docs/play/listing.md`, `docs/chat-rules.md` and `src/features/chat/contact.ts` (`DEVELOPER_CONTACT`, used by *Report message → Email the developer*).
-- [ ] **Ads:** No.
-- [ ] **App access:** all functionality is available without special access (no login needed).
-- [ ] **Content rating:** questionnaire → category *Utility / productivity*. Answer **Yes** to "users can interact or exchange content" (group chat between invited members, which reaches other people once sync is on); every other answer "No". Expect *Everyone / 3+* with the *Users Interact* notice.
-- [ ] **Target audience:** 18+.
-- [ ] **Data safety:** answer as in `docs/play/data-safety.md`. It has one set of answers for builds without sync (now) and one for builds with sync.
-- [ ] **Account deletion** (part of Data safety): the app has **no account creation** while sync is off. See step 10 before turning sync on.
-- [ ] **Financial features:** declare *personal finance: budgeting / expense tracking*; no loans, no payments processed by the app.
+- [x] **Ads:** No.
+- [x] **App access:** all functionality is available without special access (no login needed).
+- [x] **Content rating:** questionnaire → category *Utility / productivity*. Answer **Yes** to "users can interact or exchange content" (group chat between invited members, which reaches other people once sync is on); every other answer "No". Expect *Everyone / 3+* with the *Users Interact* notice.
+- [x] **Target audience:** 18+.
+- [x] **Data safety:** answer as in `docs/play/data-safety.md`. It has one set of answers for builds without sync (now) and one for builds with sync.
+- [x] **Account deletion** (part of Data safety): the app has **no account creation** while sync is off. See step 10 before turning sync on.
+- [x] **Financial features:** declare *personal finance: budgeting / expense tracking*; no loans, no payments processed by the app.
 - [ ] **Sensitive permissions:**
   - **Notification access:** no form; the in-app disclosure screen (*Settings → Auto-capture payments*) is what reviewers look for.
   - **SMS (READ_SMS / RECEIVE_SMS):** a **Permissions Declaration Form** is required. Follow `docs/08-android-release.md` §8a and `docs/play/permissions.md`. Pick the **SMS-based money management** core-functionality exception and record the short demo video described there.
@@ -117,10 +117,10 @@ Play Console → *Create app*:
 
 ## 7. Store listing (Grow → Store presence → Main store listing)
 
-- [ ] Short and full description from `docs/play/listing.md`. The copy describes only what works without sync; chat and shared-group lines to add later are listed under it.
-- [ ] App icon: `docs/play/icon-512.png` · Feature graphic: `docs/play/feature-graphic.png`.
-- [ ] Phone screenshots: `docs/play/screenshots/01…06*.png` (1080×2400).
-- [ ] Category **Finance**; contact email; website (repo URL is fine).
+- [x] Short and full description from `docs/play/listing.md`. The copy describes only what works without sync; chat and shared-group lines to add later are listed under it.
+- [x] App icon: `docs/play/icon-512.png` · Feature graphic: `docs/play/feature-graphic.png`.
+- [x] Phone screenshots: `docs/play/screenshots/01…06*.png` (1080×2400).
+- [x] Category **Finance**; contact email; website (repo URL is fine).
 
 ## 8. Automatic uploads from CI (optional, recommended)
 
