@@ -124,5 +124,14 @@ Details: [10-chat.md](10-chat.md).
 
 Not yet tested against a hosted Supabase project (only real Postgres with the same migrations and rules).
 
+## ✅ M9 — Three looks, and news from friends
+
+| Area | Delivered |
+|---|---|
+| Looks | **Bahi khata** (red cloth, stitching, ruled ledger), **Station board** (sign yellow, bills along a route, seats) and **Faces** (a colour per person, illustrated trips), each in light and dark. Chosen in onboarding, from a card on Home, or in *Settings → Look*; stays on the phone. How it's built: [13-looks.md](13-looks.md) |
+| Icons & type | Line icons (Phosphor) instead of emoji for the app's own controls, categories and groups; Rozha One + Mukta, Anek Latin and Familjen Grotesk, trimmed and embedded |
+| Group page | Bills come first, the add button stays in reach, and your own balances sit on top |
+| Notifications | "Asha added “Dinner” · ₹2,640. Your share ₹880." when a friend changes a shared group: through the background sync, or at once with push ([12-push-setup.md](12-push-setup.md)) |
+
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

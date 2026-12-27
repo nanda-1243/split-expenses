@@ -15,12 +15,14 @@ import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../domain
 import { buildUpiPayUrl, isValidVpa } from '../domain/upi';
 import { useDbQuery } from '../hooks/useDbQuery';
 import { uuidv7 } from '../lib/id';
-import { Avatar, Button, Card, Screen, T } from '../ui/components';
+import { Avatar, Button, Card, Labelled, Screen, T } from '../ui/components';
+import { usePeopleColors } from '../ui/peopleColors';
 import { font, space, useTheme } from '../ui/theme';
 import { goBack } from '../lib/nav';
 
 export default function Settle() {
   const t = useTheme();
+  const colorOf = usePeopleColors();
   const p = useLocalSearchParams<{ groupId: string; from: string; to: string; amount: string; currency: string }>();
   const [amountText, setAmountText] = useState(minorToDecimalString(Number(p.amount), p.currency));
   const [awaitingUpi, setAwaitingUpi] = useState<string | null>(null); // settlement ref while the user is in the UPI app
@@ -92,9 +94,9 @@ export default function Settle() {
     <Screen edges={['bottom']}>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md }}>
-          <Avatar name={from.displayName} size={48} />
-          <T variant="h2">→</T>
-          <Avatar name={to.displayName} size={48} />
+          <Avatar name={from.displayName} size={48} color={colorOf(from.id)} />
+          <Labelled variant="h2" text="→" />
+          <Avatar name={to.displayName} size={48} color={colorOf(to.id)} />
         </View>
         <T variant="h3" style={{ textAlign: 'center', marginTop: space.md }}>
           {fromName} {iPay ? 'pay' : 'pays'} {toName}
@@ -108,7 +110,7 @@ export default function Settle() {
             value={amountText}
             onChangeText={setAmountText}
             keyboardType="decimal-pad"
-            style={{ fontSize: 40, fontWeight: '700', color: t.text, minWidth: 120, textAlign: 'center', ...font.money }}
+            style={{ fontFamily: t.display, fontSize: 52, color: t.text, minWidth: 120, textAlign: 'center', ...font.money }}
           />
         </View>
         {foreign ? (

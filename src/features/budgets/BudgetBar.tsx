@@ -6,10 +6,10 @@ import { View } from 'react-native';
 import type { BudgetProgress } from '../../db/queries/budgets';
 import { formatMoney } from '../../domain/money';
 import { T } from '../../ui/components';
-import { font, radius, space, useTheme } from '../../ui/theme';
+import { font, space, useTheme } from '../../ui/theme';
 
 export function budgetLabel(p: BudgetProgress): string {
-  return p.budget.categoryId ? `${p.budget.categoryIcon ?? '•'} ${p.budget.categoryName ?? 'Category'}` : '🧮 All spending';
+  return p.budget.categoryId ? (p.budget.categoryName ?? 'Category') : 'All spending';
 }
 
 export function budgetStatusText(p: BudgetProgress, isCurrentMonth: boolean): string {
@@ -42,11 +42,11 @@ export function BudgetBar({ p, isCurrentMonth }: { p: BudgetProgress; isCurrentM
           <T variant="small" muted>{` / ${formatMoney(p.amountMinor, cur)}`}</T>
         </T>
       </View>
-      <View style={{ height: 8, borderRadius: radius.pill, backgroundColor: t.chip, marginTop: 6, overflow: 'hidden' }}>
+      <View style={{ height: 8, borderRadius: t.radius.pill, backgroundColor: t.chip, marginTop: 6, overflow: 'hidden' }}>
         {projected > fill ? (
           <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${projected * 100}%`, backgroundColor: color, opacity: 0.25 }} />
         ) : null}
-        <View style={{ width: `${fill * 100}%`, height: '100%', backgroundColor: color, borderRadius: radius.pill }} />
+        <View style={{ width: `${fill * 100}%`, height: '100%', backgroundColor: color, borderRadius: t.radius.pill }} />
       </View>
       <T variant="small" color={p.status === 'ok' ? t.textMuted : color} style={{ marginTop: 4 }}>
         {p.status === 'over' ? '⚠︎ ' : p.status === 'warn' ? '● ' : ''}

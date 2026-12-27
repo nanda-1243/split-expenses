@@ -8,9 +8,9 @@
  * event/a11y props.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { StackedData } from '../../features/reports/stacked';
+import { OTHER_KEY, type StackedData } from '../../features/reports/stacked';
 import { T } from '../components';
-import { font, radius, space, useTheme } from '../theme';
+import { font, space, useTheme } from '../theme';
 
 export function StackedBars({
   data,
@@ -31,6 +31,8 @@ export function StackedBars({
 }) {
   const t = useTheme();
   const max = Math.max(1, data.max);
+  // Series come biggest first; "Other" is always the look's quietest colour.
+  const colorAt = (i: number) => (data.series[i].key === OTHER_KEY ? t.chart[t.chart.length - 1] : t.chart[Math.min(i, t.chart.length - 1)]);
   return (
     <View>
       <View style={{ height, flexDirection: 'row', alignItems: 'flex-end', gap: space.sm }}>
@@ -60,8 +62,8 @@ export function StackedBars({
               <View
                 style={{
                   height: Math.max(c.total > 0 ? 3 : 0, colH),
-                  borderTopLeftRadius: radius.sm / 2,
-                  borderTopRightRadius: radius.sm / 2,
+                  borderTopLeftRadius: t.radius.sm / 2,
+                  borderTopRightRadius: t.radius.sm / 2,
                   overflow: 'hidden',
                   flexDirection: 'column-reverse',
                   borderWidth: selected ? 2 : 0,
@@ -76,7 +78,7 @@ export function StackedBars({
                       style={{
                         flexGrow: c.values[i],
                         flexBasis: 0,
-                        backgroundColor: s.color,
+                        backgroundColor: colorAt(i),
                         // 1px surface gap between segments keeps adjacent colours distinct.
                         borderTopWidth: StyleSheet.hairlineWidth * 2,
                         borderTopColor: t.card,
@@ -99,11 +101,11 @@ export function StackedBars({
       </View>
       {data.series.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md }}>
-          {data.series.map((s) => (
+          {data.series.map((s, i) => (
             <View key={s.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: s.color }} />
+              <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colorAt(i) }} />
               <T variant="small" muted>
-                {s.label}
+                {s.name}
               </T>
             </View>
           ))}

@@ -20,11 +20,11 @@ import { formatMoney, minorToDecimalString } from '../../domain/money';
 import { describeRecurrence } from '../../domain/recurring';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate, todayIso } from '../../lib/dates';
-import { Button, Card, Chip, Empty, Field, Screen, SectionHeader, T } from '../../ui/components';
+import { Button, Card, Chip, Empty, Field, Labelled, PageHeader, Screen, SectionHeader, T } from '../../ui/components';
 import { confirmAction } from '../../ui/confirm';
 import { Segmented } from '../../ui/Segmented';
 import { AutocaptureBanner } from '../../features/autocapture/AutocaptureBanner';
-import { font, radius, space, useTheme } from '../../ui/theme';
+import { font, space, useTheme } from '../../ui/theme';
 
 type Tab = 'inbox' | 'recurring' | 'rules';
 const TABS: readonly Tab[] = ['inbox', 'recurring', 'rules'];
@@ -44,8 +44,7 @@ export default function Bills() {
   const setTab = (next: Tab) => setSel((prev) => ({ ...prev, tab: next }));
   const counts = useDbQuery((db) => ({ pending: countPendingDrafts(db), recurring: listRecurring(db).filter((r) => !r.finished).length }));
   return (
-    <Screen>
-      <T variant="h1" header>Bills</T>
+    <Screen header={<PageHeader title="Bills" />}>
       <T muted style={{ marginBottom: space.lg }}>
         Detected transactions, repeating bills and auto-categorizing rules.
       </T>
@@ -111,7 +110,7 @@ function Inbox() {
         <View
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: t.chipActive }}
+          style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, padding: space.md, borderRadius: t.radius.md, backgroundColor: t.chipActive }}
         >
           <T style={{ flex: 1 }}>{notice.text}</T>
           {notice.undoId && (
@@ -265,12 +264,12 @@ function RecurringCard({ item, category, group }: { item: RecurringListItem; cat
   const { rule } = item;
   const income = rule.kind === 'income';
   const status = item.finished ? 'Ended' : item.paused ? 'Paused' : `Next ${prettyDate(rule.nextRunOn)}`;
-  const sub = [describeRecurrence(rule), status, group ? `${group.emoji ?? '👥'} ${group.name}` : income ? 'Income' : 'Personal'].join(' · ');
+  const sub = [describeRecurrence(rule), status, group ? group.name : income ? 'Income' : 'Personal'].join(' · ');
   const db = () => getDb().db;
   return (
     <Card style={{ marginBottom: space.md, opacity: item.paused || item.finished ? 0.7 : 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <T style={{ fontSize: 24 }}>{category?.icon ?? (income ? '💰' : '🔁')}</T>
+        <Labelled style={{ fontSize: 24 }} text={category?.icon ?? (income ? '💰' : '🔁')} />
         <View style={{ flex: 1 }}>
           <T variant="h3" numberOfLines={1}>
             {item.description}
@@ -384,7 +383,7 @@ function Rules() {
 }
 
 function RuleRow({ rule, category, group }: { rule: Rule; category?: Category; group?: Group }) {
-  const target = [category ? `${category.icon} ${category.name}` : null, group ? `${group.emoji ?? '👥'} ${group.name}` : null].filter(Boolean).join(' · ');
+  const target = [category?.name, group?.name].filter(Boolean).join(' · ');
   return (
     <Card style={{ marginBottom: space.sm, opacity: rule.enabled ? 1 : 0.6 }}>
       <T variant="h3" numberOfLines={1}>

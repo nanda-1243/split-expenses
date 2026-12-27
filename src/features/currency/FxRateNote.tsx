@@ -9,7 +9,7 @@ import { convertMinor, formatRate, fromMinorFactor, parseRate, toMinorFactor } f
 import { formatMoney } from '../../domain/money';
 import { prettyDate } from '../../lib/dates';
 import { T } from '../../ui/components';
-import { font, radius, space, useTheme } from '../../ui/theme';
+import { font, space, useTheme } from '../../ui/theme';
 import type { FxRateState } from './useFxRate';
 
 export interface FxChoice {
@@ -76,7 +76,7 @@ export function FxRateNote({
   const editing = manualText !== null || choice.origin === 'none';
   return (
     <View
-      style={{ alignSelf: 'center', alignItems: 'center', marginTop: -space.sm, marginBottom: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: t.chip, maxWidth: 360 }}
+      style={{ alignSelf: 'center', alignItems: 'center', marginTop: -space.sm, marginBottom: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: t.radius.md, backgroundColor: t.chip, maxWidth: 360 }}
     >
       {editing ? (
         <>
@@ -89,7 +89,7 @@ export function FxRateNote({
               keyboardType="decimal-pad"
               placeholder={fx.lastKnown?.rate ? formatRate(fx.lastKnown.rate) : 'rate'}
               placeholderTextColor={t.textMuted}
-              style={{ minWidth: 80, marginLeft: 4, paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: t.inputBorder, backgroundColor: t.card, color: t.text, ...font.money }}
+              style={{ minWidth: 80, marginLeft: 4, paddingVertical: 2, paddingHorizontal: space.sm, borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.inputBorder, color: t.text, fontFamily: t.face.semibold, ...font.money }}
             />
           </View>
           {choice.origin === 'none' || (choice.origin === 'manual' && choice.rateMajor === null) ? (

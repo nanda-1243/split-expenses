@@ -4,7 +4,7 @@ import { listExpenses, type ExpenseListItem } from '../../db/repo/expenses';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate } from '../../lib/dates';
-import { Card, SectionHeader, T } from '../../ui/components';
+import { Card, Labelled, SectionHeader, T } from '../../ui/components';
 import { space, useTheme } from '../../ui/theme';
 
 const FIRST = 6;
@@ -46,7 +46,7 @@ export function DiscountBills({
               style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 }}
             >
               <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: t.primary, backgroundColor: on ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                {on && <T color={t.primaryText}>✓</T>}
+                {on && <Labelled color={t.primaryText} text="✓" />}
               </View>
               <View style={{ flex: 1 }}>
                 <T numberOfLines={1}>{b.description}</T>

@@ -14,7 +14,7 @@ import { useAuth } from '../../sync/auth';
 import { syncNow } from '../../sync';
 import { Button, Chip, Field, T } from '../../ui/components';
 import { confirmAction, notify } from '../../ui/confirm';
-import { radius, space, useTheme } from '../../ui/theme';
+import { space, useTheme } from '../../ui/theme';
 import { CHAT_RULES_URL, hasDeveloperContact, reportMailto } from './contact';
 import { clockTime, dayLabel } from './format';
 import { reportMessage } from './report';
@@ -57,12 +57,12 @@ export function MessageBubble({ item, showAuthor, showExpense = true, onPress }:
         testID={`message-${item.id}`}
         style={({ pressed }) => ({
           maxWidth: '82%',
-          backgroundColor: mine ? t.primary : t.card,
-          borderColor: t.border,
+          backgroundColor: mine ? t.primary : t.panel,
+          borderColor: t.panelBorder,
           borderWidth: mine ? 0 : 1,
-          borderRadius: radius.lg,
-          borderBottomRightRadius: mine ? 4 : radius.lg,
-          borderBottomLeftRadius: mine ? radius.lg : 4,
+          borderRadius: t.radius.lg,
+          borderBottomRightRadius: mine ? 4 : t.radius.lg,
+          borderBottomLeftRadius: mine ? t.radius.lg : 4,
           paddingHorizontal: space.md,
           paddingVertical: space.sm,
           opacity: pressed ? 0.85 : 1,
@@ -70,7 +70,7 @@ export function MessageBubble({ item, showAuthor, showExpense = true, onPress }:
       >
         {item.expenseId && showExpense ? (
           <T variant="caption" color={mine ? t.primaryText : t.primary} style={{ fontWeight: '700', marginBottom: 2 }}>
-            💬 {item.expenseDescription ?? 'An expense'}
+            {item.expenseDescription ?? 'An expense'}
           </T>
         ) : null}
         {item.deleted ? (
@@ -94,7 +94,7 @@ export function DaySeparator({ iso }: { iso: string }) {
   const t = useTheme();
   return (
     <View style={{ alignItems: 'center', marginVertical: space.sm }}>
-      <T variant="caption" color={t.textMuted} style={{ backgroundColor: t.chip, paddingHorizontal: 10, paddingVertical: 2, borderRadius: radius.pill }}>
+      <T variant="caption" color={t.textMuted} style={{ backgroundColor: t.chip, paddingHorizontal: 10, paddingVertical: 2, borderRadius: t.radius.pill }}>
         {dayLabel(iso)}
       </T>
     </View>
@@ -195,11 +195,11 @@ export function Composer({
           style={{
             flex: 1,
             maxHeight: 120,
-            backgroundColor: t.card,
             color: t.text,
+            fontFamily: t.face.regular,
             borderWidth: 1,
             borderColor: t.inputBorder,
-            borderRadius: radius.lg,
+            borderRadius: t.radius.lg,
             paddingHorizontal: space.md,
             paddingTop: 10,
             paddingBottom: 10,
@@ -216,7 +216,7 @@ export function Composer({
           style={({ pressed }) => ({
             minWidth: 64,
             minHeight: 44,
-            borderRadius: radius.lg,
+            borderRadius: t.radius.lg,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: t.primary,
@@ -253,8 +253,8 @@ export function ChatRules({ onAgree, onCancel }: { onAgree: () => void; onCancel
   const reducedMotion = useReducedMotion();
   return (
     <Modal visible transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: space.lg }}>
-        <View style={{ backgroundColor: t.bg, borderRadius: radius.lg, padding: space.lg, gap: space.sm }} testID="chat-rules">
+      <View style={{ flex: 1, backgroundColor: t.overlay, justifyContent: 'center', padding: space.lg }}>
+        <View style={{ backgroundColor: t.bg, borderRadius: t.radius.lg, padding: space.lg, gap: space.sm }} testID="chat-rules">
           <T variant="h3" header>
             Before your first message
           </T>
@@ -353,8 +353,8 @@ function SheetBody({ item, onClose, onEdit }: { item: MessageItem; onClose: () =
 
   return (
     <Modal visible transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={close}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
-      <SafeAreaView edges={['bottom']} style={{ backgroundColor: t.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }}>
+      <Pressable style={{ flex: 1, backgroundColor: t.overlay }} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
+      <SafeAreaView edges={['bottom']} style={{ backgroundColor: t.bg, borderTopLeftRadius: t.radius.lg, borderTopRightRadius: t.radius.lg }}>
         <View style={{ padding: space.lg, paddingBottom: space.sm }}>
           <T variant="small" muted numberOfLines={2}>
             {item.deleted ? 'Message deleted' : `${item.authorName}: ${item.body}`}
@@ -413,7 +413,7 @@ export function LocalModeBanner({ othersJoined }: { othersJoined: boolean }) {
   return (
     <View
       accessibilityRole="summary"
-      style={{ backgroundColor: t.chip, borderRadius: radius.md, padding: space.md, marginTop: space.md, gap: space.xs }}
+      style={{ backgroundColor: t.chip, borderRadius: t.radius.md, padding: space.md, marginTop: space.md, gap: space.xs }}
       testID="chat-local-banner"
     >
       <T variant="small">{text}</T>

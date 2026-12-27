@@ -167,6 +167,10 @@ Friends' changes already raise notifications, but only when the app checks in th
 - [ ] Run the workflow; the release notes say **instant push is on**; test with a closed app (step 5).
 - [ ] When that build goes to Play: Data safety → add *Device or other IDs* (`docs/play/data-safety.md`).
 
+## 10b. New design: update the store listing
+
+- [ ] Replace the icon, feature graphic, screenshots and both descriptions with the current files in `docs/play/` (step 7 again). The old teal pictures no longer match the app.
+
 ## 11. Production
 
 - [ ] Personal developer accounts created after Nov 2023 must run a **closed test with ≥ 12 testers for 14 days** before production access. Then *Production → Create release* (or promote the tested release).

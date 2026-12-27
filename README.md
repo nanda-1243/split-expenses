@@ -12,7 +12,7 @@ npm run verify           # typecheck + lint + ~480 unit/integration tests
 
 ## Status
 
-M1–M7 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is optional and off in the published builds, so shared groups across phones and chat between members need the [Supabase setup](docs/11-supabase-setup.md).
+M1–M9 are done. Every push to `main` is tested, built and launched on an emulator before it's released. The Google Play launch is in progress: see **[NEXT_STEPS.md](NEXT_STEPS.md)** (temporary handoff; start at §0a). Sync is optional and off in the published builds, so shared groups across phones and chat between members need the [Supabase setup](docs/11-supabase-setup.md).
 
 ## Install / release
 
@@ -26,6 +26,8 @@ M1–M7 are done. Every push to `main` is tested, built and launched on an emula
 **M1:** groups, 1:1 friends, personal expenses · equal / exact / % / shares / ± splits · multiple payers · edit, delete and restore with a full audit log · optimal debt simplification · UPI deep-link and cash settle-up · JSON backup.
 
 **M2 / M3:** optional sync and shared groups (Supabase), invites, receipts · 30+ currencies with ECB rates · budgets · custom-range insights, category-by-month bars, PDF statements · categories learned from your history · local notifications (bills, budgets, nudges) · fast at 50k expenses.
+
+**M9:** three looks to choose from (Bahi khata, Station board, Faces) in light and dark · notifications when friends add or change something.
 
 **M5 / M6:** Google Play build with bank-SMS and payment-notification capture, Share to Hisaab · group chat and comments on expenses (with sync), with report and block.
 

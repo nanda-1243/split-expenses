@@ -25,6 +25,8 @@ SPLIT WITH FRIENDS
 • Cost per member: what the trip really cost each person, whoever paid
 • Deposits: money handed to a friend for bookings isn't counted as spending
 • Discounts and refunds, off one bill or several, shared fairly
+• Share a group with friends on their own phones, with a notification when someone adds or changes a bill
+• Group chat and comments on any expense, with report and block
 
 TRACK YOUR OWN MONEY
 • Personal expenses and income side by side
@@ -44,9 +46,13 @@ INSIGHTS, FREE AND UNLIMITED
 • Natural search: "paid by Asha last month", "food > 500"
 • Monthly PDF statement, CSV and JSON export
 
+MAKE IT YOURS
+• Three looks: a red cloth bahi khata, a railway station board, or colourful faces
+• Light and dark mode
+
 PRIVATE BY DESIGN
 • Everything is stored on your phone and works fully offline
-• No account needed
+• No account needed. Sign in only if you want to share groups or back up
 • Bank SMS and payment notifications are read on your phone and never uploaded
 • No analytics, no tracking, no ads
 • App lock with fingerprint or PIN, and hide from recent apps
@@ -54,9 +60,7 @@ PRIVATE BY DESIGN
 Made for India, useful everywhere.
 ```
 
-**Add these lines only when a build with sync is on Play** (they don't work without it, and the listing must match the app):
-- under *Split with friends*: `• Group chat and comments on any expense, with report and block`
-- under *Private by design*, replacing "No account needed": `• No account needed. Optional sync if you want to share groups`
+This copy is for builds with sync (`apk-23` and later; the release notes say *sync is on*). For a build without it, leave out the two lines about sharing a group and group chat, and end the account line after "No account needed".
 
 If the build has `PLAY_INCLUDE_SMS=false`, also leave out the *Bank SMS (optional)* line and shorten the privacy line to "Payment notifications are read on your phone and never uploaded" until SMS is approved.
 
@@ -73,6 +77,6 @@ If the build has `PLAY_INCLUDE_SMS=false`, also leave out the *Bank SMS (optiona
 |---|---|---|
 | App icon | 512 × 512 PNG, 32-bit, ≤ 1 MB | `docs/play/icon-512.png` (ready) |
 | Feature graphic | 1024 × 500 PNG/JPG | `docs/play/feature-graphic.png` (ready) |
-| Phone screenshots | 2–8; 16:9 to 9:16; each side 320–3840 px | `docs/play/screenshots/*.png` (1080 × 2400), in this order: 01 Home, 02 Group balances, 03 Add expense, 04 Insights, 05 Bills inbox, 06 Settle up |
+| Phone screenshots | 2–8; 16:9 to 9:16; each side 320–3840 px | `docs/play/screenshots/*.png` (1080 × 2400), in this order: 01 Home, 02 Trip bills, 03 Cost per person, 04 Add expense, 05 Insights, 06 Three looks |
 
 Screenshots use made-up people (Asha, Ravi, Kiran, Meera). Don't replace them with real users' names.

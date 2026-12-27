@@ -9,8 +9,9 @@ import { formatMoney } from '../domain/money';
 import { buildReminderText } from '../domain/remind';
 import { isValidVpa } from '../domain/upi';
 import { useDbQuery } from '../hooks/useDbQuery';
-import { Avatar, Button, Card, Empty, Field, Screen, T } from '../ui/components';
-import { radius, space, useTheme } from '../ui/theme';
+import { Avatar, Button, Card, Empty, Field, Labelled, Screen, T } from '../ui/components';
+import { usePeopleColors } from '../ui/peopleColors';
+import { space, useTheme } from '../ui/theme';
 
 type Filter = 'total' | 'will_pay' | 'will_get' | 'settled';
 
@@ -116,7 +117,7 @@ export default function Balances() {
                 flexBasis: '47%',
                 flexGrow: 1,
                 padding: space.md,
-                borderRadius: radius.lg,
+                borderRadius: t.radius.lg,
                 backgroundColor: active ? t.chipActive : t.card,
                 borderWidth: 1,
                 borderColor: active ? t.primary : t.border,
@@ -181,6 +182,7 @@ export default function Balances() {
 
 function FriendRow({ f, onRemind, onSettle }: { f: FriendBalance; onRemind: () => void; onSettle: () => void }) {
   const t = useTheme();
+  const colorOf = usePeopleColors();
   const nets = [...f.net.entries()];
   const groupNames = [...new Set(f.debts.map((d) => d.groupName))];
   const owesMe = nets.some(([, v]) => v > 0);
@@ -188,7 +190,7 @@ function FriendRow({ f, onRemind, onSettle }: { f: FriendBalance; onRemind: () =
   return (
     <View style={{ paddingVertical: space.md, gap: space.sm, borderBottomWidth: 1, borderBottomColor: t.border }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <Avatar name={f.name} size={36} />
+        <Avatar name={f.name} size={40} color={colorOf(f.personId)} />
         <View style={{ flex: 1 }}>
           <T variant="h3" numberOfLines={1}>
             {f.name}
@@ -204,7 +206,7 @@ function FriendRow({ f, onRemind, onSettle }: { f: FriendBalance; onRemind: () =
             {status[f.status]}
           </T>
           {nets.length === 0 ? (
-            <T color={t.settled}>✓</T>
+            <Labelled color={t.settled} text="✓" />
           ) : (
             nets.map(([cur, v]) => (
               <T key={cur} variant="h3" color={v > 0 ? t.owed : t.owe}>

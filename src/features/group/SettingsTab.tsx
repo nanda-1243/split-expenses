@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Share, Switch, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { groupCsv } from '../../db/queries/groupReports';
 import {
@@ -17,7 +17,8 @@ import { formatMoney } from '../../domain/money';
 import { TRIP_DATES_ERROR_TEXT } from '../../domain/trip';
 import { shareTextFile } from '../../lib/share';
 import { todayIso } from '../../lib/dates';
-import { Avatar, Button, Card, Chip, Field, Row, SectionHeader, T } from '../../ui/components';
+import { Avatar, Button, Card, Chip, Field, Row, SectionHeader, T, Toggle } from '../../ui/components';
+import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
 import { confirmAction, SmallButton, type GroupCtx } from './shared';
 import { GroupCurrencyRow } from './GroupCurrencyRow';
@@ -31,6 +32,7 @@ const typeLabel = (ty: EditableType) => `${GROUP_TYPE_EMOJI[ty]} ${ty[0].toUpper
 
 export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
   const t = useTheme();
+  const colorOf = usePeopleColors();
   const { group, me, people } = ctx;
   const isDirect = group.type === 'direct';
   const [newMember, setNewMember] = useState('');
@@ -133,7 +135,7 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
             {ctx.members.map((m) => (
               <Row
                 key={m.id}
-                left={<Avatar name={m.displayName} size={32} />}
+                left={<Avatar name={m.displayName} size={36} color={colorOf(m.id)} />}
                 title={m.id === me ? `${m.displayName} (you)` : m.displayName}
                 subtitle={m.upiVpa ?? 'No UPI ID yet'}
                 // Separate buttons rather than a pressable row: a button inside a button is invalid
@@ -196,7 +198,7 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
                   Suggest the fewest payments to settle the group.
                 </T>
               </View>
-              <Switch accessibilityLabel="Simplify debts" value={group.simplifyDebts} onValueChange={(v) => setSimplifyDebts(getDb().db, group.id, v)} />
+              <Toggle accessibilityLabel="Simplify debts" value={group.simplifyDebts} onValueChange={(v) => setSimplifyDebts(getDb().db, group.id, v)} />
             </View>
           </Card>
         </>

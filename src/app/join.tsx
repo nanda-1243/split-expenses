@@ -94,7 +94,7 @@ export default function JoinScreen() {
       <Stack.Screen options={{ title: 'Join group' }} />
       <Card>
         <T variant="h3" style={{ marginBottom: space.sm }}>
-          {token ? 'You’re invited 👋' : 'Join with an invite'}
+          {token ? 'You’re invited' : 'Join with an invite'}
         </T>
         {body}
       </Card>

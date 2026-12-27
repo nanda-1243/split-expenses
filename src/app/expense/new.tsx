@@ -45,7 +45,9 @@ import { ConflictBanner } from '../../features/sync/ConflictBanner';
 import { CurrencyButton, CurrencyPicker } from '../../features/currency/CurrencyPicker';
 import { chooseFx, FxRateNote } from '../../features/currency/FxRateNote';
 import { useFxRate } from '../../features/currency/useFxRate';
-import { font, radius, space, useTheme } from '../../ui/theme';
+import { Icon } from '../../ui/Icon';
+import { EqualSplit, PayerPicker } from '../../features/expense/PeoplePickers';
+import { font, space, useTheme } from '../../ui/theme';
 import { goBack } from '../../lib/nav';
 
 const SPLIT_LABELS: Record<SplitType, string> = { equal: 'Equal', exact: 'Exact ₹', percent: '%', shares: 'Shares', adjustment: '±' };
@@ -263,10 +265,11 @@ export default function ExpenseEditor() {
     [params.draftId, params.id],
   );
   // Editing keeps people already on the expense even if they have since left the group.
-  const { members, formerIds } = useDbQuery(
+  const { members: listed, formerIds } = useDbQuery(
     (db, me) => (s.groupId ? editorPeople(db, s.groupId, params.id) : { members: [getPerson(db, me)!], formerIds: new Set<string>() }),
     [s.groupId, params.id],
   );
+  const members = [...listed].sort((a, b) => Number(b.id === me) - Number(a.id === me)); // you first
   const group = groups.find((g) => g.id === s.groupId);
   const currency = s.currency ?? group?.defaultCurrency ?? baseCurrency;
   const fx = useFxRate(currency, baseCurrency, s.spentOn);
@@ -426,7 +429,7 @@ export default function ExpenseEditor() {
           title: `${isEdit ? 'Edit' : 'Add'} ${s.discount ? 'discount' : 'expense'}`,
           headerRight: () => (
             <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save expense" accessibilityState={{ disabled: !!problem }} hitSlop={12} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
-              <T variant="h3" color={problem ? t.textMuted : t.primary}>
+              <T variant="h3" color={problem ? t.headerMuted : t.headerText} style={{ opacity: problem ? 0.7 : 1 }}>
                 Save
               </T>
             </Pressable>
@@ -460,7 +463,7 @@ export default function ExpenseEditor() {
           placeholder="0"
           placeholderTextColor={t.textMuted}
           autoFocus={!isEdit}
-          style={{ fontSize: 44, fontWeight: '700', color: t.text, minWidth: 120, textAlign: 'center', ...font.money }}
+          style={{ fontFamily: t.display, fontSize: t.look === 'station' ? 76 : 58, color: t.text, minWidth: 130, maxWidth: 270, paddingVertical: 0, textAlign: 'center', ...font.money }}
         />
       </View>
       <FxRateNote
@@ -513,7 +516,7 @@ export default function ExpenseEditor() {
         <View style={{ marginTop: space.xs }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
             <T muted style={{ marginRight: space.sm, marginBottom: space.sm }}>
-              🔁 Repeat
+              Repeat
             </T>
             {REPEATS.map((r) => (
               <Chip key={r.key} label={r.label} active={s.repeat === r.key} onPress={() => set({ repeat: r.key })} />
@@ -534,7 +537,7 @@ export default function ExpenseEditor() {
         </View>
       ) : linkedRuleId ? (
         <T variant="small" muted style={{ marginTop: space.xs }}>
-          🔁 Part of a recurring series: manage it in Bills → Recurring.
+          Part of a recurring series: manage it in Bills → Recurring.
         </T>
       ) : null}
 
@@ -573,11 +576,7 @@ export default function ExpenseEditor() {
             }
           />
           {s.payerMode === 'single' ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {members.map((m) => (
-                <Chip key={m.id} label={nameOf(m.id)} active={s.payerId === m.id} onPress={() => set({ payerId: m.id })} />
-              ))}
-            </View>
+            <PayerPicker people={members.map((m) => ({ id: m.id, name: nameOf(m.id) }))} value={s.payerId} onChange={(id) => set({ payerId: id })} />
           ) : (
             members.map((m) => (
               <PersonAmountRow
@@ -598,33 +597,39 @@ export default function ExpenseEditor() {
             ))}
           </View>
 
-          {members.map((m) => {
+          {s.splitType === 'equal' ? (
+            <EqualSplit
+              people={members.map((m) => ({ id: m.id, name: nameOf(m.id) }))}
+              included={isIncluded}
+              shareText={(id) => (shareOf.get(id) !== undefined ? fmt(shareOf.get(id)!).replace(/\.00$/, '') : '–')}
+              onToggle={(id) => set({ included: { ...s.included, [id]: !isIncluded(id) } })}
+            />
+          ) : members.map((m) => {
             const share = shareOf.get(m.id);
-            const toggle = s.splitType === 'equal' || s.splitType === 'adjustment';
+            const toggle = s.splitType === 'adjustment';
             return (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm, gap: space.md }}>
                 {toggle ? (
                   <Pressable
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: isIncluded(m.id) }}
+                    accessibilityLabel={nameOf(m.id)}
                     onPress={() => set({ included: { ...s.included, [m.id]: !isIncluded(m.id) } })}
                     style={{ width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: t.primary, backgroundColor: isIncluded(m.id) ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}
                   >
-                    {isIncluded(m.id) && <T color={t.primaryText}>✓</T>}
+                    {isIncluded(m.id) && <Icon name="check" size={18} bold color={t.primaryText} />}
                   </Pressable>
                 ) : null}
                 <T style={{ flex: 1 }}>{nameOf(m.id)}</T>
-                {s.splitType !== 'equal' && (
-                  <TextInput
-                    accessibilityLabel={`${SPLIT_LABELS[s.splitType]} for ${nameOf(m.id)}`}
-                    value={s.values[m.id] ?? ''}
-                    onChangeText={(v) => set({ values: { ...s.values, [m.id]: v }, offBills: [] })}
-                    placeholder={{ exact: '0.00', percent: '0 %', shares: '1', adjustment: '+0', equal: '' }[s.splitType]}
-                    placeholderTextColor={t.textMuted}
-                    keyboardType={s.splitType === 'adjustment' ? 'numbers-and-punctuation' : 'decimal-pad'}
-                    style={{ width: 90, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.sm, padding: 8, color: t.text, textAlign: 'right' }}
-                  />
-                )}
+                <TextInput
+                  accessibilityLabel={`${SPLIT_LABELS[s.splitType]} for ${nameOf(m.id)}`}
+                  value={s.values[m.id] ?? ''}
+                  onChangeText={(v) => set({ values: { ...s.values, [m.id]: v }, offBills: [] })}
+                  placeholder={{ exact: '0.00', percent: '0 %', shares: '1', adjustment: '+0', equal: '' }[s.splitType]}
+                  placeholderTextColor={t.textMuted}
+                  keyboardType={s.splitType === 'adjustment' ? 'numbers-and-punctuation' : 'decimal-pad'}
+                  style={{ width: 90, borderWidth: 1, borderColor: t.inputBorder, borderRadius: t.radius.sm, padding: 8, color: t.text, fontFamily: t.face.semibold, fontSize: 16, textAlign: 'right' }}
+                />
                 <T muted style={{ width: 90, textAlign: 'right', ...font.money }}>
                   {share !== undefined ? fmt(share) : '–'}
                 </T>
@@ -634,12 +639,15 @@ export default function ExpenseEditor() {
         </>
       )}
 
-      <T color={problem ? t.owe : t.owed} style={{ marginTop: space.md }}>
-        {problem ??
-          (s.groupId
-            ? `✓ ${s.splitType === 'equal' && splitResult?.ok ? `${s.discount ? 'Shared' : 'Split'} equally · ${fmt(splitResult.value[0]?.amountMinor ?? 0)}/person` : s.offBills.length ? 'Shared the way those bills were' : 'Split adds up'}`
-            : s.discount ? '✓ Personal refund: lowers your spending in Insights' : '✓ Personal expense: only you, counted in your insights')}
-      </T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.md }}>
+        {problem ? null : <Icon name="check" size={19} bold color={t.owed} />}
+        <T color={problem ? t.owe : t.owed} style={{ flex: 1 }}>
+          {problem ??
+            (s.groupId
+              ? `${s.splitType === 'equal' && splitResult?.ok ? `${s.discount ? 'Shared' : 'Split'} equally · ${fmt(splitResult.value[0]?.amountMinor ?? 0)}/person` : s.offBills.length ? 'Shared the way those bills were' : 'Split adds up'}`
+              : s.discount ? 'Personal refund: lowers your spending in Insights' : 'Personal expense: only you, counted in your insights')}
+        </T>
+      </View>
 
       <ReceiptPicker value={receiptUri} onChange={setReceiptUri} expenseId={params.id} />
 
@@ -671,7 +679,7 @@ function PersonAmountRow({ name, value, onChange, placeholder }: { name: string;
         placeholder={placeholder}
         placeholderTextColor={t.textMuted}
         keyboardType="decimal-pad"
-        style={{ width: 120, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.sm, padding: 8, color: t.text, textAlign: 'right' }}
+        style={{ width: 120, borderWidth: 1, borderColor: t.inputBorder, borderRadius: t.radius.sm, padding: 8, color: t.text, fontFamily: t.face.semibold, fontSize: 16, textAlign: 'right' }}
       />
     </View>
   );

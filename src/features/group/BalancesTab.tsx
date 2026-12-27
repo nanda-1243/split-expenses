@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Share, Switch, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { getGroup, setSimplifyDebts } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
@@ -8,12 +8,14 @@ import type { Debt } from '../../domain/balances';
 import { formatMoney } from '../../domain/money';
 import { buildReminderText } from '../../domain/remind';
 import { useDbQuery } from '../../hooks/useDbQuery';
-import { Avatar, Card, Money, SectionHeader, T } from '../../ui/components';
+import { Avatar, Card, Money, SectionHeader, T, Toggle } from '../../ui/components';
+import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
 import { debtSentence, memberBalancePhrase, SmallButton, type GroupCtx } from './shared';
 
 export function BalancesTab({ ctx }: { ctx: GroupCtx }) {
   const t = useTheme();
+  const colorOf = usePeopleColors();
   const { me, name, people, group } = ctx;
   const [showHow, setShowHow] = useState(false);
   const view = useDbQuery((db) => groupBalanceView(db, getGroup(db, group.id)!), [group.id]);
@@ -71,7 +73,7 @@ export function BalancesTab({ ctx }: { ctx: GroupCtx }) {
                 Fewest payments to settle everyone. Totals never change.
               </T>
             </View>
-            <Switch accessibilityLabel="Simplify debts" value={group.simplifyDebts} onValueChange={(v) => setSimplifyDebts(getDb().db, group.id, v)} />
+            <Toggle accessibilityLabel="Simplify debts" value={group.simplifyDebts} onValueChange={(v) => setSimplifyDebts(getDb().db, group.id, v)} />
           </View>
           <Pressable accessibilityRole="button" onPress={() => setShowHow((s) => !s)} style={{ marginTop: space.sm }}>
             <T variant="small" color={t.primary}>
@@ -102,7 +104,7 @@ export function BalancesTab({ ctx }: { ctx: GroupCtx }) {
                 style={{ paddingVertical: space.md, gap: space.sm }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                  <Avatar name={people.get(d.from)?.displayName ?? '?'} size={32} />
+                  <Avatar name={name(d.from)} size={36} color={colorOf(d.from)} />
                   <View style={{ flex: 1 }}>
                     <T variant="h3">{sentence}</T>
                   </View>
@@ -142,7 +144,7 @@ export function BalancesTab({ ctx }: { ctx: GroupCtx }) {
           <Card style={{ paddingVertical: space.xs }}>
             {others.map(({ pid, nets }) => (
               <View key={pid} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm }}>
-                <Avatar name={people.get(pid)?.displayName ?? '?'} size={32} />
+                <Avatar name={name(pid)} size={36} color={colorOf(pid)} />
                 <T variant="h3" style={{ flex: 1 }} numberOfLines={1}>
                   {name(pid)}
                 </T>

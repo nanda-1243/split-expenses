@@ -9,10 +9,10 @@ import { getDb } from '../db/client';
 import { CATEGORY_SWATCHES, categoryUsage, createCategory, hideCategory, listCategories, updateCategory } from '../db/repo/categories';
 import type { Category } from '../db/schema';
 import { useDbQuery } from '../hooks/useDbQuery';
-import { Button, Card, Field, Row, SectionHeader, Screen, T } from '../ui/components';
+import { Button, Card, Field, Labelled, Row, Screen, SectionHeader, T } from '../ui/components';
 import { confirmAction, notify } from '../ui/confirm';
 import { Segmented } from '../ui/Segmented';
-import { radius, space, useTheme } from '../ui/theme';
+import { space, useTheme } from '../ui/theme';
 
 type Kind = 'expense' | 'income';
 
@@ -133,8 +133,8 @@ export default function Categories() {
             <Row
               key={c.id}
               left={
-                <View style={{ width: 36, height: 36, borderRadius: radius.md, backgroundColor: c.color + '33', alignItems: 'center', justifyContent: 'center' }}>
-                  <T variant="h3">{c.icon}</T>
+                <View style={{ width: 36, height: 36, borderRadius: t.radius.md, backgroundColor: c.color + '33', alignItems: 'center', justifyContent: 'center' }}>
+                  <Labelled variant="h3" text={c.icon} />
                 </View>
               }
               title={c.name}

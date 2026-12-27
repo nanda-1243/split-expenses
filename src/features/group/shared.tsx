@@ -2,7 +2,8 @@ import { format, parseISO } from 'date-fns';
 import { Alert, Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 import type { Group, Person } from '../../db/schema';
 import { formatMoney } from '../../domain/money';
-import { radius, space, useTheme } from '../../ui/theme';
+import { Icon } from '../../ui/Icon';
+import { space, useTheme } from '../../ui/theme';
 import { hapticSelection } from '../../lib/haptics';
 
 /** Everything the group tabs share, loaded once by the group screen. */
@@ -42,15 +43,21 @@ export function memberBalancePhrase(minor: number, currency: string, isMe: boole
 }
 
 export const dayLabel = (iso: string) => format(parseISO(iso), 'EEE, d MMM');
-export const shortDate = (iso: string) => format(parseISO(iso), 'd MMM yyyy');
+/** "20 – 26 Dec 2026", "28 Dec 2026 – 3 Jan 2027": nothing said twice. */
+export function tripDates(start: string, end: string | null): string {
+  const [a, b] = [parseISO(start), parseISO(end ?? start)];
+  if (!end || end === start) return format(a, 'd MMM yyyy');
+  const from = start.slice(0, 7) === end.slice(0, 7) ? 'd' : start.slice(0, 4) === end.slice(0, 4) ? 'd MMM' : 'd MMM yyyy';
+  return `${format(a, from)} – ${format(b, 'd MMM yyyy')}`;
+}
 
 /** Thin horizontal bar (0..1) for category/day breakdowns. */
 export function Bar({ ratio, color, style }: { ratio: number; color?: string; style?: ViewStyle }) {
   const t = useTheme();
   const pct = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
   return (
-    <View style={[{ height: 8, borderRadius: radius.pill, backgroundColor: t.chip, overflow: 'hidden' }, style]}>
-      <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: radius.pill, backgroundColor: color ?? t.primary }} />
+    <View style={[{ height: 8, borderRadius: t.radius.pill, backgroundColor: t.chip, overflow: 'hidden' }, style]}>
+      <View style={{ width: `${pct * 100}%`, height: '100%', borderRadius: t.radius.pill, backgroundColor: color ?? t.primary }} />
     </View>
   );
 }
@@ -77,16 +84,16 @@ export function SmallButton({
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => ({
-        backgroundColor: bg,
-        borderRadius: radius.md,
+        backgroundColor: tone === 'secondary' ? 'transparent' : bg,
+        borderRadius: t.radius.md,
         paddingVertical: 8,
         paddingHorizontal: space.md,
         opacity: pressed ? 0.75 : 1,
-        borderWidth: tone === 'danger' ? 1 : 0,
-        borderColor: t.danger,
+        borderWidth: tone === 'primary' ? 0 : t.look === 'station' ? 2 : 1,
+        borderColor: tone === 'danger' ? t.danger : t.inputBorder,
       })}
     >
-      <Text style={{ color: fg, fontWeight: '600', fontSize: 14 }}>{title}</Text>
+      <Text style={{ color: fg, fontFamily: t.face.semibold, fontSize: 14.5 }}>{title}</Text>
     </Pressable>
   );
 }
@@ -117,9 +124,9 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
           justifyContent: 'center',
         }}
       >
-        {checked ? <Text style={{ color: t.primaryText, fontWeight: '800', fontSize: 13 }}>✓</Text> : null}
+        {checked ? <Icon name="check" size={15} bold color={t.primaryText} /> : null}
       </View>
-      <Text style={{ color: checked ? t.textMuted : t.text, fontSize: 15, textDecorationLine: checked ? 'line-through' : 'none', flex: 1 }}>{label}</Text>
+      <Text style={{ color: checked ? t.textMuted : t.text, fontFamily: t.face.regular, fontSize: 16, textDecorationLine: checked ? 'line-through' : 'none', flex: 1 }}>{label}</Text>
     </Pressable>
   );
 }

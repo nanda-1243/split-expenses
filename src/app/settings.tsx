@@ -17,7 +17,9 @@ import { todayIso } from '../lib/dates';
 import { shareTextFile } from '../lib/share';
 import { Avatar, Button, Card, Chip, Row, SectionHeader, Screen, T } from '../ui/components';
 import { notify } from '../ui/confirm';
+import { usePeopleColors } from '../ui/peopleColors';
 import { space, useTheme } from '../ui/theme';
+import { LOOK_INFO } from '../ui/look';
 import { accountSubtitle } from '../features/sync/statusText';
 import { useNow } from '../features/sync/useNow';
 import { useAuth } from '../sync/auth';
@@ -28,6 +30,7 @@ type ExportKind = 'expenses' | 'incomes' | 'backup';
 
 export default function SettingsScreen() {
   const t = useTheme();
+  const colorOf = usePeopleColors();
   const [busy, setBusy] = useState<ExportKind | null>(null);
   const auth = useAuth();
   const syncStatus = useSyncStatus();
@@ -78,7 +81,7 @@ export default function SettingsScreen() {
       </Card>
       <Card style={{ paddingVertical: 0 }}>
         <Row
-          left={<Avatar name={self.displayName} size={44} />}
+          left={<Avatar name={self.displayName} size={44} color={colorOf(self.id)} />}
           title={self.displayName === 'You' ? 'Set your name' : self.displayName}
           subtitle={self.upiVpa ? `UPI: ${self.upiVpa}` : 'Add your UPI ID so friends can pay you in one tap'}
           onPress={() => router.push(`/person/${self.id}`)}
@@ -88,6 +91,7 @@ export default function SettingsScreen() {
 
       <SectionHeader title="Preferences" />
       <Card style={{ paddingVertical: 0 }}>
+        <Row title="Look" subtitle={LOOK_INFO[t.look].name} onPress={() => router.push('/look')} right={<T muted>›</T>} />
         <Row title="Categories" subtitle="Add your own, rename, pick emoji & colour" onPress={() => router.push('/categories')} right={<T muted>›</T>} />
         <Row title="Budgets" subtitle="Monthly limits for all spending or a category" onPress={() => router.push('/budgets')} right={<T muted>›</T>} />
         <Row title="Bills, recurring & rules" subtitle="Inbox, repeating bills, auto-categorise rules" onPress={() => router.navigate('/bills')} right={<T muted>›</T>} />

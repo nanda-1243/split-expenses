@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button, T } from '../../ui/components';
-import { font, radius, space, useTheme } from '../../ui/theme';
+import { Icon } from '../../ui/Icon';
+import { space, useTheme } from '../../ui/theme';
 
 /** Opaque, full-screen: nothing of the app shows through. */
 export function LockScreen({ busy, message, onUnlock }: { busy: boolean; message: string | null; onUnlock: () => void }) {
@@ -8,13 +9,11 @@ export function LockScreen({ busy, message, onUnlock }: { busy: boolean; message
   return (
     <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: t.bg, zIndex: 1000, elevation: 1000 }]} accessibilityViewIsModal>
       <View style={[styles.badge, { backgroundColor: t.chipActive }]}>
-        <Text style={{ fontSize: 36 }} accessibilityElementsHidden importantForAccessibility="no">
-          🔒
-        </Text>
+        <Icon name="lock" size={40} color={t.text} />
       </View>
-      <Text accessibilityRole="header" style={[font.h1, { color: t.text, marginTop: space.lg }]}>
+      <T variant="h1" header style={{ marginTop: space.lg }}>
         Hisaab is locked
-      </Text>
+      </T>
       <T muted style={{ textAlign: 'center', marginTop: space.sm, maxWidth: 300 }}>
         Use your fingerprint, face, or your phone’s screen lock to continue.
       </T>
@@ -50,5 +49,5 @@ export function PrivacyCover() {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  badge: { width: 80, height: 80, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
 });

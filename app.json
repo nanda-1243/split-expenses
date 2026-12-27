@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0F766E",
+        "backgroundColor": "#B3141D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -44,6 +44,24 @@
         }
       ],
       "expo-sqlite",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/AnekLatin-Bold.ttf",
+            "./assets/fonts/AnekLatin-Medium.ttf",
+            "./assets/fonts/AnekLatinCondensed-Bold.ttf",
+            "./assets/fonts/AnekLatinCondensed-ExtraBold.ttf",
+            "./assets/fonts/FamiljenGrotesk-Bold.ttf",
+            "./assets/fonts/FamiljenGrotesk-Regular.ttf",
+            "./assets/fonts/FamiljenGrotesk-SemiBold.ttf",
+            "./assets/fonts/Mukta-Bold.ttf",
+            "./assets/fonts/Mukta-Regular.ttf",
+            "./assets/fonts/Mukta-SemiBold.ttf",
+            "./assets/fonts/RozhaOne-Regular.ttf"
+          ]
+        }
+      ],
       "expo-sharing",
       [
         "expo-image-picker",
@@ -57,7 +75,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0F766E"
+          "color": "#B3141D"
         }
       ],
       [

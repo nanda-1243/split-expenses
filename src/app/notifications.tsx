@@ -5,7 +5,7 @@
  */
 import { format, isToday, isTomorrow } from 'date-fns';
 import { useEffect, useState } from 'react';
-import { AppState, Switch, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { getDb } from '../db/client';
 import { getSetting } from '../db/repo/common';
 import { minorToDecimalString, parseAmountToMinor, type CurrencyCode } from '../domain/money';
@@ -22,7 +22,7 @@ import {
 } from '../features/notifications/service';
 import { loadPrefs, savePrefs } from '../features/notifications/state';
 import { useDbQuery } from '../hooks/useDbQuery';
-import { Button, Card, Chip, Field, SectionHeader, Screen, T } from '../ui/components';
+import { Button, Card, Chip, Field, Screen, SectionHeader, T, Toggle } from '../ui/components';
 import { space, useTheme } from '../ui/theme';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -37,7 +37,7 @@ function ToggleRow({ title, subtitle, value, onChange }: { title: string; subtit
           {subtitle}
         </T>
       </View>
-      <Switch accessibilityLabel={title} value={value} onValueChange={onChange} />
+      <Toggle accessibilityLabel={title} value={value} onValueChange={onChange} />
     </View>
   );
 }

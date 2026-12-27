@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import { T } from '../../ui/components';
-import { radius, space, useTheme } from '../../ui/theme';
+import { space, useTheme } from '../../ui/theme';
 import { autocaptureAvailable, autocapturePermissionGranted } from './native';
 
 export function AutocaptureBanner() {
@@ -22,7 +22,7 @@ export function AutocaptureBanner() {
       onPress={() => router.push('/autocapture')}
       accessibilityRole="button"
       accessibilityLabel="Set up auto-capture of payment notifications"
-      style={({ pressed }) => ({ marginBottom: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: t.chipActive, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ marginBottom: space.md, padding: space.md, borderRadius: t.radius.md, backgroundColor: t.chipActive, opacity: pressed ? 0.7 : 1 })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <T style={{ flex: 1 }}>

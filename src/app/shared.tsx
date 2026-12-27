@@ -91,7 +91,7 @@ export default function SharedScreen() {
             {formatMoney(d.amountMinor, d.currency)}
           </T>
           <Row title={d.merchant ?? (credit ? 'Money received' : 'Purchase')} subtitle={[prettyDate(d.occurredOn), d.reference ? `Ref ${d.reference}` : null].filter(Boolean).join(' · ')} />
-          <Row title="Category" subtitle={data.cat ? `${data.cat.icon} ${data.cat.name}` : 'Not sure yet: pick one when adding'} />
+          <Row title="Category" subtitle={data.cat ? data.cat.name : 'Not sure yet: pick one when adding'} />
         </Card>
       ) : null}
 

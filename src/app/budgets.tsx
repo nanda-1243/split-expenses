@@ -94,7 +94,7 @@ export default function Budgets() {
               <BudgetBar p={p} isCurrentMonth />
             ) : (
               <T>
-                {b.categoryId ? `${b.categoryIcon ?? '•'} ${b.categoryName}` : '🧮 All spending'} · {formatMoney(b.amountMinor, b.currency)} from {b.startsOn}
+                {b.categoryId ? b.categoryName : 'All spending'} · {formatMoney(b.amountMinor, b.currency)} from {b.startsOn}
               </T>
             )}
             <View style={{ flexDirection: 'row', gap: space.md, marginTop: space.xs }}>

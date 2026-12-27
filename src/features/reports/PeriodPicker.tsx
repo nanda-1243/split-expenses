@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Card, Chip, Field, T } from '../../ui/components';
-import { radius, space, useTheme } from '../../ui/theme';
+import { space, useTheme } from '../../ui/theme';
 import { daysInRange, monthLong, PRESETS, presetRange, selectionLabel, validateRange, ymAdd, type Selection } from './range';
 
 // Module-level helpers keep the clock out of the render body.
@@ -99,7 +99,7 @@ function StepButton({ label, a11y, onPress, disabled }: { label: string; a11y: s
       accessibilityLabel={a11y}
       accessibilityState={{ disabled: !!disabled }}
       hitSlop={10}
-      style={{ width: 44, height: 36, borderRadius: radius.md, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}
+      style={{ width: 44, height: 36, borderRadius: t.radius.md, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 }}
     >
       <T variant="h2">{label}</T>
     </Pressable>

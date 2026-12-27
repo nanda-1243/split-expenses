@@ -7,9 +7,9 @@ import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 import { getSupabase } from '../../lib/supabase';
 import { useAuth } from '../../sync/auth';
-import { Button, T } from '../../ui/components';
+import { Button, Labelled, T } from '../../ui/components';
 import { notify } from '../../ui/confirm';
-import { radius, space, useTheme } from '../../ui/theme';
+import { space, useTheme } from '../../ui/theme';
 import { isLocalReceipt, storagePathOf } from './paths';
 import { cachedReceiptFor, processReceipt } from './storage';
 import { signedReceiptUrl } from './upload';
@@ -65,12 +65,12 @@ export function ReceiptPicker({ value, onChange, expenseId }: { value: string | 
             {display ? (
               <Image
                 source={{ uri: display }}
-                style={{ width: expanded ? 280 : 64, height: expanded ? 373 : 86, borderRadius: radius.sm, backgroundColor: t.chip }}
+                style={{ width: expanded ? 280 : 64, height: expanded ? 373 : 86, borderRadius: t.radius.sm, backgroundColor: t.chip }}
                 resizeMode="cover"
               />
             ) : (
-              <View style={{ width: 64, height: 86, borderRadius: radius.sm, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
-                <T>🧾</T>
+              <View style={{ width: 64, height: 86, borderRadius: t.radius.sm, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
+                <Labelled text="🧾" />
               </View>
             )}
           </Pressable>

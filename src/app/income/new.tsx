@@ -184,7 +184,7 @@ export default function AddIncome() {
           title: isEdit ? 'Edit income' : 'Add income',
           headerRight: () => (
             <Pressable onPress={save} disabled={!!problem} accessibilityRole="button" accessibilityLabel="Save income" accessibilityState={{ disabled: !!problem }} hitSlop={12} style={{ paddingVertical: 6, paddingHorizontal: 4 }}>
-              <T variant="h3" color={problem ? t.textMuted : t.primary}>
+              <T variant="h3" color={problem ? t.headerMuted : t.headerText} style={{ opacity: problem ? 0.7 : 1 }}>
                 Save
               </T>
             </Pressable>
@@ -205,7 +205,7 @@ export default function AddIncome() {
           placeholder="0"
           placeholderTextColor={t.textMuted}
           autoFocus={!isEdit && !s.amountText}
-          style={{ fontSize: 44, fontWeight: '700', color: t.text, minWidth: 120, flexShrink: 1, textAlign: 'center', ...font.money }}
+          style={{ fontFamily: t.display, fontSize: 56, color: t.text, minWidth: 120, flexShrink: 1, textAlign: 'center', ...font.money }}
         />
       </View>
       <FxRateNote

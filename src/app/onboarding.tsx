@@ -8,11 +8,13 @@ import { isValidVpa } from '../domain/upi';
 import { DEFAULT_SELF_NAME, markOnboarded } from '../features/onboarding/gate';
 import { hapticSuccess } from '../lib/haptics';
 import { isSyncConfigured } from '../lib/supabase';
-import { Button, Card, Field, Screen, T } from '../ui/components';
-import { radius, space, useTheme } from '../ui/theme';
+import { Button, Card, Field, Labelled, Screen, T } from '../ui/components';
+import { chooseLook, getLook } from '../ui/look';
+import { LookPicker } from '../ui/LookPicker';
+import { space, useTheme } from '../ui/theme';
 
-type Step = 0 | 1 | 2;
-const STEPS = 3;
+type Step = 0 | 1 | 2 | 3;
+const STEPS = 4;
 
 /** Leave onboarding for Home, optionally opening a first screen on top of it. */
 function finish(next?: '/group/new' | '/balances?add=1' | '/join') {
@@ -39,7 +41,7 @@ export default function Onboarding() {
       updatePerson(db, selfId, { displayName: trimmed || DEFAULT_SELF_NAME, upiVpa: upi.trim() || null, phone: getPerson(db, selfId)?.phone ?? null });
       hapticSuccess();
     }
-    setStep(2);
+    setStep(3);
   };
 
   return (
@@ -64,7 +66,7 @@ export default function Onboarding() {
           <View
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden
-            style={{ width: 72, height: 72, borderRadius: radius.lg, backgroundColor: t.chipActive, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 72, height: 72, borderRadius: t.radius.lg, backgroundColor: t.chipActive, alignItems: 'center', justifyContent: 'center' }}
           >
             <T variant="h1">₹</T>
           </View>
@@ -82,6 +84,23 @@ export default function Onboarding() {
       )}
 
       {step === 1 && (
+        <View style={{ gap: space.md }}>
+          <T variant="h1" header>
+            Pick a look
+          </T>
+          <T muted>You can change it any time in Settings.</T>
+          <LookPicker />
+          <Button
+            title="Use this look"
+            onPress={() => {
+              chooseLook(db, getLook());
+              setStep(2);
+            }}
+          />
+        </View>
+      )}
+
+      {step === 2 && (
         <View style={{ gap: space.sm }}>
           <T variant="h1" header>
             What should friends call you?
@@ -112,7 +131,7 @@ export default function Onboarding() {
         </View>
       )}
 
-      {step === 2 && (
+      {step === 3 && (
         <View style={{ gap: space.md }}>
           <T variant="h1" header>
             {name.trim() ? `Hi ${name.trim().split(/\s+/)[0]}, where to start?` : 'Where to start?'}
@@ -142,7 +161,7 @@ function Progress({ step }: { step: Step }) {
 function Point({ emoji, title, body }: { emoji: string; title: string; body: string }) {
   return (
     <View style={{ flexDirection: 'row', gap: space.md }} accessible accessibilityLabel={`${title}. ${body}`}>
-      <T variant="h2">{emoji}</T>
+      <Labelled variant="h2" text={emoji} />
       <View style={{ flex: 1 }}>
         <T variant="h3">{title}</T>
         <T variant="small" muted>
@@ -165,14 +184,14 @@ function Choice({ emoji, title, body, onPress }: { emoji: string; title: string;
         alignItems: 'center',
         gap: space.md,
         padding: space.lg,
-        borderRadius: radius.lg,
+        borderRadius: t.radius.lg,
         borderWidth: 1,
         borderColor: t.inputBorder,
-        backgroundColor: t.card,
+        backgroundColor: t.look === 'faces' ? t.panel : 'transparent',
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <T variant="h1">{emoji}</T>
+      <Labelled variant="h1" text={emoji} />
       <View style={{ flex: 1 }}>
         <T variant="h3">{title}</T>
         <T variant="small" muted>

@@ -3,7 +3,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Platform, Switch, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { getDb } from '../db/client';
 import { blockedPeople, unblockPerson } from '../db/repo/messages';
 import { useDbQuery } from '../hooks/useDbQuery';
@@ -12,7 +12,7 @@ import { LOCK_TIMEOUTS, LOCK_TIMEOUT_LABELS, unlockAction, withLockEnabled, type
 import { setLockNotice, setLockPrefs, useLockNotice, useLockPrefs } from '../features/lock/store';
 import { eraseLocalDataAndReset } from '../sync/account';
 import { signOut, useAuth } from '../sync/auth';
-import { Button, Card, Chip, Field, SectionHeader, Screen, T } from '../ui/components';
+import { Button, Card, Chip, Field, Screen, SectionHeader, T, Toggle } from '../ui/components';
 import { notify } from '../ui/confirm';
 import { space, useTheme } from '../ui/theme';
 
@@ -25,7 +25,7 @@ function ToggleRow({ title, subtitle, value, onChange, disabled }: { title: stri
           {subtitle}
         </T>
       </View>
-      <Switch accessibilityLabel={title} value={value} onValueChange={onChange} disabled={disabled} />
+      <Toggle accessibilityLabel={title} value={value} onValueChange={onChange} disabled={disabled} />
     </View>
   );
 }

@@ -24,6 +24,8 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
     const n = ++phoneNo;
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await ctx.route(`${BASE}/**`, async (route) => {
+      // Fonts and pictures need no extra headers, and the dev server drops connections when all are proxied.
+      if (['font', 'image'].includes(route.request().resourceType())) return route.continue();
       const res = await route.fetch();
       await route.fulfill({ response: res, headers: { ...res.headers(), 'cross-origin-embedder-policy': 'credentialless', 'cross-origin-opener-policy': 'same-origin' } });
     });
@@ -43,6 +45,7 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
     await page.goto(BASE, { waitUntil: 'networkidle', timeout: 240000 });
     await seen(page, 'Your money, your ledger', { timeout: 90000 });
     await tap(page, 'Get started');
+    await tap(page, 'Use this look');
     return page;
   }
   async function signIn(page, email) {
@@ -63,7 +66,7 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await a.getByPlaceholder('Person 1 name').fill('Ravi');
   await tap(a, 'Create group');
   await seen(a, 'Everyone is settled up');
-  await tap(a, '＋ Add expense');
+  await a.locator('role=button[name="Add expense"] >> visible=true').last().click();
   await a.getByLabel('Amount').fill('9000');
   await a.getByPlaceholder('What was it for?').fill('Villa stay');
   await a.locator('text="Save" >> visible=true').last().click();
@@ -104,7 +107,7 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await b.screenshot({ path: `${OUT}/s3-joined.png` });
 
   step('phone 2 adds a bill; phone 1 gets it');
-  await tap(b, '＋ Add expense');
+  await b.locator('role=button[name="Add expense"] >> visible=true').last().click();
   await b.getByLabel('Amount').fill('1000');
   await b.getByPlaceholder('What was it for?').fill('Scooter');
   await b.locator('text="Save" >> visible=true').last().click();

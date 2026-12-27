@@ -48,11 +48,11 @@ import {
   ymAdd,
   type Selection,
 } from '../../features/reports/range';
-import { stackCategoryMonths } from '../../features/reports/stacked';
+import { stackCategoryMonths, OTHER_COLOR } from '../../features/reports/stacked';
 import { BarChart, Donut, foldSegments, LineChart, StackedBars } from '../../ui/charts';
-import { Button, Card, Empty, Row, SectionHeader, Screen, T } from '../../ui/components';
+import { Button, Card, Empty, Labelled, PageHeader, Row, Screen, SectionHeader, T } from '../../ui/components';
 import { Segmented } from '../../ui/Segmented';
-import { font, radius, space, useTheme } from '../../ui/theme';
+import { font, space, useTheme, type Theme } from '../../ui/theme';
 
 type Tab = 'spending' | 'flow';
 
@@ -117,12 +117,7 @@ export default function Insights() {
   const period = d.isMonth ? 'this month' : 'this period';
 
   return (
-    <Screen>
-      <T variant="h1" header>Insights</T>
-      <T muted style={{ marginBottom: space.md }}>
-        Always free and unlimited. Computed on your phone.
-      </T>
-
+    <Screen header={<PageHeader title="Insights" />}>
       <Segmented
         options={[
           { key: 'spending', label: 'Spending' },
@@ -162,7 +157,8 @@ function SpendingTab({ d, fmt, sel, period, onPickMonth }: { d: Data; fmt: (v: n
   const netLent = s.cash_outflow - s.my_share;
   const vsPrev = pctChange(s.my_share, d.prevShare);
   const vsAvg = d.avg6.avgMinor === null ? null : pctChange(s.my_share, d.avg6.avgMinor);
-  const segments = foldSegments(d.categories.map((c) => ({ key: c.category_id, label: `${c.icon} ${c.name}`, value: c.total, color: c.color })));
+  // Biggest first, in the look's own chart colours.
+  const segments = foldSegments(d.categories.map((c, i) => ({ key: c.category_id, label: c.name, value: c.total, color: sliceColor(t, i) }))).map((x) => (x.color === OTHER_COLOR ? { ...x, color: sliceColor(t, 99) } : x));
   const drill = (categoryId: string) =>
     router.push({ pathname: '/search', params: { ...(categoryId === '__other' ? {} : { categoryId }), from: d.range.from, to: d.range.to } });
   const endShort = monthShort(d.endYm);
@@ -227,7 +223,7 @@ function SpendingTab({ d, fmt, sel, period, onPickMonth }: { d: Data; fmt: (v: n
         <Card>
           <Donut segments={segments} centerTitle="Spent" centerValue={fmt(s.my_share)} formatValue={fmt} />
           <View style={{ marginTop: space.md }}>
-            {d.categories.map((c) => (
+            {d.categories.map((c, i) => (
               <Pressable
                 key={c.category_id}
                 onPress={() => drill(c.category_id)}
@@ -235,10 +231,8 @@ function SpendingTab({ d, fmt, sel, period, onPickMonth }: { d: Data; fmt: (v: n
                 accessibilityLabel={`${c.name} ${fmt(c.total)}, ${Math.round((c.total / Math.max(1, s.my_share)) * 100)} percent. Show expenses`}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: space.sm, opacity: pressed ? 0.6 : 1 })}
               >
-                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: c.color }} />
-                <T style={{ flex: 1 }} numberOfLines={1}>
-                  {c.icon} {c.name}
-                </T>
+                <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: sliceColor(t, i) }} />
+                <Labelled style={{ flex: 1 }} numberOfLines={1} text={`${c.icon} ${c.name}`} />
                 <T style={font.money}>{fmt(c.total)}</T>
                 <T muted variant="small" style={{ width: 40, textAlign: 'right', ...font.money }}>
                   {Math.round((c.total / Math.max(1, s.my_share)) * 100)}%
@@ -357,13 +351,11 @@ function FlowTab({ d, fmt, period }: { d: Data; fmt: (v: number) => string; peri
           {d.income.byCategory.map((c) => (
             <View key={c.category_id} style={{ marginBottom: space.md }} accessibilityLabel={`${c.name} ${fmt(c.total)}`}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T>
-                  {c.icon} {c.name}
-                </T>
+                <Labelled text={`${c.icon} ${c.name}`} />
                 <T style={font.money}>{fmt(c.total)}</T>
               </View>
-              <View style={{ height: 6, backgroundColor: t.chip, borderRadius: radius.pill, marginTop: 4 }}>
-                <View style={{ width: `${(c.total / Math.max(1, d.income.total)) * 100}%`, height: 6, backgroundColor: c.color, borderRadius: radius.pill }} />
+              <View style={{ height: 6, backgroundColor: t.chip, borderRadius: t.radius.pill, marginTop: 4 }}>
+                <View style={{ width: `${(c.total / Math.max(1, d.income.total)) * 100}%`, height: 6, backgroundColor: t.owed, borderRadius: t.radius.pill }} />
               </View>
             </View>
           ))}
@@ -377,7 +369,7 @@ function FlowTab({ d, fmt, period }: { d: Data; fmt: (v: number) => string; peri
             {d.incomes.map(({ income, categoryIcon }) => (
               <Row
                 key={income.id}
-                left={<T variant="h3">{categoryIcon}</T>}
+                left={<Labelled variant="h3" text={categoryIcon} />}
                 title={income.description}
                 subtitle={format(parseISO(income.receivedOn), 'd MMM')}
                 right={
@@ -394,6 +386,8 @@ function FlowTab({ d, fmt, period }: { d: Data; fmt: (v: number) => string; peri
     </>
   );
 }
+
+const sliceColor = (t: Theme, i: number) => t.chart[Math.min(i, t.chart.length - 1)];
 
 function Delta({ label, pct }: { label: string; pct: number | null }) {
   const t = useTheme();
@@ -419,8 +413,8 @@ function FlowBar({ label, value, max, color, fmt }: { label: string; value: numb
         <T>{label}</T>
         <T style={font.money}>{fmt(value)}</T>
       </View>
-      <View style={{ height: 8, backgroundColor: t.chip, borderRadius: radius.pill, marginTop: 4 }}>
-        <View style={{ width: `${(value / max) * 100}%`, height: 8, backgroundColor: color, borderRadius: radius.pill }} />
+      <View style={{ height: 8, backgroundColor: t.chip, borderRadius: t.radius.pill, marginTop: 4 }}>
+        <View style={{ width: `${(value / max) * 100}%`, height: 8, backgroundColor: color, borderRadius: t.radius.pill }} />
       </View>
     </View>
   );

@@ -9,8 +9,8 @@ import type { Group, GroupType } from '../../db/schema';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { isSyncConfigured } from '../../lib/supabase';
-import { Button, Card, Chip, Empty, Money, Screen, T } from '../../ui/components';
-import { radius, space, useTheme } from '../../ui/theme';
+import { Button, Card, Chip, Empty, IconButton, Labelled, Money, PageHeader, Screen, T } from '../../ui/components';
+import { space, useTheme } from '../../ui/theme';
 
 type Filter = 'all' | Exclude<GroupType, 'direct'> | 'friends' | 'archived';
 const FILTERS: { key: Filter; label: string }[] = [
@@ -78,18 +78,19 @@ export default function Groups() {
         accessibilityRole="button"
         onPress={() => router.push(data.unread.get(g.id) ? `/group/${g.id}?tab=chat` : `/group/${g.id}`)}
         style={({ pressed }) => ({
-          backgroundColor: t.card,
-          borderRadius: radius.lg,
-          borderWidth: 1,
+          backgroundColor: t.look === 'faces' ? t.panel : 'transparent',
+          borderRadius: t.look === 'faces' ? t.radius.lg : 0,
+          borderBottomWidth: t.rule,
           borderColor: t.border,
-          padding: space.lg,
-          marginTop: space.md,
+          paddingVertical: space.lg,
+          paddingHorizontal: t.look === 'faces' ? space.lg : 0,
+          marginTop: t.look === 'faces' ? space.sm : 0,
           opacity: pressed ? 0.7 : 1,
         })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <View style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
-            <T variant="h2">{g.emoji ?? '👥'}</T>
+          <View style={{ width: 44, height: 44, borderRadius: t.radius.md, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
+            <Labelled variant="h2" text={g.emoji ?? '👥'} />
           </View>
           <View style={{ flex: 1 }}>
             <T variant="h3" numberOfLines={1}>
@@ -103,7 +104,7 @@ export default function Groups() {
                 // A label, not a button: the whole card is already the button (no nested controls).
                 <View
                   accessibilityLabel={`${data.unread.get(g.id)} unread ${data.unread.get(g.id) === 1 ? 'message' : 'messages'}`}
-                  style={{ backgroundColor: t.primary, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 1 }}
+                  style={{ backgroundColor: t.primary, borderRadius: t.radius.pill, paddingHorizontal: 8, paddingVertical: 1 }}
                 >
                   <T variant="caption" color={t.primaryText} style={{ fontWeight: '700' }}>
                     💬 {data.unread.get(g.id)}
@@ -129,7 +130,7 @@ export default function Groups() {
           )}
         </View>
         {p && p.lines.length > 0 && (
-          <View style={{ marginTop: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: t.border, gap: 2 }}>
+          <View style={{ marginTop: space.sm, paddingLeft: 56, gap: 2 }}>
             {p.lines.map((l) => (
               <T key={`${l.currency}${l.fromId}${l.toId}`} variant="small" color={l.direction === 'in' ? t.owed : l.direction === 'out' ? t.owe : t.textMuted}>
                 {lineText(l)}
@@ -147,16 +148,20 @@ export default function Groups() {
   };
 
   return (
-    <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T variant="h1" header>Groups</T>
-        <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button title="Balances" variant="ghost" onPress={() => router.push('/balances')} style={{ paddingVertical: 8, paddingHorizontal: space.sm }} />
-          <Button title="＋" accessibilityLabel="New group" onPress={() => router.push('/group/new')} style={{ paddingVertical: 8, paddingHorizontal: 14 }} />
-        </View>
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: space.md, marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+    <Screen
+      header={
+        <PageHeader
+          title="Groups"
+          right={
+            <>
+              <IconButton icon="scales" label="Balances" color={t.headerText} onPress={() => router.push('/balances')} />
+              <IconButton icon="plus" label="New group" color={t.headerText} onPress={() => router.push('/group/new')} />
+            </>
+          }
+        />
+      }
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
         {chips.map((f) => (
           <Chip key={f.key} label={f.key === 'all' ? f.label : `${f.label} ${counts.get(f.key) ?? 0}`} active={filter === f.key} onPress={() => setFilter(f.key)} />
         ))}

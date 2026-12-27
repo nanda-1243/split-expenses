@@ -7,8 +7,9 @@ import { formatMoney } from '../../domain/money';
 import { dayWiseTotals, DEFAULT_TRIP_CHECKLIST, validateTripDates, type DayRange, type TripDatesError } from '../../domain/trip';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { todayIso } from '../../lib/dates';
-import { Card, Chip, Field, Money, SectionHeader, T } from '../../ui/components';
+import { Card, Chip, Field, Labelled, Money, SectionHeader, T } from '../../ui/components';
 import { Segmented } from '../../ui/Segmented';
+import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
 import { depositNote, spendingRows, spendingShareText } from './spendingShare';
@@ -137,8 +138,9 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       {s.members.length > 0 && (
         <>
           <SectionHeader title="Cost per member" />
-          <Card>
-            <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: 1, borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {t.look === 'faces' ? <CostBars rows={spendingRows(s.members, me)} currency={cur} /> : null}
+          <Card style={{ paddingVertical: 0 }}>
+            <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <T variant="caption" muted style={{ flex: 1 }}>
                 Member
               </T>
@@ -154,7 +156,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
                 key={r.personId}
                 accessible
                 accessibilityLabel={`${r.isMe ? 'You' : r.name}: total cost ${formatMoney(r.shareMinor, cur)}, paid ${formatMoney(r.paidMinor, cur)}${depositNote(r, cur) ? `, ${depositNote(r, cur)}` : ''}`}
-                style={{ paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: t.border }}
+                style={{ paddingVertical: space.sm, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <T style={{ flex: 1 }}>{r.isMe ? 'You' : r.name}</T>
@@ -255,16 +257,13 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
           s.byCategory.map((c) => (
             <View key={c.categoryId} style={{ paddingVertical: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <T>{c.emoji}</T>
-                <T style={{ flex: 1 }} numberOfLines={1}>
-                  {c.name}
-                </T>
+                <Labelled style={{ flex: 1 }} numberOfLines={1} text={`${c.emoji} ${c.name}`} />
                 <T variant="small" muted>
                   {s.totalSpendMinor > 0 ? `${Math.round((c.amountMinor / s.totalSpendMinor) * 100)}%` : ''}
                 </T>
                 <T variant="h3">{formatMoney(c.amountMinor, cur)}</T>
               </View>
-              <Bar ratio={c.amountMinor / maxCat} color={c.color} style={{ marginTop: 4 }} />
+              <Bar ratio={c.amountMinor / maxCat} style={{ marginTop: 4 }} />
             </View>
           ))
         )}
@@ -324,6 +323,29 @@ function Statement({ m, currency, isMe }: { m: MemberStatement; currency: string
       <T variant="small" muted style={{ marginTop: 2 }}>
         {who} {memberBalancePhrase(m.finalBalanceMinor, currency, isMe)}
       </T>
+    </View>
+  );
+}
+
+/** Each member's cost as a bar in their colour (Faces look). The table below has the figures for screen readers. */
+function CostBars({ rows, currency }: { rows: { personId: string; name: string; isMe: boolean; shareMinor: number }[]; currency: string }) {
+  const colorOf = usePeopleColors();
+  const shown = rows.filter((r) => r.shareMinor > 0).slice(0, 8);
+  const max = Math.max(1, ...shown.map((r) => r.shareMinor));
+  if (shown.length < 2) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: space.md }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {shown.map((r) => (
+        <View key={r.personId} style={{ flex: 1, alignItems: 'center' }}>
+          <T fit style={{ fontWeight: '700', fontSize: shown.length > 6 ? 11.5 : 13.5 }}>
+            {formatMoney(r.shareMinor, currency, { compact: true }).replace(/^\D+/, '')}
+          </T>
+          <View style={{ alignSelf: 'stretch', height: Math.max(6, (r.shareMinor / max) * 130), backgroundColor: colorOf(r.personId), borderTopLeftRadius: 11, borderTopRightRadius: 11, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, marginVertical: 5 }} />
+          <T variant="small" numberOfLines={1} style={{ fontWeight: '600' }}>
+            {r.isMe ? 'You' : r.name.split(' ')[0]}
+          </T>
+        </View>
+      ))}
     </View>
   );
 }

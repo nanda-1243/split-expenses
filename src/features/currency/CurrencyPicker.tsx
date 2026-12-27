@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { FlatList, Modal, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { currencyInfo, searchCurrencies } from '../../domain/currencies';
-import { Field, T } from '../../ui/components';
-import { radius, space, useTheme } from '../../ui/theme';
+import { Field, Labelled, T } from '../../ui/components';
+import { space, useTheme } from '../../ui/theme';
 import { useReducedMotion } from '../../lib/motion';
 
 export function CurrencyButton({ code, onPress, size = 'large' }: { code: string; onPress: () => void; size?: 'large' | 'small' }) {
@@ -24,7 +24,7 @@ export function CurrencyButton({ code, onPress, size = 'large' }: { code: string
         alignItems: 'center',
         paddingHorizontal: space.sm,
         paddingVertical: 4,
-        borderRadius: radius.md,
+        borderRadius: t.radius.md,
         backgroundColor: pressed ? t.chipActive : t.chip,
         marginRight: space.sm,
       })}
@@ -37,9 +37,7 @@ export function CurrencyButton({ code, onPress, size = 'large' }: { code: string
           {code}
         </T>
       ) : null}
-      <T variant="small" muted style={{ marginLeft: 2 }}>
-        ▾
-      </T>
+      <Labelled variant="small" muted style={{ marginLeft: 2 }} text="▾" />
     </Pressable>
   );
 }
@@ -115,7 +113,7 @@ export function CurrencyPicker({
                     {item.code === base ? ' · base currency' : item.ecb ? '' : ' · rate entered by you'}
                   </T>
                 </View>
-                {active ? <T color={t.primary}>✓</T> : null}
+                {active ? <Labelled color={t.primary} text="✓" /> : null}
               </Pressable>
             );
           }}

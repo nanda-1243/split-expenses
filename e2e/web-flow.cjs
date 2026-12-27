@@ -12,9 +12,12 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   // Dev server doesn't put COOP/COEP on the HTML document; add them (test harness only).
   await ctx.route('**/*', async (route) => {
-    const res = await route.fetch();
+    // Fonts and pictures need no extra headers, and the dev server drops connections when all are proxied.
+      if (['font', 'image'].includes(route.request().resourceType())) return route.continue();
+      const res = await route.fetch();
     await route.fulfill({ response: res, headers: { ...res.headers(), 'cross-origin-embedder-policy': 'credentialless', 'cross-origin-opener-policy': 'same-origin' } });
   });
+  ctx.setDefaultTimeout(12000);
   const page = await ctx.newPage();
   const errors = [];
   let fxBlocked = false; // set once the test deliberately cuts off the exchange-rate service
@@ -46,6 +49,9 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   console.log('isolated:', await page.evaluate(() => crossOriginIsolated));
   await shot('00-onboarding-welcome');
   await page.getByText('Get started', { exact: true }).click();
+  await page.getByText('Pick a look').waitFor();
+  await shot('00-onboarding-look');
+  await page.getByText('Use this look', { exact: true }).click();
   await page.getByLabel('Your name').fill('Nanda');
   await page.getByLabel('UPI ID (optional)').fill('nanda@okaxis');
   await shot('00-onboarding-profile');
@@ -76,7 +82,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.getByText('Everyone is settled up ✓').waitFor();
 
   step('add multi-payer expense: Villa 9000 = me 6000 + Asha 3000, equal');
-  await page.getByText('＋ Add expense').click();
+  await page.getByRole('button', { name: 'Add expense', exact: true }).last().click();
   await page.getByLabel('Amount').fill('9000');
   await page.getByPlaceholder('What was it for?').fill('Villa stay');
   await page.getByText('Multiple people').click();
@@ -87,14 +93,14 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.getByText('Save', { exact: true }).last().click();
 
   step('add shares expense: Dinner 1500 paid by Ravi, me 2 shares / Ravi 1, Asha 0');
-  await page.getByText('＋ Add expense').click();
+  await page.getByRole('button', { name: 'Add expense', exact: true }).last().click();
   await page.getByLabel('Amount').fill('1500');
   await page.getByPlaceholder('What was it for?').fill('Swiggy dinner');
   await page.locator('text="Ravi" >> visible=true').first().click();
   await page.locator('text="Shares" >> visible=true').first().click();
   await page.getByLabel('Shares for Asha').fill('0');
   await page.getByLabel('Shares for You').fill('2');
-  await page.getByText('✓ Split adds up').waitFor();
+  await page.getByText('Split adds up').waitFor();
   await shot('04-add-expense-shares');
   await page.getByText('Save', { exact: true }).last().click();
 
@@ -116,12 +122,12 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 
   step('home + insights');
   await page.goto(BASE);
-  await page.getByText('Recent activity'.toUpperCase()).waitFor();
+  await page.getByText('Latest', { exact: true }).waitFor();
   await shot('08-home');
   const home = await body();
   console.log('HOME:', home.slice(0, 500).replace(/\n+/g, ' | '));
   await page.goto(`${BASE}/insights`);
-  await page.getByText('BY CATEGORY').waitFor();
+  await page.getByText('By category').waitFor();
   await page.waitForTimeout(500);
   await shot('09-insights');
   const ins = await body();
@@ -159,7 +165,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   if (!sum.includes('₹10,800.00')) throw new Error('expected group total ₹10,800.00\n' + sum.slice(0, 800));
   if (!sum.includes('Final balance')) throw new Error('expected final balance statement');
   // Everyone's totals: Villa 9,300 split 3 ways (3,100 each) + dinner 1,500 (You 1,000, Ravi 500).
-  await page.getByText('Cost per member'.toUpperCase()).first().waitFor().catch(() => page.getByText('Cost per member').first().waitFor());
+  await page.getByText('Cost per member').first().waitFor();
   await page.getByLabel('You: total cost ₹4,100.00, paid ₹6,300.00').waitFor();
   await page.getByLabel('Ravi: total cost ₹3,600.00, paid ₹1,500.00').waitFor();
   await shot('12-group-summary');
@@ -200,7 +206,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.getByText('Commenting on Villa stay').waitFor();
   await page.getByTestId('chat-input').fill('Includes the cleaning fee');
   await page.getByTestId('chat-send').click();
-  await page.getByText('💬 Villa stay').waitFor(); // comment shows in the timeline with its expense
+  await page.getByRole('button', { name: 'on Villa stay' }).waitFor(); // comment shows in the timeline with its expense
   await page.getByText('Second message').click();
   await page.getByTestId('message-delete').click(); // confirm() is auto-accepted
   await page.getByText('Message deleted').waitFor();
@@ -248,9 +254,9 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 
   step('Home reflects income + personal spend');
   await page.goto(BASE);
-  await page.getByText('Recent activity'.toUpperCase()).waitFor();
+  await page.getByText('Latest', { exact: true }).waitFor();
   const home2 = await body();
-  if (!/income\s*\n\s*₹85,000\b/i.test(home2)) throw new Error('expected December income ₹85,000.00\n' + home2.slice(0, 600));
+  if (!home2.includes("Income ₹85,000.00, kept ₹80,650.00")) throw new Error('expected December income ₹85,000.00\n' + home2.slice(0, 600));
   await shot('17-home-income');
 
   step('Search: natural language');
@@ -268,7 +274,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 
   step('Insights money flow');
   await page.goto(`${BASE}/insights`);
-  await page.getByText('BY CATEGORY').waitFor();
+  await page.getByText('By category').waitFor();
   await shot('20-insights-spending');
   await tab('Money flow');
   await page.waitForTimeout(400);
@@ -292,7 +298,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   step('Budgets: food budget ₹1,000 vs ₹1,250 spent (dinner share 1,000 + Swiggy 250) -> over');
   await page.goto(`${BASE}/budgets`);
   await page.getByText('Set a budget').click();
-  await page.locator('text="🍽️ Food & Dining" >> visible=true').first().click();
+  await page.locator('text="Food & Dining" >> visible=true').first().click();
   await page.getByLabel('Monthly budget amount').fill('1000');
   await page.getByText('Add budget', { exact: true }).click();
   await page.getByText('Over by ₹250.00').waitFor();
@@ -303,7 +309,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await page.route('**/api.frankfurter.app/**', (r) => r.abort());
   fxBlocked = true;
   await page.goto(`${BASE}/expense/new`);
-  await page.getByText('👤 Personal').click();
+  await page.getByText('Personal', { exact: true }).last().click();
   await page.getByLabel('Amount').fill('10');
   await page.getByPlaceholder('What was it for?').fill('Coffee in SF');
   await page.getByLabel(/^Currency: .*Change currency$/).click();
@@ -317,7 +323,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await shot('27-expense-usd');
   await page.getByText('Save', { exact: true }).last().click();
   await page.goto(`${BASE}/insights`);
-  await page.getByText('BY CATEGORY').waitFor();
+  await page.getByText('By category').waitFor();
   const insUsd = await body();
   // 4,350 before + 835 converted at the saved rate
   if (!insUsd.includes('₹5,185.00')) throw new Error('expected true spending ₹5,185.00 after USD expense\n' + insUsd.slice(0, 700));
@@ -326,8 +332,8 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   step('Insights: custom range (last 30 days) + category-by-month bars');
   await page.getByText('Custom range').first().click();
   await page.getByText('Last 30 days').first().click();
-  await page.getByText('BY CATEGORY').waitFor();
-  await page.getByText('Categories by month'.toUpperCase()).first().waitFor().catch(() => page.getByText('Categories by month').first().waitFor());
+  await page.getByText('By category').waitFor();
+  await page.getByText('Categories by month').first().waitFor();
   const rng = await body();
   if (!rng.includes('₹5,185.00')) throw new Error('last-30-days spend should include all December spend\n' + rng.slice(0, 600));
   await shot('29-insights-range');
@@ -392,19 +398,19 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 
   step('Discount off two bills -> shared in proportion -> costs and total drop');
   await openTab('Expenses');
-  await page.locator('text="Add a discount or refund" >> visible=true').first().click();
+  await page.getByRole('button', { name: 'Add a discount or refund' }).last().click();
   await page.getByLabel('Amount', { exact: true }).fill('1018');
   await page.getByLabel('Discount on Train, ₹9,080.00').click();
   await page.getByLabel('Discount on Gloves, hats, ₹1,100.00').click();
   // 10% of 10,180: Bo and Cy had 2,770 of it, Di 2,270, me 2,370.
-  await page.getByText('✓ Shared the way those bills were').waitFor();
+  await page.getByText('Shared the way those bills were', { exact: true }).waitFor();
   if ((await page.getByLabel('Description').inputValue()) !== 'Discount: Gloves, hats, Train') throw new Error('discount name: ' + (await page.getByLabel('Description').inputValue()));
   await shot('37-discount-editor');
-  await page.getByText('✓ Shared the way those bills were').scrollIntoViewIfNeeded();
+  await page.getByText('Shared the way those bills were', { exact: true }).scrollIntoViewIfNeeded();
   await shot('38-discount-split');
   await page.getByText('Save', { exact: true }).last().click();
-  await page.locator('text=/You got back ₹1,018.00/ >> visible=true').first().waitFor();
-  await page.locator('text=/You got back ₹1,018.00/ >> visible=true').first().scrollIntoViewIfNeeded();
+  await page.locator('[aria-label*="You got back ₹1,018.00"] >> visible=true').first().waitFor();
+  await page.locator('[aria-label*="You got back ₹1,018.00"] >> visible=true').first().scrollIntoViewIfNeeded();
   await shot('39-discount-timeline');
   await openTab('Summary');
   await seen('Bo: total cost ₹7,493.00, paid ₹9,080.00');

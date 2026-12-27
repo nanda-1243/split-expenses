@@ -18,8 +18,8 @@ import { formatMoney } from '../domain/money';
 import { isEmptySearch, parseSearchQuery } from '../domain/search';
 import { useDbQuery } from '../hooks/useDbQuery';
 import { todayIso } from '../lib/dates';
-import { Card, Chip, Empty, Row, Screen, T } from '../ui/components';
-import { font, radius, space, useTheme } from '../ui/theme';
+import { Card, Chip, Empty, Labelled, Row, Screen, T } from '../ui/components';
+import { font, space, useTheme } from '../ui/theme';
 
 const SUGGESTIONS = ['paid by me this month', 'food last month', '> 1000', 'uber this week', 'rent this year', 'under 200 yesterday'];
 
@@ -71,8 +71,8 @@ export default function Search() {
   return (
     <Screen edges={['bottom']}>
       <Stack.Screen options={{ title: d.group ? `Search · ${d.group.name}` : 'Search' }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.card, borderWidth: 1, borderColor: t.inputBorder, borderRadius: radius.md, paddingHorizontal: space.md }}>
-        <T muted>🔍</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.card, borderWidth: 1, borderColor: t.inputBorder, borderRadius: t.radius.md, paddingHorizontal: space.md }}>
+        <Labelled muted text="🔍" />
         <TextInput
           accessibilityLabel="Search expenses"
           value={q}
@@ -83,11 +83,11 @@ export default function Search() {
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
-          style={{ flex: 1, color: t.text, fontSize: 16, paddingVertical: 12, paddingHorizontal: space.sm }}
+          style={{ flex: 1, color: t.text, fontFamily: t.face.regular, fontSize: 16.5, paddingVertical: 12, paddingHorizontal: space.sm }}
         />
         {q ? (
           <Pressable onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10}>
-            <T muted>✕</T>
+            <Labelled muted text="✕" />
           </Pressable>
         ) : null}
       </View>
@@ -131,7 +131,7 @@ export default function Search() {
             {d.results.map((r) => (
                 <Row
                   key={r.id}
-                  left={<T variant="h3">{r.categoryIcon}</T>}
+                  left={<Labelled variant="h3" text={r.categoryIcon} />}
                   title={r.description}
                   subtitle={`${format(parseISO(r.spentOn), 'd MMM yyyy')} · ${r.groupName ?? 'Personal'}`}
                   onPress={() => router.push({ pathname: '/expense/new', params: { id: r.id } })}
