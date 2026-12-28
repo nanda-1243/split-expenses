@@ -151,7 +151,7 @@ The app side is done. What's left is the Supabase project, which only its owner 
 - [x] **Both** email templates send `{{ .Token }}` (guide step 4).
 - [x] GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, then run the workflow (guide step 5). The build stops if a secret key is pasted by mistake.
 - [ ] Release notes say **sync is on**; test with two phones (guide step 6).
-- [ ] **Before uploading that `.aab` to Play:** switch Data safety to the *sync on* answers and enter the account deletion URL `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md` (guide step 7).
+- [x] **Before uploading that `.aab` to Play:** switch Data safety to the *sync on* answers and enter the account deletion URL `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md` (guide step 7).
 - [ ] Reports of chat messages arrive under **Table Editor → message_reports** (`docs/10-chat.md`, *Moderation*).
 
 **Never** put the database password, the `service_role`/secret key or the Gmail app password in GitHub, a file or a chat.
@@ -160,16 +160,16 @@ The app side is done. What's left is the Supabase project, which only its owner 
 
 Friends' changes already raise notifications, but only when the app checks in the background (15 minutes at best). To make them instant, **follow [`docs/12-push-setup.md`](docs/12-push-setup.md) from top to bottom**.
 
-- [ ] Run `supabase/migrations/20261230000000_push.sql` in the SQL Editor (guide step 1).
-- [ ] Firebase project with the Android app `app.maarugang.mobile`, Analytics off; `google-services.json` → GitHub secret `GOOGLE_SERVICES_JSON` (step 2).
-- [ ] Service-account key → Supabase Edge Functions secret `FCM_SERVICE_ACCOUNT` (step 3). **Never in GitHub or a chat.**
-- [ ] Edge Function `notify` deployed, legacy JWT check off (step 4).
+- [x] Run `supabase/migrations/20261230000000_push.sql` in the SQL Editor (guide step 1).
+- [x] Firebase project with the Android app `app.maarugang.mobile`, Analytics off; `google-services.json` → GitHub secret `GOOGLE_SERVICES_JSON` (step 2).
+- [x] Service-account key → Supabase Edge Functions secret `FCM_SERVICE_ACCOUNT` (step 3). **Never in GitHub or a chat.**
+- [x] Edge Function `notify` deployed, legacy JWT check off (step 4).
 - [ ] Run the workflow; the release notes say **instant push is on**; test with a closed app (step 5).
-- [ ] When that build goes to Play: Data safety → add *Device or other IDs* (`docs/play/data-safety.md`).
+- [x] When that build goes to Play: Data safety → add *Device or other IDs* (`docs/play/data-safety.md`).
 
 ## 10b. New design: update the store listing
 
-- [ ] Replace the icon, feature graphic, screenshots and both descriptions with the current files in `docs/play/` (step 7 again). The old teal pictures no longer match the app.
+- [x] Replace the icon, feature graphic, screenshots and both descriptions with the current files in `docs/play/` (step 7 again). The old teal pictures no longer match the app.
 
 For testers: send them the [user guide](docs/user-guide.md). The app also has a tutorial (*Settings → Tutorial*).
 

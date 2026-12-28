@@ -12,8 +12,8 @@ It's done once, in a browser, and it's free. Do the steps in order.
 
 ## 1. Database update (Supabase)
 
-- [ ] Open [`supabase/migrations/20261230000000_push.sql`](../supabase/migrations/20261230000000_push.sql) → **Copy raw file** → Supabase → **SQL Editor** → *New query* → paste → **Run**. It says *Success*; running it twice does no harm.
-- [ ] Then run this, so the Supabase CLI knows it's applied:
+- [x] Open [`supabase/migrations/20261230000000_push.sql`](../supabase/migrations/20261230000000_push.sql) → **Copy raw file** → Supabase → **SQL Editor** → *New query* → paste → **Run**. It says *Success*; running it twice does no harm.
+- [x] Then run this, so the Supabase CLI knows it's applied:
   ```sql
   insert into supabase_migrations.schema_migrations (version, name)
   values ('20261230000000', 'push') on conflict (version) do nothing;
@@ -23,28 +23,28 @@ It's done once, in a browser, and it's free. Do the steps in order.
 
 ## 2. Firebase project (Google)
 
-- [ ] <https://console.firebase.google.com> → *Create a project* → name `Hisaab`. Turn **Google Analytics off**: the privacy policy says the app has none.
-- [ ] *Add app* → **Android** → package name `app.maarugang.mobile` (exactly) → register. Leave the SHA-1 empty.
-- [ ] Download **`google-services.json`**. Skip the remaining steps Firebase shows; the build does them.
-- [ ] GitHub → `nanda-1243/split-expenses` → *Settings → Secrets and variables → Actions → New repository secret*: name `GOOGLE_SERVICES_JSON`, value = the **whole text** of that file.
+- [x] <https://console.firebase.google.com> → *Create a project* → name `Hisaab`. Turn **Google Analytics off**: the privacy policy says the app has none.
+- [x] *Add app* → **Android** → package name `app.maarugang.mobile` (exactly) → register. Leave the SHA-1 empty.
+- [x] Download **`google-services.json`**. Skip the remaining steps Firebase shows; the build does them.
+- [x] GitHub → `nanda-1243/split-expenses` → *Settings → Secrets and variables → Actions → New repository secret*: name `GOOGLE_SERVICES_JSON`, value = the **whole text** of that file.
 
 ## 3. Let Supabase send (the secret part)
 
-- [ ] Firebase → ⚙ *Project settings* → **Service accounts** → *Generate new private key*. A second JSON file downloads. **It is a secret.**
-- [ ] Supabase → **Edge Functions → Secrets** → add `FCM_SERVICE_ACCOUNT`, value = the **whole text** of that second file. Then delete the file from the computer.
-- [ ] Firebase → *Project settings → Cloud Messaging*: **Firebase Cloud Messaging API (V1)** says *Enabled*. If not, enable it there.
+- [x] Firebase → ⚙ *Project settings* → **Service accounts** → *Generate new private key*. A second JSON file downloads. **It is a secret.**
+- [x] Supabase → **Edge Functions → Secrets** → add `FCM_SERVICE_ACCOUNT`, value = the **whole text** of that second file. Then delete the file from the computer.
+- [x] Firebase → *Project settings → Cloud Messaging*: **Firebase Cloud Messaging API (V1)** says *Enabled*. If not, enable it there.
 
 ## 4. The function (Supabase)
 
-- [ ] Supabase → **Edge Functions** → *Deploy a new function* → *Via editor* → name it exactly **`notify`**.
-- [ ] Replace all the sample code with [`supabase/functions/notify/index.ts`](../supabase/functions/notify/index.ts) (**Copy raw file**) → **Deploy**.
-- [ ] In the function's settings, turn **Verify JWT with legacy secret** **off**. The function checks who is calling by itself, in a way that works with both old and new Supabase keys.
+- [x] Supabase → **Edge Functions** → *Deploy a new function* → *Via editor* → name it exactly **`notify`**.
+- [x] Replace all the sample code with [`supabase/functions/notify/index.ts`](../supabase/functions/notify/index.ts) (**Copy raw file**) → **Deploy**.
+- [x] In the function's settings, turn **Verify JWT with legacy secret** **off**. The function checks who is calling by itself, in a way that works with both old and new Supabase keys.
 
 *With the CLI instead:* `npx supabase functions deploy notify --no-verify-jwt`.
 
 ## 5. Build and test
 
-- [ ] GitHub → *Actions → Android build → Run workflow*. The release notes say **instant push is on**.
+- [x] GitHub → *Actions → Android build → Run workflow*. The release notes say **instant push is on**.
 - [ ] Install that build on two phones, sign in on both with different accounts, and allow notifications when asked.
 - [ ] Close the app on phone 2 (swipe it away). Add an expense in the shared group on phone 1. Phone 2 gets the notification within about 10 seconds.
 
