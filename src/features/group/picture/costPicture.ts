@@ -53,8 +53,9 @@ export function costPicture(input: CostPictureInput, scene: Scene): CostPicture 
     color: r.finalBalanceMinor > 0 ? look.owed : r.finalBalanceMinor < 0 ? look.owe : look.muted,
     note: depositNote(r, currency),
   }));
-  const paidTotal = money(input.rows.reduce((a, r) => a + r.paidMinor, 0));
   const total = money(input.totalMinor);
+  // Without rows (the small pictures to pick from) there's nothing to add up: all bills were paid by someone.
+  const paidTotal = rows.length ? money(input.rows.reduce((a, r) => a + r.paidMinor, 0)) : total;
 
   // Columns are as wide as their widest figure.
   const FIG = 15.5;

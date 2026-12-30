@@ -43,7 +43,7 @@ export function ScenePicker({ groupName, totalMinor, currency, picked, onPick }:
             style={{ width: WIDTH + 2 * RING, marginRight: space.sm }}
           >
             <View style={{ padding: 2, borderWidth: RING - 2, borderColor: on ? t.primary : 'transparent', borderRadius: 14 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <View style={{ borderRadius: 9, overflow: 'hidden' }}>
+              <View style={{ borderRadius: 9, overflow: 'hidden', pointerEvents: 'none' }}>
                 <PictureSvg picture={small.get(item.id)!} width={WIDTH} />
               </View>
             </View>
