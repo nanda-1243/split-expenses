@@ -101,6 +101,12 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await signIn(b, 'ravi@example.com');
   await b.locator('role=button[name="Join group"] >> visible=true').first().click();
 
+  step('phone 2: Ravi K was added as "Ravi", so the app asks which name to use; the choice reaches phone 1');
+  await seen(b, 'Which name should friends see?');
+  await b.screenshot({ path: `${OUT}/s2b-name-choice.png` });
+  await b.getByRole('radio', { name: 'Ravi K, Your name now' }).click();
+  await b.locator('role=button[name="Open the group"] >> visible=true').first().click();
+
   step('phone 2: right after joining, WITHOUT a restart, balances are from Ravi’s side');
   await seen(b, '"You → Asha"');
   await seen(b, '₹4,500.00');
@@ -118,6 +124,7 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await a.goto(groupUrl);
   await seen(a, 'Scooter');
   await seen(a, '₹4,000.00');
+  await seen(a, '"Ravi K → You"');
 
   step('phone 1 deletes the account: phone keeps its copy, the server forgets, Ravi keeps the bills');
   await a.goto(`${BASE}/account`);
@@ -128,7 +135,7 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await seen(a, 'Sign in with email');
   await a.goto(groupUrl);
   await seen(a, 'Villa stay');
-  await seen(a, '"Ravi → You"');
+  await seen(a, '"Ravi K → You"');
   const left = await server.pool.query('select count(*)::int as n from auth.users');
   if (server.users.has('asha@example.com')) throw new Error('account still there');
   console.log('accounts left on the server:', left.rows[0].n);

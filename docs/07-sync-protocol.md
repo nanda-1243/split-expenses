@@ -45,6 +45,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
   - A group member shares `hisaab://join?t=<token>` for a placeholder person ("Asha", added by name).
   - When Asha opens the link and signs in, `claim_invite` links the placeholder to her account.
   - If she already had a canonical person, it is **merged into the placeholder**: every reference is repointed, a duplicate membership in the same group is soft-deleted, and a `person_aliases` row is written.
+  - The placeholder's name (the friend's spelling) wins the merge. If you already had a different name, the join screen asks which one everyone should see (`src/features/profile/selfName.ts`) and syncs it as a normal profile edit. The CSV import asks the same.
   - Every client applies the alias on its next pull, so balances on all phones converge on one identity.
 - **Token storage:** only `sha256(token)` is stored. Tokens are single-use and expire after 14 days. `claim_invite` is `SECURITY DEFINER` with its search path pinned and validates everything itself.
 - **Identity can't be forged:** `people.user_id` is set only by `sync_register` and `claim_invite`, and a trigger rejects any client write that sets or changes it, or changes `owner_user_id` on any table. Pushes also resolve person ids through `person_aliases`, so a phone that hasn't pulled a merge yet can't bring the old identity back.

@@ -123,18 +123,23 @@ function Ledger({ entries }: { entries: Entry[] }) {
   );
 }
 
+// Station look: a date column, then a column with the stops. The track runs through the stops' centre.
+const DATE_W = 40;
+const STOP_W = 44;
+const TRACK_W = 7;
+
 function Route({ entries }: { entries: Entry[] }) {
   const t = useTheme();
   const track = t.dark ? '#F6F4EA' : '#131313';
   return (
     <View style={{ marginTop: 4 }}>
-      <View style={{ position: 'absolute', left: 50, top: 8, bottom: 0, width: 7, backgroundColor: track }} />
+      <View style={{ position: 'absolute', left: DATE_W + (STOP_W - TRACK_W) / 2, top: 8, bottom: 0, width: TRACK_W, backgroundColor: track }} />
       {entries.map((e, i) => {
         const newDay = !i || entries[i - 1].date !== e.date;
         const newMonth = !i || entries[i - 1].date.slice(0, 7) !== e.date.slice(0, 7);
         return (
           <Pressable key={e.key} onPress={e.onPress} accessibilityRole="button" accessibilityLabel={label(e)} style={({ pressed }) => ({ flexDirection: 'row', minHeight: 64, paddingBottom: 12, opacity: pressed ? 0.6 : 1 })}>
-            <View style={{ width: 40, alignItems: 'flex-end' }}>
+            <View style={{ width: DATE_W, alignItems: 'flex-end' }}>
               {newDay ? (
                 <>
                   <T variant="h2" style={{ lineHeight: 27 }}>
@@ -146,7 +151,7 @@ function Route({ entries }: { entries: Entry[] }) {
                 </>
               ) : null}
             </View>
-            <View style={{ width: 44, alignItems: 'center' }}>
+            <View style={{ width: STOP_W, alignItems: 'center' }}>
               <View style={newDay ? { width: 23, height: 23, borderRadius: 12, borderWidth: 4, borderColor: track, backgroundColor: '#FFD21C', marginTop: 2 } : { width: 15, height: 15, borderRadius: 8, borderWidth: 3, borderColor: track, backgroundColor: t.bg, marginTop: 6 }} />
             </View>
             <View style={{ flex: 1, paddingRight: 8 }}>

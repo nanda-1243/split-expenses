@@ -210,7 +210,7 @@ Hisaab also tracks what you spend alone. Choose **Personal** at the top when you
 
 ## Bring in or take out your data
 
-- **Import a trip:** Settings → *Your data* → **Import expenses (CSV)**. The screen shows the format. Importing the same file again adds nothing twice.
+- **Import a trip:** Settings → *Your data* → **Import expenses (CSV)**. The screen shows the format. Pick which name in the file is you: if you skipped setup it becomes your name, and if it differs from your name you choose which one friends see. Importing the same file again adds nothing twice.
 - **Export:** Settings → *Your data*. Expenses and income as spreadsheets, a monthly statement as PDF, or everything as one file.
 
 <p><img src="guide/27-import.webp" width="240" alt="Import from a spreadsheet"></p>
