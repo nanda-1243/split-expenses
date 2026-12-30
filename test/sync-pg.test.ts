@@ -267,4 +267,42 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
     await b2.syncOnce();
     expect(touched).toEqual([[groupId], []]);
   });
+
+  it('a full pull of a big group stays well inside the 8 s statement timeout', async () => {
+    const uid = await backend.newUser();
+    const a = device(backend, uid);
+    const g = createGroup(a.db, { name: 'Long trip', type: 'trip', newMembers: ['B', 'C', 'D', 'E'].map((displayName) => ({ displayName })) });
+    await a.sync();
+    // 250 expenses straight into the tables: what a phone downloads after a reinstall.
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query(
+        `with e as (insert into public.expenses (id, group_id, description, amount_minor, currency, spent_on, split_type, category_id, owner_user_id)
+           select gen_random_uuid(), $1, 'Bill ' || i, 500, 'INR', current_date, 'equal', (select min(id) from public.categories where is_system), $2
+             from generate_series(1, 250) i returning id),
+         m as (select person_id, row_number() over (order by id) n from public.group_members where group_id = $1),
+         p as (insert into public.expense_payers (id, expense_id, person_id, amount_minor)
+           select gen_random_uuid(), e.id, m.person_id, 500 from e, m where m.n = 1)
+         insert into public.expense_splits (id, expense_id, person_id, amount_minor)
+           select gen_random_uuid(), e.id, m.person_id, 100 from e, m`,
+        [g, uid],
+      );
+      await c.query('commit');
+      await c.query('begin');
+      await c.query('set local role authenticated');
+      await c.query("set local statement_timeout = '8s'"); // Supabase's limit for signed-in users
+      await c.query("select set_config('request.jwt.claim.sub', $1, true)", [uid]);
+      const { rows } = await c.query('select public.sync_pull(0, 500) as r');
+      const docs = rows[0].r.changes.filter((x: { table: string }) => x.table === 'expenses');
+      expect(docs).toHaveLength(250);
+      for (const { doc } of docs) {
+        expect(doc.payers).toHaveLength(1);
+        expect(doc.splits).toHaveLength(5);
+      }
+    } finally {
+      await c.query('rollback').catch(() => undefined);
+      c.release();
+    }
+  }, 30_000);
 });
