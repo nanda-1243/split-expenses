@@ -53,7 +53,7 @@ describe('sync mapping', () => {
         // Through JSON, exactly like the network.
         const back = fromWire(t, JSON.parse(JSON.stringify(wire)));
         for (const key of Object.keys(getTableColumns(table))) {
-          if (LOCAL_ONLY.has(key)) continue;
+          if (LOCAL_ONLY.has(key) || key === 'spentTime') continue; // left out when unknown: next test
           expect(back[key], `${t}.${key}`).toEqual(r[key] ?? null);
         }
       }
@@ -70,6 +70,17 @@ describe('sync mapping', () => {
     expect(typeof toWire('activity_log', act).after_json).toBe('object');
     const g = db.select().from(TABLES.groups.table).all()[0] as Record<string, unknown>;
     expect(toWire('groups', g).simplify_debts).toBe(true);
+  });
+
+  it('a time travels when known, says nothing when unknown, and goes out as null when removed here', () => {
+    const { db } = populated();
+    const e = db.select().from(expenses).all()[0];
+    expect(toWire('expenses', { ...e, spentTime: '21:30' }).spent_time).toBe('21:30');
+    expect(toWire('expenses', { ...e, spentTime: null })).not.toHaveProperty('spent_time');
+    expect(toWire('expenses', { ...e, spentTime: '' }).spent_time).toBeNull();
+    expect(fromWire('expenses', { spent_time: '21:30' }).spentTime).toBe('21:30');
+    expect(fromWire('expenses', { spent_time: null }).spentTime).toBeNull();
+    expect(fromWire('expenses', { id: 'x' })).not.toHaveProperty('spentTime'); // an older server
   });
 
   it('only uploaded receipts travel; a local file stays local', () => {

@@ -48,7 +48,7 @@ describe('deposits', () => {
     expect(cost(db, g, asha)).toMatchObject({ shareMinor: 30000, paidMinor: 0, depositPaidMinor: 50000 });
     expect(groupSummary(db, g)!.totalSpendMinor).toBe(90000);
     expect(listSettlements(db, g)).toMatchObject([{ kind: 'deposit', note: 'Asha travel money', settledOn: '2026-12-25', amountMinor: 50000, sourceExpenseId: e }]);
-    expect(groupCsv(db, g)).toContain('2026-12-25,deposit,Asha paid Ravi,Deposit,500.00');
+    expect(groupCsv(db, g)).toContain('2026-12-25,,deposit,Asha paid Ravi,Deposit,500.00');
     expect(() => markExpenseAsDeposit(db, e)).toThrow(/not found/);
 
     changeDepositBackToExpense(db, e);

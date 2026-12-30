@@ -82,4 +82,8 @@ export const migrations: Migration[] = [
       "ALTER TABLE `settlements` ADD `kind` text DEFAULT 'settle_up' NOT NULL;",
       "ALTER TABLE `settlements` ADD `source_expense_id` text;"
   ] },
+  { version: 9, name: "0008_m8_expense_time.sql", statements: [
+      "ALTER TABLE `expenses` ADD `spent_time` text;",
+      "-- The older version ignored the times friends had set, and sync never sends a row twice: read\n-- everything from the server once more, so they arrive.\nDELETE FROM `settings` WHERE `key` = 'sync_cursor';"
+  ] },
 ];

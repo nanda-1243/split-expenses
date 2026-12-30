@@ -145,9 +145,9 @@ describe('groupCsv', () => {
     });
     recordSettlement(db, { groupId, fromPersonId: ravi, toPersonId: me, amountMinor: 30000, currency: 'INR', method: 'upi', settledOn: '2026-12-21', externalRef: 'ABC123' });
     const lines = groupCsv(db, groupId).trimEnd().split('\r\n');
-    expect(lines[0]).toBe('Date,Type,Description,Category,Amount,Currency,Paid by,Share: Asha,Share: Me,Share: Ravi,Notes');
-    expect(lines[1]).toBe(`2026-12-20,expense,"'=HYPERLINK(""http://evil"")",Food & Dining,900.00,INR,Asha 300.00; Me 600.00,300.00,300.00,300.00,`);
-    expect(lines[2]).toBe('2026-12-21,settlement,Ravi paid Me,Settle up,300.00,INR,Ravi,,,,UPI · ref ABC123');
+    expect(lines[0]).toBe('Date,Time,Type,Description,Category,Amount,Currency,Paid by,Share: Asha,Share: Me,Share: Ravi,Notes');
+    expect(lines[1]).toBe(`2026-12-20,,expense,"'=HYPERLINK(""http://evil"")",Food & Dining,900.00,INR,Asha 300.00; Me 600.00,300.00,300.00,300.00,`);
+    expect(lines[2]).toBe('2026-12-21,,settlement,Ravi paid Me,Settle up,300.00,INR,Ravi,,,,UPI · ref ABC123');
     expect(lines).toHaveLength(3);
   });
 });

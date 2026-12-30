@@ -4,6 +4,8 @@
  * The local SQL column names already match the server's, with two exceptions:
  *   expenses.receipt_uri        <-> receipt_path   (only uploaded `sb://receipts/<path>` values travel)
  *   recurring_rules.template_json (text) <-> template (jsonb)
+ * expenses.spent_time travels only when this phone knows something: null locally (no time known) is left
+ * out, and the server keeps what it has; '' locally (time removed here) goes out as null.
  * Conversions: booleans 0/1 <-> true/false, JSON text <-> objects, timestamps normalised to ISO-8601 'Z'
  * with millisecond precision (Postgres returns "+00:00" and may hold microseconds).
  * Device-local columns (dirty, server_seq, external) never travel; unknown wire keys (owner_user_id,
@@ -85,6 +87,10 @@ export function toWire(t: SyncTable, local: AnyRow): Row {
     const wireKey = spec.rename?.[col.name] ?? col.name;
     let v = local[key];
     if (v === undefined) continue;
+    if (t === 'expenses' && wireKey === 'spent_time') {
+      if (v === null) continue;
+      v = v || null;
+    }
     if (isBool(col)) v = v === null ? null : Boolean(v);
     else if (spec.json?.includes(wireKey)) v = parseJson(v);
     else if (isTimestamp(col)) v = normalizeTs(v);

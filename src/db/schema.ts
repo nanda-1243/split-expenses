@@ -104,6 +104,12 @@ export const expenses = sqliteTable(
     fxRateToBase: real('fx_rate_to_base').notNull().default(1),
     baseCurrency: text('base_currency').notNull().default('INR'),
     spentOn: text('spent_on').notNull(), // YYYY-MM-DD
+    /**
+     * Wall-clock 'HH:MM' (24 h), or null: no time known (older and imported expenses, recurring bills).
+     * '' = the time was removed on this phone and the server hasn't been told yet. Sync says nothing
+     * about a null, so a phone that never learned the time can't erase it (sync/mapping.ts).
+     */
+    spentTime: text('spent_time'),
     splitType: text('split_type', { enum: SPLIT_TYPE_VALUES }).notNull().default('equal'),
     recurringRuleId: text('recurring_rule_id'),
     receiptUri: text('receipt_uri'),
