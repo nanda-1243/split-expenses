@@ -107,7 +107,7 @@ Two caches, both in GitHub's Actions cache, keep a build from repeating work who
 
 The JavaScript bundle, the app config with the version code, and the signing are made anew in every run.
 
-- A run on `main` can only use caches written by runs on `main`, and GitHub deletes a cache nobody used for 7 days. Such a run compiles everything once more and takes longer (@@COLD@@ instead of @@WARM@@). Nothing else changes.
+- A run on `main` can only use caches written by runs on `main`, and GitHub deletes a cache nobody used for 7 days. Such a run compiles everything once more and takes longer: about 20 minutes instead of 8 (both measured on 30 December 2026; one job after the other without caches took 36). Nothing else changes.
 - To build without the caches, raise `ccache-v1` in the workflow to `ccache-v2` and leave out `--build-cache` for that run.
 - Keep Gradle's **configuration cache off** in CI. It would store the signing passwords in the Actions cache.
 
