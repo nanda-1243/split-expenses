@@ -1,0 +1,394 @@
+# TRIAL, removed before merging: android-apk.yml on a branch. Publishes nothing, uploads nothing to Play.
+name: Android build (trial, publishes nothing)
+
+on:
+  push:
+    branches: [claude/project-thread-z2tptq]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: '1'
+  EXPO_NO_TELEMETRY: '1'
+  # Secrets can't be tested in `if:`; expose whether they exist (never their values).
+  HAS_UPLOAD_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
+  HAS_PLAY_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+
+jobs:
+  # Typecheck, lint and tests run beside the builds. A failure here publishes nothing.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, lint, tests
+        run: npm run verify
+
+  # The two variants, each on a machine of its own: build, check, launch on an emulator.
+  build:
+    name: build (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          # Standard APK: no notification-listener module, so Play Protect lets it install.
+          # arm64-v8a: practically every Android phone since ~2017. x86_64: lets CI launch the very
+          # same APK on an emulator.
+          - variant: standard
+            apk: standard
+            tasks: assembleRelease
+            archs: arm64-v8a,x86_64
+          # Play variant: notification capture + bank SMS capture ON. One Gradle run makes both the
+          # AAB (Play) and an APK of the same code (smoke test + sideloading where allowed).
+          - variant: play
+            apk: autocapture
+            tasks: assembleRelease bundleRelease
+            archs: arm64-v8a,armeabi-v7a,x86_64
+    env:
+      # Public values by design: they are bundled into the app (RLS is the security boundary).
+      # Empty when not set, and then the build has sync off.
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EMULATOR_IMAGE: system-images/android-34/google_apis/x86_64
+      # Compiler cache for the C++ code. Files are compared by content, not by date: every run has
+      # fresh copies. The sloppiness is what ccache asks for with precompiled headers.
+      CCACHE_DIR: /home/runner/.cache/ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: pch_defines,time_macros
+      CCACHE_MAXSIZE: 1G
+    steps:
+      - uses: actions/checkout@v4
+
+      # Monotonic Android versionCode (read by app.config.js): Play rejects any code it has seen.
+      # Actions expressions can't do arithmetic, so compute it in the shell. Every job of a run
+      # gets the same number.
+      - name: Set the version code
+        run: echo "APP_VERSION_CODE=131" >> "$GITHUB_ENV"
+
+      # Downloading and unpacking the emulator's Android image takes about 2 minutes, so it happens
+      # while Gradle builds. It goes to an SDK folder of its own: Gradle installs the NDK into the
+      # shared one meanwhile. "Put the emulator image in place" picks it up.
+      - name: Start downloading the emulator image
+        run: |
+          cat > "$RUNNER_TEMP/get-image.sh" <<'EOF'
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/image-sdk" --install "${EMULATOR_IMAGE//\//;}"
+          [ -f "$RUNNER_TEMP/image-sdk/$EMULATOR_IMAGE/package.xml" ] && echo ok > "$RUNNER_TEMP/image-result" || echo failed > "$RUNNER_TEMP/image-result"
+          EOF
+          nohup bash "$RUNNER_TEMP/get-image.sh" > "$RUNNER_TEMP/get-image.log" 2>&1 &
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Restores and saves the Gradle home: downloaded libraries and the build cache that
+      # `--build-cache` fills below.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      # The C++ code of React Native's libraries is most of the build and changes only with the
+      # dependencies, so package-lock.json is the key. After an upgrade the older cache still helps.
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-v1-${{ matrix.variant }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ccache-v1-${{ matrix.variant }}-
+            ccache-v1-
+
+      # React Native's own CMake files use ccache when it is on the PATH; the libraries need the
+      # launcher variables. Without ccache the build works as usual, only slower.
+      - name: Install ccache
+        run: |
+          if command -v ccache || { sudo apt-get update -qq && sudo apt-get install -y -qq ccache; }; then
+            ccache --version | head -1
+            ccache --zero-stats
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ccache could not be installed; the C++ code is compiled from scratch"
+          fi
+
+      # A secret key in the app would hand every user full access to the database: stop right here.
+      - name: Check the sync settings
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] && [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "SYNC_STATE=sync is off (no Supabase keys bundled)" >> "$GITHUB_ENV"; exit 0
+          fi
+          node scripts/check-sync-config.mjs
+          echo "SYNC_STATE=sync is on" >> "$GITHUB_ENV"
+
+      - name: Prepare Firebase for push
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "PUSH_STATE=instant push is off (changes arrive with the background sync)" >> "$GITHUB_ENV"; exit 0
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/google-services.json"
+          node scripts/check-firebase-config.mjs "$RUNNER_TEMP/google-services.json"
+          echo "GOOGLE_SERVICES_FILE=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+          echo "PUSH_STATE=instant push is on" >> "$GITHUB_ENV"
+
+      # Upload key → read by plugins/withReleaseSigning.js through these env vars. The keystore
+      # file lives in the runner's temp dir and is never printed or uploaded.
+      - name: Prepare the upload key
+        if: env.HAS_UPLOAD_KEY == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "HISAAB_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+            echo "HISAAB_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "HISAAB_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "HISAAB_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # Repository variable PLAY_INCLUDE_SMS=false builds the play variant without SMS
+      # (READ_SMS/RECEIVE_SMS), e.g. while Google's SMS permission declaration is pending
+      # (docs/08-android-release.md).
+      - name: Generate the native Android project
+        env:
+          VARIANT: ${{ matrix.variant }}
+          PLAY_INCLUDE_SMS: ${{ vars.PLAY_INCLUDE_SMS || 'true' }}
+        run: |
+          if [ "$VARIANT" = standard ]; then
+            node scripts/autocapture-variant.mjs off
+          elif [ "$PLAY_INCLUDE_SMS" = "false" ]; then
+            node scripts/autocapture-variant.mjs on --no-sms
+          else
+            node scripts/autocapture-variant.mjs on
+          fi
+          npx expo prebuild --platform android --clean --no-install
+
+      # --build-cache reuses compiled Kotlin/Java and resources whose inputs are the same. The
+      # JavaScript bundle, the app config and the signing are always made anew. Don't turn on
+      # Gradle's configuration cache here: it would store the signing passwords in the Actions cache.
+      - name: Build (${{ matrix.archs }})
+        working-directory: android
+        run: ./gradlew ${{ matrix.tasks }} --no-daemon --build-cache -PreactNativeArchitectures=${{ matrix.archs }} -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+      - name: Compiler cache statistics
+        run: ccache --show-stats || true
+
+      - name: Look for the signing passwords in the caches (counts only)
+        if: env.HAS_UPLOAD_KEY == 'true'
+        run: |
+          python3 - <<'EOF'
+          import gzip, os
+          needles = [os.environ[k].encode() for k in ('HISAAB_UPLOAD_STORE_PASSWORD', 'HISAAB_UPLOAD_KEY_PASSWORD')]
+          n = hits = 0
+          for root in ('/home/runner/.gradle/caches', os.environ['CCACHE_DIR']):
+              for d, _, fs in os.walk(root):
+                  for f in fs:
+                      p = os.path.join(d, f)
+                      try:
+                          b = open(p, 'rb').read()
+                          if b[:2] == b'\x1f\x8b': b = gzip.decompress(b)
+                      except Exception: continue
+                      n += 1
+                      if any(x in b for x in needles): hits += 1; print('found in', p)
+          print(n, 'files checked,', hits, 'hold a signing password')
+          EOF
+          du -sh ~/.gradle/caches/build-cache-1 "$CCACHE_DIR"; df -h / "$RUNNER_TEMP" "$ANDROID_HOME"
+
+      - name: Collect the outputs
+        env:
+          VARIANT: ${{ matrix.variant }}
+          APK: out/${{ matrix.apk }}.apk
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump permissions "$APK" > "out/permissions-$VARIANT.txt"
+          if [ "$VARIANT" = play ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab out/play.aab
+          fi
+          { echo "SYNC_STATE=$SYNC_STATE"; echo "PUSH_STATE=$PUSH_STATE"; } > "out/state-$VARIANT.txt"
+
+      - name: Check the standard APK requests no blocked permissions
+        if: matrix.variant == 'standard'
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump xmltree --file AndroidManifest.xml out/standard.apk > manifest.txt
+          if grep -E "BIND_NOTIFICATION_LISTENER_SERVICE|RECEIVE_SMS|READ_SMS|BIND_ACCESSIBILITY_SERVICE" manifest.txt; then
+            echo "::error::standard APK declares a permission Play Protect blocks for sideloaded apps"; exit 1
+          fi
+
+      # If the download failed, the emulator action below fetches the image itself.
+      - name: Put the emulator image in place
+        continue-on-error: true
+        run: |
+          for _ in $(seq 60); do [ -f "$RUNNER_TEMP/image-result" ] && break; sleep 5; done
+          if [ "$(cat "$RUNNER_TEMP/image-result" 2>/dev/null)" = ok ]; then
+            sudo rm -rf "${ANDROID_HOME:?}/$EMULATOR_IMAGE"
+            mkdir -p "$(dirname "$ANDROID_HOME/$EMULATOR_IMAGE")"
+            mv "$RUNNER_TEMP/image-sdk/$EMULATOR_IMAGE" "$ANDROID_HOME/$EMULATOR_IMAGE"
+          else
+            echo "::notice::The emulator image did not arrive in time"; tail -20 "$RUNNER_TEMP/get-image.log"
+          fi
+
+      - name: Enable KVM for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Launch the APK on a clean emulator: does it survive 30 s after launch? Logcat, exit info,
+      # a screenshot and crash files are attached to the release (smoke-<label>-*). Never blocks
+      # the GitHub release; it does gate the Play upload.
+      - name: Smoke test on an emulator (Android 14, x86_64)
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/ci-smoke-test.sh out/smoke out/${{ matrix.apk }}.apk:${{ matrix.apk }}
+
+      - name: Name the smoke result after the variant
+        if: always()
+        run: if [ -f out/smoke/smoke-result.txt ]; then mv out/smoke/smoke-result.txt "out/result-${{ matrix.apk }}.txt"; fi
+
+      # Hands the files to the publish job. Same content as the public release, kept for a day in
+      # case that job has to be re-run.
+      - name: Hand over the outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.variant }}
+          path: |
+            out/*.apk
+            out/*.aab
+            out/*.txt
+            out/smoke/smoke-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+  # One release with the files of both variants, once the checks and both builds are through.
+  publish:
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set the version code
+        run: echo "APP_VERSION_CODE=131" >> "$GITHUB_ENV"
+
+      - name: Collect the outputs of both builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: build-*
+          path: out
+          merge-multiple: true
+
+      - name: Name the outputs
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          BASE="hisaab-${VERSION}-build${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          mv out/standard.apk "$BASE.apk"
+          mv out/autocapture.apk "$BASE-autocapture.apk"
+          mv out/play.aab "$BASE.aab"
+          mkdir -p out/smoke
+          RESULT=out/smoke/smoke-result.txt
+          cat out/result-standard.txt out/result-autocapture.txt > "$RESULT" 2>/dev/null || true
+          cat out/state-play.txt >> "$GITHUB_ENV"
+          STANDARD=$(grep '^standard:' "$RESULT" 2>/dev/null | cut -d' ' -f2- || true)
+          AUTO=$(grep '^autocapture:' "$RESULT" 2>/dev/null | cut -d' ' -f2- || true)
+          {
+            echo "standard=$BASE.apk"
+            echo "autocapture=$BASE-autocapture.apk"
+            echo "aab=$BASE.aab"
+            echo "sha_standard=$(sha256sum "$BASE.apk" | cut -d' ' -f1)"
+            echo "sha_autocapture=$(sha256sum "$BASE-autocapture.apk" | cut -d' ' -f1)"
+            echo "sha_aab=$(sha256sum "$BASE.aab" | cut -d' ' -f1)"
+            echo "smoke_standard=${STANDARD:-not run}"
+            echo "smoke_autocapture=${AUTO:-not run}"
+            echo "signing=$([ "$HAS_UPLOAD_KEY" = true ] && echo 'signed with the Play upload key' || echo 'debug-signed (no upload key configured)')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Summarize the Play upload
+        id: playsummary
+        run: |
+          if [ "$HAS_PLAY_CREDENTIALS" != true ] || [ "$HAS_UPLOAD_KEY" != true ]; then
+            echo "text=not configured (needs the upload key and PLAY_SERVICE_ACCOUNT_JSON secrets)" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.none.outcome }}" = success ]; then
+            echo "text=uploaded to the ${{ vars.PLAY_TRACK || 'internal' }} track as ${{ vars.PLAY_RELEASE_STATUS || 'draft' }} (versionCode $APP_VERSION_CODE)" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.none.outcome }}" = failure ]; then
+            echo "text=FAILED (see the workflow log; the first upload of a new app must be manual)" >> "$GITHUB_OUTPUT"
+          else
+            echo "text=skipped (not a push to main, or the auto-capture smoke test did not pass)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Show what would be published
+        env:
+          BODY: |
+              Builds of `${{ github.sha }}`, versionCode ${{ env.APP_VERSION_CODE }}, ${{ steps.apk.outputs.signing }}.
+
+              **Install `${{ steps.apk.outputs.standard }}`** (recommended for sideloading): open this page on your Android phone, download it, and allow "Install unknown apps" when asked. If a Hisaab build signed with a different key is installed, uninstall it first.
+
+              `${{ steps.apk.outputs.autocapture }}` adds automatic capture of payment notifications (Google Pay, PhonePe, bank apps, bank SMS). Google Play Protect blocks sideloading apps that read notifications on many phones (e.g. in India); install it from Google Play instead.
+
+              `${{ steps.apk.outputs.aab }}` is the Play Store bundle (same code as the auto-capture APK).
+
+              | | Emulator smoke test (Android 14) | SHA-256 |
+              |---|---|---|
+              | standard APK | ${{ steps.apk.outputs.smoke_standard }} | `${{ steps.apk.outputs.sha_standard }}` |
+              | auto-capture APK | ${{ steps.apk.outputs.smoke_autocapture }} | `${{ steps.apk.outputs.sha_autocapture }}` |
+              | Play AAB | (same code as auto-capture) | `${{ steps.apk.outputs.sha_aab }}` |
+
+              Google Play: ${{ steps.playsummary.outputs.text }}.
+
+              Final Android permissions: `permissions-standard.txt`, `permissions-play.txt`. Smoke evidence: `smoke-<variant>-errors.txt`, `-logcat.txt`, `-screen.png`, `-crash-files.txt`. Everything works offline; ${{ env.SYNC_STATE }}; ${{ env.PUSH_STATE }}.
+
+        run: |
+          echo "name: Hisaab build ${{ github.run_number }}${{ !startsWith(steps.apk.outputs.smoke_standard, 'ALIVE') && ' (smoke test FAILED, do not install)' || '' }}"
+          ls -l ${{ steps.apk.outputs.standard }} ${{ steps.apk.outputs.autocapture }} ${{ steps.apk.outputs.aab }} out/smoke/smoke-* out/permissions-*.txt
+          printf '%s\n' "$BODY"
+
+      - name: Compare with the files of build 31
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir old && gh release download apk-31 --dir old --pattern '*.a[pa][kb]'
+          python3 .github/trial/compare.py old/*31-???????.apk "${{ steps.apk.outputs.standard }}" old/*-autocapture.apk "${{ steps.apk.outputs.autocapture }}" old/*.aab "${{ steps.apk.outputs.aab }}"
