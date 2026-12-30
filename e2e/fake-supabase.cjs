@@ -62,7 +62,7 @@ exports.startFakeSupabase = async ({ port, database }) => {
         const fn = path.slice('/rest/v1/rpc/'.length).replace(/[^a-z_]/g, '');
         const args = Object.entries(json());
         const list = args.map(([k], i) => `${k.replace(/[^a-z_]/g, '')} => $${i + 1}`).join(', ');
-        const r = await asUser(user.id, `select to_jsonb(public.${fn}(${list})) as r`, args.map(([, v]) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v)));
+        const r = await asUser(user.id, `select to_jsonb(public.${fn}(${list})) as r`, args.map(([, v]) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v)));
         if (fn === 'delete_account') users.delete(user.email);
         return send(200, r.rows[0].r);
       }

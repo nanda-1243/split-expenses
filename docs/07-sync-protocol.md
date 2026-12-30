@@ -14,6 +14,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 | expenses (+ expense_payers, expense_splits) | shared with group members, or owner-only when personal | **aggregate doc**: children replaced wholesale |
 | categories | system rows are seeded identically on both sides; custom rows are owner-only, plus read access when a shared expense uses them | row |
 | messages (group chat + expense comments) | group members read; only the author edits/deletes (RLS + `tg_guard_message`); see [10-chat.md](10-chat.md) | row |
+| expense_orders (the order the members dragged a group's bills into; one row per group, id = the group's id) | shared with group members | row; the newest save wins as a whole |
 | incomes, rules, recurring_rules, budgets | owner only | row |
 | drafts, settings, fx_rates | **never** (raw SMS text never leaves the phone) | n/a |
 
@@ -27,7 +28,8 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 4. Rejected rows stay dirty and are counted in `SyncStatus.rejected`. Every later sync retries them.
 
 ## Pull
-- `sync_pull(cursor, max_rows)` returns rows with `server_seq > cursor`, ordered by `server_seq`.
+- `sync_pull(cursor, max_rows, tables)` returns rows with `server_seq > cursor`, ordered by `server_seq`.
+- **`tables`** is the list of row tables this app knows (`ROW_TABLES`). Builds up to 30 don't send it, and a table they have never heard of stops their sync, so without it the server returns only the tables those builds know. Never add to that default list. **A new synced table** needs three things: a place in `ROW_TABLES` and `sync_row_tables()`, its own grants, and a local migration that sets `sync_cursor` back to 0, because rows saved before a phone was updated lie behind its cursor.
 - **Gap safety:** each synced table stores the writing transaction's id (`server_txid`). Pull only returns rows whose `server_txid < pg_snapshot_xmin(pg_current_snapshot())`. A plain sequence cursor can skip a row whose transaction took a lower `server_seq` but committed after a higher one was already read; this filter prevents that. Such a row is returned by a later pull instead.
 - Steps on the client, in one SQLite transaction:
   1. Apply aliases (person merges).
@@ -35,6 +37,13 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
   3. Store `next_cursor`.
   4. Emit one change event.
 - A category another user created (`owner_user_id ≠ me`, not system) is stored with `external = 1`. It is shown on the expenses that use it, never offered in pickers, and never pushed.
+
+## The dragged order of a group's bills
+- `expense_orders.entry_ids` lists expense and payment ids from top to bottom. It holds nothing else: no order ever writes to an expense, so amounts, shares, dates and balances can't change, and an order can't collide with an edit of a bill or a rename of the group.
+- Two orders saved at the same time end as one of them on every phone (LWW on the row), never as a mix. Removing the order is a soft delete, so everyone goes back.
+- Ids are soft references. A deleted bill is skipped when the list is drawn; one the order doesn't know is placed by its date (`src/domain/expenseOrder.ts`), the same way on every phone.
+- Which sort a phone shows is its own setting (`sort:<group id>`) and never syncs.
+- Phones on builds up to 30 don't get orders and can't change them. They keep showing the list by date.
 
 ## Identity
 - **Canonical person:** each account owns exactly one canonical person (`people.user_id = auth.uid()`).
@@ -90,6 +99,7 @@ Joining from an invite, or signing in on a second phone, replaces the local self
 - `test/sync-engine.test.ts` runs two SQLite clients against an in-memory `FakeTransport` with the same LWW, alias and seq semantics.
 - `test/sync-pg.test.ts` runs two or three SQLite clients against **real Postgres with the real migrations and RLS**, through `PgTransport`. That transport impersonates users with `set local role authenticated` plus `request.jwt.claim.sub`. Scenarios covered:
   - invite and claim, group links, wrong and repeated picks (`test/support/inviteScenarios.ts`);
+  - the dragged order, with an old build in the group (`test/support/orderScenarios.ts`);
   - concurrent offline edits;
   - offline delete;
   - second-device merge;

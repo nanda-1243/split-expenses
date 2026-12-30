@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { formatMoney } from '../domain/money';
 import { EqualSplit, PayerPicker } from '../features/expense/PeoplePickers';
-import { Timeline, type Entry } from '../features/group/Timeline';
+import { Timeline, type TimelineEntry } from '../features/group/Timeline';
 import { ASHA, costs, HOTEL_MINOR, hotelSentence, mine, nameOf, payments, PEOPLE, practiceBills, RAVI, readSample, SAMPLE_SMS, shares, YOU } from '../features/tutorial/lesson';
 import { USER_GUIDE_URL } from '../features/tutorial/links';
 import { hapticSelection, hapticSuccess } from '../lib/haptics';
@@ -101,8 +101,8 @@ export default function Tutorial() {
           <Page title="Every bill in one list" intro="The last column is about you. Plus means you get that back. Minus means it’s your share of a bill someone else paid.">
             <Timeline
               entries={bills.map(
-                (b): Entry => ({
-                  key: b.key,
+                (b): TimelineEntry => ({
+                  id: b.key,
                   date: format(subDays(new Date(), b.daysAgo), 'yyyy-MM-dd'),
                   title: b.title,
                   who: `${nameOf(b.payer)} paid`,

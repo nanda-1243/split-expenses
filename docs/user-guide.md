@@ -109,7 +109,7 @@ Who owes whom stays right, and the trip's total isn't inflated.
 
 ## See and change bills
 
-The **Expenses** tab lists every bill, newest first. The last column is about you:
+The **Expenses** tab lists every bill, newest first unless you sort it another way. The last column is about you:
 
 - **Plus:** you paid for others, and you get this back.
 - **Minus:** your share of a bill someone else paid.
@@ -122,6 +122,26 @@ The **Expenses** tab lists every bill, newest first. The last column is about yo
 - Tap the magnifying glass to search. Write it the way you'd say it: *paid by Arjun*, *food over 500*, *last month*.
 
 <p><img src="guide/22-search.webp" width="240" alt="Search: paid by Arjun"></p>
+
+### Sort the list, or drag it into your own order
+
+Tap **Sort** above the list and pick **Newest first**, **Oldest first** or **Biggest amount first**. Your phone remembers it for that group, and your friends' phones don't change.
+
+To put the bills in an order of your own:
+
+1. Tap **Sort → Drag into your own order**.
+2. Hold the three lines at the right of a bill and drag it up or down. Near the edge of the screen the list scrolls along.
+3. Tap **Save**. **Cancel** leaves everything as it was.
+
+**Rather not drag?** Tap a bill there to get buttons that move it up, down, to the top or to the bottom. They also work with a screen reader.
+
+Good to know:
+
+- **Everyone in the group sees the saved order**, unless they picked another sort on their own phone. If two people save different orders, one of them counts for everybody; the two never mix.
+- **Only the order changes.** Amounts, shares, balances and dates stay as they are, so each bill shows its own date.
+- **A new bill** takes its place by date: today's goes on top, or at the end if your list runs from old to new. A late one goes next to the bills of its day.
+- **Back to sorting by date:** tap **Sort → Newest first**. That's for your phone only. **Remove the custom order** does it for the whole group.
+- Friends need the newest version of Hisaab to see the order. Older ones keep showing the list by date.
 
 ## Who owes whom, and settling up
 

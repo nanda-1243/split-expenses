@@ -14,7 +14,7 @@ import type { ExpenseListItem } from '../repo/expenses';
 import { getSelfPersonId } from '../repo/common';
 import type { AppDB } from '../types';
 
-export interface SearchResult extends ExpenseListItem {
+export interface SearchResult extends Omit<ExpenseListItem, 'createdAt' | 'fxRateToBase'> {
   merchant: string | null;
   categoryId: string;
   categoryName: string;

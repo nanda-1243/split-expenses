@@ -57,6 +57,13 @@
       "when": 1798314554688,
       "tag": "0007_m7_deposits",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798657476770,
+      "tag": "0008_m8_expense_orders",
+      "breakpoints": true
     }
   ]
 }

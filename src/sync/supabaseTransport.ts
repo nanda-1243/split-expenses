@@ -3,6 +3,7 @@
  * parameter names in supabase/migrations/*_sync.sql.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ROW_TABLES } from './protocol';
 import type { ClaimResult, GroupInviteStatus, InvitePreview, InviteResult, PullResult, PushChanges, PushResult, RegisterResult, Row, SyncTransport } from './protocol';
 
 export class SyncRpcError extends Error {
@@ -26,7 +27,7 @@ export function createSupabaseTransport(client: SupabaseClient): SyncTransport {
   return {
     register: (self: Row) => call<RegisterResult>('sync_register', { self }),
     push: (changes: PushChanges) => call<PushResult>('sync_push', { changes }),
-    pull: (cursor: number, maxRows: number) => call<PullResult>('sync_pull', { cursor, max_rows: maxRows }),
+    pull: (cursor: number, maxRows: number) => call<PullResult>('sync_pull', { cursor, max_rows: maxRows, tables: ROW_TABLES }),
     createInvite: (groupId: string, personId: string) => call<InviteResult>('create_invite', { group_id: groupId, person_id: personId }),
     createGroupInvite: (groupId: string) => call<InviteResult>('create_group_invite', { group_id: groupId }),
     previewInvite: (token: string) => call<InvitePreview>('preview_invite', { token }),

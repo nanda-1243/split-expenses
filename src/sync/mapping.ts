@@ -4,6 +4,7 @@
  * The local SQL column names already match the server's, with two exceptions:
  *   expenses.receipt_uri        <-> receipt_path   (only uploaded `sb://receipts/<path>` values travel)
  *   recurring_rules.template_json (text) <-> template (jsonb)
+ * expense_orders.entry_ids is JSON text here and uuid[] there; on the wire both are a list.
  * Conversions: booleans 0/1 <-> true/false, JSON text <-> objects, timestamps normalised to ISO-8601 'Z'
  * with millisecond precision (Postgres returns "+00:00" and may hold microseconds).
  * Device-local columns (dirty, server_seq, external) never travel; unknown wire keys (owner_user_id,
@@ -11,7 +12,7 @@
  */
 import { getTableColumns } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
-import { activityLog, budgets, categories, messages, expensePayers, expenseSplits, expenses, groupMembers, groups, incomes, people, recurringRules, rules, settlements } from '../db/schema';
+import { activityLog, budgets, categories, messages, expenseOrders, expensePayers, expenseSplits, expenses, groupMembers, groups, incomes, people, recurringRules, rules, settlements } from '../db/schema';
 import type { ExpenseDoc, Row, RowTable, SyncTable } from './protocol';
 
 export const RECEIPT_PREFIX = 'sb://receipts/';
@@ -37,6 +38,7 @@ export const TABLES: Record<SyncTable, TableSpec> = {
   budgets: { table: budgets },
   activity_log: { table: activityLog, json: ['before_json', 'after_json'] },
   messages: { table: messages },
+  expense_orders: { table: expenseOrders, json: ['entry_ids'] },
 };
 
 /** Columns that exist only on this device. */

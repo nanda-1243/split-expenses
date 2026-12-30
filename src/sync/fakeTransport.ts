@@ -38,6 +38,9 @@ const PERSON_COLS: Partial<Record<SyncTable, string[]>> = {
   messages: ['author_person_id'],
 };
 
+/** What a pull without a table list returns: the row tables builds up to 30 know. */
+const OLD_BUILD_TABLES: readonly RowTable[] = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'settlements', 'incomes', 'rules', 'budgets', 'activity_log', 'messages'];
+
 class Rejected extends Error {}
 
 export class FakeServer {
@@ -55,11 +58,12 @@ export class FakeServer {
     }
   }
 
-  transport(uid: string): SyncTransport {
+  /** `oldBuild`: pull the way builds up to 30 do, without saying which tables the app knows. */
+  transport(uid: string, oldBuild = false): SyncTransport {
     return {
       register: async (self) => this.register(uid, self),
       push: async (c) => this.push(uid, clone(c)),
-      pull: async (cursor, max) => this.pull(uid, cursor, max),
+      pull: async (cursor, max) => this.pull(uid, cursor, max, oldBuild ? undefined : ROW_TABLES),
       createInvite: async (g, p) => this.createInvite(uid, g, p),
       createGroupInvite: async (g) => this.createGroupInvite(uid, g),
       previewInvite: async (t) => this.previewInvite(uid, t),
@@ -92,6 +96,7 @@ export class FakeServer {
           [...this.rows.group_members.values()].some((m) => m.person_id === r.id && this.isGroupMember(uid, String(m.group_id)))
         );
       case 'groups':
+      case 'expense_orders':
         return this.isGroupMember(uid, r.id);
       case 'group_members':
         return this.isGroupMember(uid, String(r.group_id));
@@ -156,6 +161,7 @@ export class FakeServer {
       if (r.from_person_id === r.to_person_id) throw new Rejected('23514: self settlement');
     }
     if (t === 'incomes') need(this.exists('categories', r.category_id), 'category');
+    if (t === 'expense_orders') need(this.exists('groups', r.id), 'group');
   }
 
   private applyRow(uid: string, t: RowTable, incoming: Row): PushResultItem {
@@ -182,6 +188,8 @@ export class FakeServer {
             return true;
           case 'groups':
             return cur ? this.isGroupMember(uid, r.id) : true;
+          case 'expense_orders':
+            return this.isGroupMember(uid, r.id);
           case 'group_members':
             return this.isGroupMember(uid, String(r.group_id)) && (!cur || this.isGroupMember(uid, String(cur.group_id)));
           case 'settlements':
@@ -248,10 +256,11 @@ export class FakeServer {
   }
 
   // ---------------------------------------------------------------- pull
-  pull(uid: string, cursor: number, max: number): PullResult {
+  pull(uid: string, cursor: number, max: number, tables: readonly RowTable[] = OLD_BUILD_TABLES): PullResult {
     type Item = { seq: number; change?: PullChange; alias?: PersonAlias };
     const items: Item[] = [];
     for (const t of ROW_TABLES) {
+      if (!tables.includes(t)) continue;
       for (const r of this.rows[t].values()) {
         if (r.server_seq > cursor && this.canSeeRow(uid, t, r)) items.push({ seq: r.server_seq, change: { table: t, server_seq: r.server_seq, row: clone(r) } });
       }

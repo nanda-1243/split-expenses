@@ -3,16 +3,20 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { changeDepositBackToExpense } from '../../db/repo/deposits';
+import { getExpenseOrder, getSortChoice } from '../../db/repo/expenseOrder';
 import { listExpenses } from '../../db/repo/expenses';
 import { getGroup } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
 import { deleteSettlement, listSettlements } from '../../db/repo/settlements';
+import { sortEntries } from '../../domain/expenseOrder';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { Button, Card, Chip, Empty, IconButton, Row, SectionHeader, T } from '../../ui/components';
 import { space, useTheme } from '../../ui/theme';
+import { groupEntries, type Entry } from './entries';
 import { confirmAction, type GroupCtx } from './shared';
-import { Timeline, type Entry } from './Timeline';
+import { SortMenu } from './SortMenu';
+import { Timeline } from './Timeline';
 
 type Filter = 'all' | 'lent' | 'borrowed' | 'none';
 const FILTERS: { key: Filter; label: string }[] = [
@@ -23,6 +27,17 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 /** How many debts the at-a-glance card shows before pointing to the Balances tab. */
 const GLANCE_DEBTS = 3;
+/** Lines drawn at once. All are loaded and sorted first, so "oldest first" starts at the oldest. */
+const MAX_LINES = 500;
+
+/** What a tap on a line does. */
+function open(e: Entry) {
+  if (e.kind === 'expense') router.push({ pathname: '/expense/new', params: { id: e.id } });
+  else if (e.kind === 'deposit' && e.sourceExpenseId) {
+    const source = e.sourceExpenseId;
+    confirmAction('Change back to an expense?', 'It will count as spending again. Who owes whom stays the same.', 'Change back', () => changeDepositBackToExpense(getDb().db, source));
+  } else confirmAction(e.kind === 'deposit' ? 'Delete this deposit?' : 'Delete this payment?', 'Balances will be recalculated.', 'Delete', () => deleteSettlement(getDb().db, e.id));
+}
 
 export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBalances: () => void }) {
   const t = useTheme();
@@ -35,60 +50,25 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
       const group = getGroup(db, groupId)!;
       return {
         view: groupBalanceView(db, group),
-        expenses: listExpenses(db, self, { groupId }),
+        expenses: listExpenses(db, self, { groupId, limit: 5000 }),
         settlements: listSettlements(db, groupId),
+        sort: getSortChoice(db, groupId),
+        saved: getExpenseOrder(db, groupId),
       };
     },
     [groupId],
   );
 
-  const expenses = data.expenses.filter((e) => {
-    if (filter === 'lent') return e.myNetMinor > 0;
-    if (filter === 'borrowed') return e.myNetMinor < 0;
-    if (filter === 'none') return e.myNetMinor === 0;
-    return true;
-  });
-  // Payments only make sense in the unfiltered timeline.
-  const settlements = filter === 'all' ? data.settlements : [];
-  const person = (id: string | undefined) => (id ? { id, name: name(id) } : null);
-  const timeline: Entry[] = [
-    ...expenses.map((e): Entry => {
-      const off = e.amountMinor < 0;
-      return {
-        key: e.id,
-        date: e.spentOn,
-        title: e.description,
-        who: `${e.payerIds.length > 1 ? `${e.payerIds.length} people` : name(e.payerIds[0])} ${off ? 'got back' : 'paid'}`,
-        amountMinor: e.amountMinor,
-        currency: e.currency,
-        mineMinor: e.myNetMinor,
-        mineWords: e.myNetMinor > 0 ? (off ? 'you get' : 'you lent') : e.myNetMinor < 0 ? (off ? 'you owe' : 'you borrowed') : 'not involved',
-        emoji: off ? '🏷️' : e.categoryIcon,
-        person: e.payerIds.length === 1 ? person(e.payerIds[0]) : null,
-        onPress: () => router.push({ pathname: '/expense/new', params: { id: e.id } }),
-      };
-    }),
-    ...settlements.map((s): Entry => {
-      const deposit = s.kind === 'deposit';
-      return {
-        key: s.id,
-        date: s.settledOn,
-        title: deposit ? `${name(s.fromPersonId)} gave ${name(s.toPersonId)} a deposit` : `${name(s.fromPersonId)} paid ${name(s.toPersonId)}`,
-        who: deposit ? 'Deposit' : `${s.method === 'other' ? '' : `${s.method === 'upi' ? 'UPI' : s.method === 'cash' ? 'Cash' : 'Bank'} `}payment`.replace(/^p/, 'P'),
-        note: deposit ? (s.note ?? undefined) : `tap to delete`,
-        amountMinor: s.amountMinor,
-        currency: s.currency,
-        mineMinor: null,
-        mineWords: '',
-        emoji: deposit ? '🤝' : '💸',
-        person: null,
-        onPress: () =>
-          deposit && s.sourceExpenseId
-            ? confirmAction('Change back to an expense?', 'It will count as spending again. Who owes whom stays the same.', 'Change back', () => changeDepositBackToExpense(getDb().db, s.sourceExpenseId!))
-            : confirmAction(deposit ? 'Delete this deposit?' : 'Delete this payment?', 'Balances will be recalculated.', 'Delete', () => deleteSettlement(getDb().db, s.id)),
-      };
-    }),
-  ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  // Sort first, then filter: a filter hides lines and never moves one.
+  const timeline = sortEntries(groupEntries(data.expenses, data.settlements, name), data.sort, data.saved)
+    .filter((e) => {
+      if (filter === 'all') return true;
+      // Payments only make sense in the unfiltered timeline.
+      if (e.mineMinor === null) return false;
+      return filter === 'lent' ? e.mineMinor > 0 : filter === 'borrowed' ? e.mineMinor < 0 : e.mineMinor === 0;
+    })
+    .slice(0, MAX_LINES)
+    .map((e) => ({ ...e, onPress: () => open(e) }));
 
   const debts = data.view.debts;
   // What the user acts on: their own debts. Only when they have none, one of the others'.
@@ -141,6 +121,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
           </View>
         }
       />
+      {data.expenses.length + data.settlements.length > 1 ? <SortMenu groupId={groupId} sort={data.sort} saved={!!data.saved} shared={ctx.members.length > 1} /> : null}
       {data.expenses.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
           {FILTERS.map((f) => (
@@ -155,7 +136,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
           <Empty emoji="🔍" title="Nothing matches this filter" body="Switch back to All to see every expense and payment." />
         )
       ) : (
-        <Timeline entries={timeline} />
+        <Timeline entries={timeline} byDate={data.sort === 'newest' || data.sort === 'oldest'} />
       )}
     </View>
   );

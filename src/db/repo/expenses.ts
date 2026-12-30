@@ -212,6 +212,8 @@ export interface ExpenseListItem {
   amountMinor: number;
   currency: string;
   spentOn: string;
+  createdAt: string;
+  fxRateToBase: number;
   categoryIcon: string;
   categoryColor: string;
   /** What I paid minus my share: + I lent, - I borrowed. */
@@ -239,6 +241,8 @@ export function listExpenses(
       amountMinor: expenses.amountMinor,
       currency: expenses.currency,
       spentOn: expenses.spentOn,
+      createdAt: expenses.createdAt,
+      fxRateToBase: expenses.fxRateToBase,
       categoryIcon: categories.icon,
       categoryColor: categories.color,
     })

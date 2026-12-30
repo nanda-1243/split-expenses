@@ -1,9 +1,16 @@
-import { eq } from 'drizzle-orm';
+import Database from 'better-sqlite3';
+import { eq, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { getExpense, saveExpense } from '../src/db/repo/expenses';
-import { createGroup, listGroupMembers } from '../src/db/repo/groups';
-import { setSetting } from '../src/db/repo/common';
-import { DEFAULT_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from '../src/db/seed';
+import { createGroup, getGroup, listGroupMembers } from '../src/db/repo/groups';
+import { getSetting, setSetting } from '../src/db/repo/common';
+import { getExpenseOrder, saveExpenseOrder } from '../src/db/repo/expenseOrder';
+import { runMigrations } from '../src/db/migrate';
+import { migrations } from '../src/db/migrations';
+import * as schema from '../src/db/schema';
+import type { AppDB } from '../src/db/types';
+import { DEFAULT_CATEGORIES, DEFAULT_INCOME_CATEGORIES, seed } from '../src/db/seed';
 import { expensePayers, expenses, groups, settlements, groupMembers, people } from '../src/db/schema';
 import { AccountMismatchError, pendingCount } from '../src/sync/engine';
 import { FakeServer } from '../src/sync/fakeTransport';
@@ -11,18 +18,20 @@ import { SYNC_KEYS, type SyncTransport } from '../src/sync/protocol';
 import { remapPerson } from '../src/sync/remap';
 import { recordSettlement } from '../src/db/repo/settlements';
 import { defineInviteScenarios } from './support/inviteScenarios';
-import { defineSyncScenarios, device, equalExpense, sharedTrip, type Backend } from './support/syncScenarios';
+import { defineOrderScenarios, type OrderBackend } from './support/orderScenarios';
+import { defineSyncScenarios, device, equalExpense, sharedTrip } from './support/syncScenarios';
 import { makeDb } from './helpers';
 
 const SYSTEM = [...DEFAULT_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES].map((c) => c.id);
 
-function fakeBackend(): Backend & { server: FakeServer } {
+function fakeBackend(): OrderBackend & { server: FakeServer } {
   const server = new FakeServer(SYSTEM);
   let n = 0;
   return {
     server,
     newUser: async () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
     transport: (uid) => server.transport(uid),
+    oldTransport: (uid) => server.transport(uid, true),
   };
 }
 
@@ -32,6 +41,27 @@ describe('sync engine × FakeTransport: shared scenarios', () => {
 
 describe('invites × FakeTransport: shared scenarios', () => {
   defineInviteScenarios(fakeBackend);
+});
+
+describe('saved order × FakeTransport: shared scenarios', () => {
+  defineOrderScenarios(fakeBackend);
+});
+
+it('updating the app: the order table arrives, the data stays, and the next sync downloads everything once', () => {
+  const at = migrations.findIndex((m) => m.name.includes('expense_orders'));
+  const db = drizzle(new Database(':memory:'), { schema }) as unknown as AppDB;
+  for (const m of migrations.slice(0, at)) for (const s of m.statements) db.run(sql.raw(s));
+  db.run(sql.raw(`PRAGMA user_version = ${migrations[at].version - 1}`));
+  seed(db, { selfName: 'Me' });
+  const g = createGroup(db, { name: 'Old trip', type: 'trip', newMembers: [] });
+  setSetting(db, SYNC_KEYS.cursor, '4711');
+  setSetting(db, SYNC_KEYS.userId, 'u1');
+  runMigrations(db);
+  expect([getSetting(db, SYNC_KEYS.cursor), getSetting(db, SYNC_KEYS.userId)]).toEqual(['0', 'u1']);
+  expect(getGroup(db, g)!.name).toBe('Old trip');
+  expect(getExpenseOrder(db, g)).toBeNull();
+  saveExpenseOrder(db, g, ['x']);
+  expect(getExpenseOrder(db, g)).toEqual(['x']);
 });
 
 describe('sync engine: edge cases', () => {

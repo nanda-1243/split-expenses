@@ -306,6 +306,18 @@ export const messages = sqliteTable(
   (t) => [index('messages_group_created_idx').on(t.groupId, t.createdAt), index('messages_expense_created_idx').on(t.expenseId, t.createdAt)],
 );
 
+/**
+ * The order the members dragged a group's expenses and payments into (one row per group, id = the
+ * group's id). Shared: synced to every member, and the newest save wins as a whole, so two saved orders
+ * never mix. Only ids in display order: amounts and dates live on the entries and are not touched.
+ * No row, or a deleted one = no saved order. See domain/expenseOrder.ts for how it is applied.
+ */
+export const expenseOrders = sqliteTable('expense_orders', {
+  id: text('id').primaryKey(),
+  entryIds: text('entry_ids').notNull(), // JSON array of expense and settlement ids, top to bottom
+  ...syncColumns,
+});
+
 /** Append-only audit trail. Synced, never edited. */
 export const activityLog = sqliteTable(
   'activity_log',

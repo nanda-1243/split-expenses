@@ -5,9 +5,11 @@
  * Lives under test/ so `pg` never reaches the app bundle.
  */
 import type { Pool } from 'pg';
+import { ROW_TABLES } from '../../src/sync/protocol';
 import type { ClaimResult, GroupInviteStatus, InvitePreview, InviteResult, PullResult, PushChanges, PushResult, RegisterResult, Row, SyncTransport } from '../../src/sync/protocol';
 
-export function createPgTransport(pool: Pool, uid: string): SyncTransport {
+/** `oldBuild`: call sync_pull the way builds up to 30 do, without saying which tables the app knows. */
+export function createPgTransport(pool: Pool, uid: string, oldBuild = false): SyncTransport {
   async function call<T>(sqlText: string, args: unknown[]): Promise<T> {
     const c = await pool.connect();
     try {
@@ -27,7 +29,10 @@ export function createPgTransport(pool: Pool, uid: string): SyncTransport {
   return {
     register: (self: Row) => call<RegisterResult>('select public.sync_register($1::jsonb) as r', [JSON.stringify(self)]),
     push: (changes: PushChanges) => call<PushResult>('select public.sync_push($1::jsonb) as r', [JSON.stringify(changes)]),
-    pull: (cursor: number, maxRows: number) => call<PullResult>('select public.sync_pull($1::bigint, $2::int) as r', [cursor, maxRows]),
+    pull: (cursor: number, maxRows: number) =>
+      oldBuild
+        ? call<PullResult>('select public.sync_pull(cursor => $1::bigint, max_rows => $2::int) as r', [cursor, maxRows])
+        : call<PullResult>('select public.sync_pull(cursor => $1::bigint, max_rows => $2::int, tables => $3::text[]) as r', [cursor, maxRows, ROW_TABLES]),
     createInvite: (groupId: string, personId: string) => call<InviteResult>('select public.create_invite($1::uuid, $2::uuid) as r', [groupId, personId]),
     createGroupInvite: (groupId: string) => call<InviteResult>('select public.create_group_invite($1::uuid) as r', [groupId]),
     previewInvite: (token: string) => call<InvitePreview>('select public.preview_invite($1::text) as r', [token]),

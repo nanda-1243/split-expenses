@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getTableColumns } from 'drizzle-orm';
 import { createCategory } from '../src/db/repo/categories';
+import { saveExpenseOrder } from '../src/db/repo/expenseOrder';
 import { saveExpense } from '../src/db/repo/expenses';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { saveIncome } from '../src/db/repo/incomes';
@@ -19,11 +20,12 @@ function populated() {
   const g = createGroup(db, { name: 'Goa', type: 'trip', newMembers: [{ displayName: 'Asha', upiVpa: 'asha@okicici' }], startOn: '2026-12-01', endOn: '2026-12-05' });
   const asha = listGroupMembers(db, g).find((m) => m.displayName === 'Asha')!.id;
   const cat = createCategory(db, { name: 'Shacks', icon: '🏖️', color: '#0EA5E9' });
-  saveExpense(db, {
+  const lunch = saveExpense(db, {
     groupId: g, description: 'Lunch', categoryId: cat, currency: 'INR', amountMinor: 1001, spentOn: '2026-12-02',
     payers: [{ personId: me, amountMinor: 1001 }], splitType: 'percent', splitInputs: [{ personId: me, value: 3333 }, { personId: asha, value: 6667 }],
   });
-  recordSettlement(db, { groupId: g, fromPersonId: asha, toPersonId: me, amountMinor: 500, currency: 'INR', method: 'upi', externalRef: '4345' });
+  const paid = recordSettlement(db, { groupId: g, fromPersonId: asha, toPersonId: me, amountMinor: 500, currency: 'INR', method: 'upi', externalRef: '4345' });
+  if (lunch.ok) saveExpenseOrder(db, g, [paid, lunch.value.id]);
   saveIncome(db, { description: 'Salary', categoryId: 'inc_salary', amountMinor: 8_500_000, currency: 'INR', receivedOn: '2026-12-01' });
   saveRule(db, { pattern: 'swiggy|zomato', categoryId: 'cat_food', groupId: null, enabled: true } as never);
   saveBudget(db, { categoryId: 'cat_food', amountMinor: 500000 });
@@ -70,6 +72,8 @@ describe('sync mapping', () => {
     expect(typeof toWire('activity_log', act).after_json).toBe('object');
     const g = db.select().from(TABLES.groups.table).all()[0] as Record<string, unknown>;
     expect(toWire('groups', g).simplify_debts).toBe(true);
+    const o = db.select().from(TABLES.expense_orders.table).all()[0] as Record<string, unknown>;
+    expect(toWire('expense_orders', o).entry_ids).toEqual(JSON.parse(o.entryIds as string)); // a list on the wire, uuid[] on the server
   });
 
   it('only uploaded receipts travel; a local file stays local', () => {

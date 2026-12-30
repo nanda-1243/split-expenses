@@ -82,4 +82,8 @@ export const migrations: Migration[] = [
       "ALTER TABLE `settlements` ADD `kind` text DEFAULT 'settle_up' NOT NULL;",
       "ALTER TABLE `settlements` ADD `source_expense_id` text;"
   ] },
+  { version: 9, name: "0008_m8_expense_orders.sql", statements: [
+      "CREATE TABLE `expense_orders` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`entry_ids` text NOT NULL,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n\t`deleted_at` text,\n\t`rev` integer DEFAULT 1 NOT NULL,\n\t`dirty` integer DEFAULT 1 NOT NULL,\n\t`server_seq` integer\n);",
+      "UPDATE `settings` SET `value` = '0' WHERE `key` = 'sync_cursor';"
+  ] },
 ];

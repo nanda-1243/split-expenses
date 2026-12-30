@@ -63,6 +63,7 @@ const DATA_TABLES_IN_DELETE_ORDER = [
   'rules',
   'budgets',
   'messages',
+  'expense_orders',
   'recurring_rules',
   'group_members',
   'groups',
@@ -94,13 +95,14 @@ export function eraseLocalDataAndReset(db: AppDB): void {
     for (const key of SETTINGS_TO_CLEAR) tx.run(sql`DELETE FROM settings WHERE key = ${key}`);
     tx.run(sql`DELETE FROM settings WHERE key LIKE 'trip_checklist:%'`);
     tx.run(sql`DELETE FROM settings WHERE key LIKE 'chat_%'`); // read marks, blocked people, reports
+    tx.run(sql`DELETE FROM settings WHERE key LIKE 'sort:%'`);
   });
   seed(db); // restores any system category; self person and base currency already exist
-  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'drafts', 'rules', 'budgets', 'messages', 'recurring', 'categories', 'settings');
+  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'drafts', 'rules', 'budgets', 'messages', 'expense_orders', 'recurring', 'categories', 'settings');
 }
 
 /** Every synced table: after detaching, all of it is "not uploaded yet" again. */
-const SYNCED_TABLES = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'activity_log', 'messages'] as const;
+const SYNCED_TABLES = ['people', 'groups', 'group_members', 'categories', 'recurring_rules', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'activity_log', 'messages', 'expense_orders'] as const;
 
 /**
  * The server account was deleted: keep this phone's ledger as a plain local copy that belongs to no
@@ -121,5 +123,5 @@ export function detachAccount(db: AppDB): void {
     }
     for (const key of [...Object.values(SYNC_KEYS), ACCOUNT_EMAIL_KEY]) tx.run(sql`DELETE FROM settings WHERE key = ${key}`);
   });
-  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'messages', 'recurring', 'categories', 'settings');
+  emitChange('people', 'groups', 'expenses', 'settlements', 'incomes', 'rules', 'budgets', 'messages', 'expense_orders', 'recurring', 'categories', 'settings');
 }

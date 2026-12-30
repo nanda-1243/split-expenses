@@ -435,7 +435,7 @@ create function pg_temp.msg(id text, author text, body text, rev int, upd text, 
        "author_person_id":"%s","body":%s,"rev":%s,"updated_at":"%s"%s}]},"expenses":[]}', id, author, to_jsonb(body)::text, rev, upd, extra)::jsonb)
        -> 'results' -> 0 ->> 'status' \$\$;
 select pg_temp.check(public.sync_row_tables()
-  = array['people','groups','group_members','categories','recurring_rules','settlements','incomes','rules','budgets','activity_log','messages'],
+  = array['people','groups','group_members','categories','recurring_rules','settlements','incomes','rules','budgets','activity_log','messages','expense_orders'],
   'sync_row_tables matches ROW_TABLES');
 set role authenticated;
 
@@ -539,4 +539,24 @@ select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d3', 700, 7
 select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d4', 0, 0, 0, 0) = 'rejected', 'zero is rejected');
 reset role;
 select 'M7 CHECKS PASSED' as result;
+
+-- ---------- M8: the dragged order of a group's expenses ----------
+set role authenticated;
+set request.jwt.claim.sub = '$A';
+create function pg_temp.ord(gid text, ids jsonb, rev int) returns text language sql as \$\$
+  select public.sync_push(jsonb_build_object('expenses', '[]'::jsonb, 'rows', jsonb_build_object('expense_orders', jsonb_build_array(
+    jsonb_build_object('id', gid, 'entry_ids', ids, 'rev', rev, 'updated_at', '2026-12-31T10:00:00Z', 'deleted_at', null))))) -> 'results' -> 0 ->> 'status'
+\$\$;
+select pg_temp.check(pg_temp.ord('22222222-0000-7000-8000-000000000002', '["44444444-0000-7000-8000-000000000002"]', 1) = 'applied', 'order syncs');
+select pg_temp.check(pg_temp.ord('22222222-0000-7000-8000-000000000002', '[]', 1) = 'stale', 'same revision again keeps the server copy');
+select pg_temp.check(pg_temp.ord('22222222-0000-7000-8000-000000000002', '["nonsense"]', 2) = 'rejected', 'only ids can be ordered');
+select pg_temp.check(pg_temp.ord('22222222-0000-7000-8000-000000000002', (select jsonb_agg(gen_random_uuid()) from generate_series(1, 5001)), 2) = 'rejected', 'an endless order is rejected');
+select pg_temp.check(public.sync_pull(0, 5000, public.sync_row_tables())->'changes' @> '[{"table":"expense_orders","row":{"entry_ids":["44444444-0000-7000-8000-000000000002"]}}]', 'an app that asks gets the order');
+select pg_temp.check(not (public.sync_pull(0, 5000)->'changes' @> '[{"table":"expense_orders"}]'), 'builds up to 30 never receive a table they do not know');
+select pg_temp.check((select array_agg(distinct c->>'table') = array['expenses','groups'] from jsonb_array_elements(public.sync_pull(0, 5000, array['groups','no_such_table'])->'changes') c), 'only the asked tables, plus expenses');
+set request.jwt.claim.sub = '$C';
+select pg_temp.check(pg_temp.ord('22222222-0000-7000-8000-000000000002', '[]', 9) = 'rejected', 'an outsider cannot change an order');
+select pg_temp.check(not (public.sync_pull(0, 5000, public.sync_row_tables())->'changes' @> '[{"table":"expense_orders"}]'), 'an outsider sees no order');
+reset role;
+select 'M8 CHECKS PASSED' as result;
 SQL

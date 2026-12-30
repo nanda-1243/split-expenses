@@ -20,6 +20,7 @@ export const ROW_TABLES = [
   'budgets',
   'activity_log',
   'messages',
+  'expense_orders',
 ] as const;
 export type RowTable = (typeof ROW_TABLES)[number];
 
@@ -72,10 +73,13 @@ export interface PushResult {
 }
 
 // ---------------------------------------------------------------------------
-// RPC: sync_pull(cursor bigint, max_rows int) -> PullResult
+// RPC: sync_pull(cursor bigint, max_rows int, tables text[]) -> PullResult
 // Returns every row visible to the caller (RLS) with server_seq > cursor, ordered by server_seq,
 // restricted to rows whose writing transaction is older than every in-flight transaction
 // (pg_snapshot_xmin), so a cursor can never skip a row that commits late.
+// `tables`: the row tables this app knows (ROW_TABLES). Without it, as builds up to 30 call it, only the
+// tables those builds know are returned. A new table therefore also needs a local migration that sets
+// the cursor back to 0: what a phone wasn't sent before its update lies behind its cursor.
 // ---------------------------------------------------------------------------
 export type PullChange =
   | { table: RowTable; server_seq: number; row: Row }

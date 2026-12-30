@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCategory } from '../src/db/repo/categories';
 import { getExpense, saveExpense } from '../src/db/repo/expenses';
+import { getExpenseOrder, saveExpenseOrder } from '../src/db/repo/expenseOrder';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { saveIncome } from '../src/db/repo/incomes';
 import { listGroupMessages, sendMessage } from '../src/db/repo/messages';
@@ -21,19 +22,21 @@ import { detachAccount } from '../src/sync/account';
 import { createSyncEngine } from '../src/sync/engine';
 import { createPgTransport } from './support/pgTransport';
 import { defineInviteScenarios, friend, tripOf } from './support/inviteScenarios';
-import { balances, defineSyncScenarios, device, equalExpense, sharedTrip, type Backend } from './support/syncScenarios';
+import { defineOrderScenarios, type OrderBackend } from './support/orderScenarios';
+import { balances, defineSyncScenarios, device, equalExpense, sharedTrip } from './support/syncScenarios';
 
 const URL = process.env.HISAAB_PG_URL;
 
 describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
   let pool: Pool;
-  const backend: Backend = {
+  const backend: OrderBackend = {
     newUser: async () => {
       const id = randomUUID();
       await pool.query('insert into auth.users (id) values ($1)', [id]);
       return id;
     },
     transport: (uid) => createPgTransport(pool, uid),
+    oldTransport: (uid) => createPgTransport(pool, uid, true),
   };
 
   beforeAll(() => {
@@ -55,6 +58,7 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
 
   defineSyncScenarios(() => backend);
   defineInviteScenarios(() => backend);
+  defineOrderScenarios(() => backend);
 
   it('invites and group links expire; a group link lasts 7 days, one person’s invite 14', async () => {
     const { a, groupId, id } = await tripOf(backend, ['Kabir', 'Ishaan']);
@@ -271,6 +275,26 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
     expect((await a2.syncOnce()).rejected).toBe(0);
     await b.sync();
     expect(balances(a, groupId)).toEqual(balances(b, groupId));
+  });
+
+  it('a saved order: goes with a deleted account’s own group, stays in a shared one, and is closed to outsiders', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const e = equalExpense(a, groupId, a.me(), [a.me(), bob], 1000, 'Dinner');
+    const own = createGroup(a.db, { name: 'Own', type: 'home', newMembers: [] });
+    saveExpenseOrder(a.db, own, [equalExpense(a, own, a.me(), [a.me()], 500, 'Milk')]);
+    saveExpenseOrder(a.db, groupId, [e]);
+    for (const d of [a, b]) await d.sync();
+    const outsider = await backend.newUser();
+    const read = async (uid: string) => (await asUser(uid, 'select id from public.expense_orders where id = any($1)', [[own, groupId]])).rows.map((r) => r.id);
+    expect((await read(a.uid)).sort()).toEqual([own, groupId].sort());
+    expect(await read(b.uid)).toEqual([groupId]);
+    expect(await read(outsider)).toEqual([]);
+    expect((await asUser(outsider, "update public.expense_orders set entry_ids = '{}' where id = $1", [groupId])).rowCount).toBe(0);
+    await expect(asUser(a.uid, 'delete from public.expense_orders where id = $1', [groupId])).rejects.toThrow(/permission denied/);
+    expect(await rpc(a.uid, 'delete_account')).toMatchObject({ groups_deleted: 1 });
+    expect(await mentions(own)).toEqual([]);
+    await b.sync();
+    expect(getExpenseOrder(b.db, groupId)).toEqual([e]);
   });
 
   // ------------------------------------------------------------------ notifications

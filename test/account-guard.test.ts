@@ -4,6 +4,7 @@ import { createCategory } from '../src/db/repo/categories';
 import { getSetting, setSetting } from '../src/db/repo/common';
 import { ingestSmsText } from '../src/db/repo/drafts';
 import { saveExpense } from '../src/db/repo/expenses';
+import { saveExpenseOrder, setSortChoice } from '../src/db/repo/expenseOrder';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { saveIncome } from '../src/db/repo/incomes';
 import { saveRule } from '../src/db/repo/rules';
@@ -56,9 +57,13 @@ describe('eraseLocalDataAndReset', () => {
     ingestSmsText(db, 'Rs.250.00 debited from A/c XX1234 to swiggy@icici on 12-12-24. UPI Ref 434512345678', '2026-12-17');
     expect(count(db, 'drafts')).toBe(1);
 
+    saveExpenseOrder(db, gid, res.ok ? [res.value.id] : []);
+    setSortChoice(db, gid, 'amount');
+    expect(getSetting(db, `sort:${gid}`)).toBe('amount');
+
     eraseLocalDataAndReset(db);
 
-    for (const t of ['expenses', 'expense_payers', 'expense_splits', 'settlements', 'incomes', 'drafts', 'rules', 'recurring_rules', 'group_members', 'groups', 'activity_log']) {
+    for (const t of ['expenses', 'expense_payers', 'expense_splits', 'settlements', 'incomes', 'drafts', 'rules', 'recurring_rules', 'group_members', 'groups', 'activity_log', 'expense_orders']) {
       expect(count(db, t), t).toBe(0);
     }
     expect(count(db, 'people')).toBe(1);
@@ -70,6 +75,7 @@ describe('eraseLocalDataAndReset', () => {
     expect(getSetting(db, 'base_currency')).toBe('INR');
     expect(getSetting(db, SYNC_KEYS.cursor)).toBeUndefined();
     expect(getSetting(db, 'last_group_id')).toBeUndefined();
+    expect(getSetting(db, `sort:${gid}`)).toBeUndefined();
     expect(count(db, 'categories')).toBe(DEFAULT_CATEGORIES.length + DEFAULT_INCOME_CATEGORIES.length);
     expect(db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
 

@@ -142,5 +142,12 @@ Not yet tested against a hosted Supabase project (only real Postgres with the sa
 | Group link | One link for the whole group: each friend picks their own name. 7 days, switched off by any member |
 | Never merge two people | The server refuses a claim by someone who is already in the group, or who shares another group or a bill with the invited person. Protects older builds too |
 
+## ✅ M11 — Sorting, and an order of your own
+
+| Area | Delivered |
+|---|---|
+| Sort | Newest, oldest or biggest amount first in a group's list, remembered per group on each phone |
+| Custom order | Drag expenses and payments into place, or move them with buttons, and save. Shared with the group (`expense_orders`, one row per group: the newest save wins as a whole); amounts, shares and dates are never touched. A new bill takes its place by date (`src/domain/expenseOrder.ts`) |
+
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.
