@@ -6,7 +6,7 @@
  * Mirrors supabase/migrations/*_sync.sql. When the two disagree, the SQL is the authority and this
  * file is the bug; test/sync-pg.test.ts runs the same scenarios against real Postgres.
  */
-import type { ClaimResult, ExpenseDoc, InviteResult, PersonAlias, PullChange, PullResult, PushChanges, PushResult, PushResultItem, RegisterResult, Row, RowTable, SyncTable, SyncTransport } from './protocol';
+import type { ClaimResult, ExpenseDoc, GroupInviteStatus, InviteMember, InvitePreview, InviteResult, PersonAlias, PullChange, PullResult, PushChanges, PushResult, PushResultItem, RegisterResult, Row, RowTable, SyncTable, SyncTransport } from './protocol';
 import { ROW_TABLES } from './protocol';
 
 type SRow = Row & { owner_user_id?: string | null; server_seq: number };
@@ -45,7 +45,8 @@ export class FakeServer {
   readonly rows: Record<RowTable, Map<string, SRow>> = Object.fromEntries(ROW_TABLES.map((t) => [t, new Map()])) as never;
   readonly expenses = new Map<string, SExpense>();
   readonly aliases: PersonAlias[] = [];
-  private readonly invites = new Map<string, { group_id: string; person_id: string; expires: number; used: boolean }>();
+  /** person_id null: a link for the whole group. */
+  private readonly invites = new Map<string, { group_id: string; person_id: string | null; by: string; expires: number; usedBy: string | null; revoked: boolean }>();
   private tokenN = 0;
 
   constructor(systemCategoryIds: string[] = []) {
@@ -60,7 +61,12 @@ export class FakeServer {
       push: async (c) => this.push(uid, clone(c)),
       pull: async (cursor, max) => this.pull(uid, cursor, max),
       createInvite: async (g, p) => this.createInvite(uid, g, p),
+      createGroupInvite: async (g) => this.createGroupInvite(uid, g),
+      previewInvite: async (t) => this.previewInvite(uid, t),
       claimInvite: async (t) => this.claimInvite(uid, t),
+      claimGroupInvite: async (t, p) => this.claimGroupInvite(uid, t, p),
+      groupInviteStatus: async (g) => this.groupInviteStatus(uid, g),
+      revokeGroupInvites: async (g) => this.revokeGroupInvites(uid, g),
     };
   }
 
@@ -272,25 +278,132 @@ export class FakeServer {
     const p = this.rows.people.get(personId);
     const m = [...this.rows.group_members.values()].find((x) => x.group_id === groupId && x.person_id === personId && !x.deleted_at);
     if (!p || !m || p.user_id) throw new Error('P0001: person is not an unclaimed member of this group');
+    return this.newInvite(uid, groupId, personId, 14);
+  }
+
+  createGroupInvite(uid: string, groupId: string): InviteResult {
+    if (!this.accountInGroup(uid, groupId)) throw new Error('42501: not a member of this group');
+    const g = this.rows.groups.get(groupId);
+    if (!g || g.deleted_at || g.type === 'direct') throw new Error('invite_not_allowed: not a shared group');
+    return this.newInvite(uid, groupId, null, 7);
+  }
+
+  private newInvite(uid: string, groupId: string, personId: string | null, days: number): InviteResult {
     const token = `tok_${++this.tokenN}_${Math.random().toString(36).slice(2)}`;
-    const expires = Date.now() + 14 * 86_400_000;
-    this.invites.set(token, { group_id: groupId, person_id: personId, expires, used: false });
+    const expires = Date.now() + days * 86_400_000;
+    this.invites.set(token, { group_id: groupId, person_id: personId, by: uid, expires, usedBy: null, revoked: false });
     return { token, expires_at: new Date(expires).toISOString() };
+  }
+
+  groupInviteStatus(uid: string, groupId: string): GroupInviteStatus {
+    if (!this.accountInGroup(uid, groupId)) throw new Error('42501: not a member of this group');
+    const on = [...this.invites.values()].filter((i) => i.group_id === groupId && i.person_id === null && !this.groupLinkProblem(i));
+    return { expires_at: on.length ? new Date(Math.max(...on.map((i) => i.expires))).toISOString() : null };
+  }
+
+  revokeGroupInvites(uid: string, groupId: string): { revoked: number } {
+    if (!this.accountInGroup(uid, groupId)) throw new Error('42501: not a member of this group');
+    const on = [...this.invites.values()].filter((i) => i.group_id === groupId && i.person_id === null && !i.revoked);
+    for (const i of on) i.revoked = true;
+    return { revoked: on.length };
+  }
+
+  private activeMembers(gid: string) {
+    return [...this.rows.group_members.values()].filter((m) => m.group_id === gid && !m.deleted_at).map((m) => this.rows.people.get(String(m.person_id))!).filter((p) => p && !p.deleted_at);
+  }
+  private accountInGroup(uid: string, gid: string) {
+    return this.activeMembers(gid).some((p) => p.user_id === uid);
+  }
+  private groupLinkProblem(i: { group_id: string; by: string; expires: number; revoked: boolean }): string | null {
+    if (i.revoked || !this.accountInGroup(i.by, i.group_id)) return 'invite_revoked';
+    return i.expires < Date.now() ? 'invite_expired' : null;
+  }
+  /** Side by side in a live group, on a live bill, or paying each other: two people, whatever a link says. */
+  private areTwoPeople(a: string, b: string): boolean {
+    if (a === b) return false;
+    const live = (gid: unknown) => !gid || !this.rows.groups.get(String(gid))?.deleted_at;
+    for (const g of this.rows.groups.values()) {
+      const ids = g.deleted_at ? [] : this.activeMembers(g.id).map((p) => p.id);
+      if (ids.includes(a) && ids.includes(b)) return true;
+    }
+    for (const e of this.expenses.values()) {
+      const ids = [...e.payers, ...e.splits].map((x) => x.person_id);
+      if (!e.expense.deleted_at && live(e.expense.group_id) && ids.includes(a) && ids.includes(b)) return true;
+    }
+    return [...this.rows.settlements.values()].some((s) => !s.deleted_at && live(s.group_id) && [s.from_person_id, s.to_person_id].includes(a) && [s.from_person_id, s.to_person_id].includes(b));
+  }
+
+  previewInvite(uid: string, token: string): InvitePreview {
+    const inv = this.invites.get(token);
+    const g = inv && this.rows.groups.get(inv.group_id);
+    if (!inv || !g || g.deleted_at) throw new Error('invite_invalid');
+    const active = this.activeMembers(inv.group_id);
+    const you = active.find((p) => p.user_id === uid);
+    const self = [...this.myPersonIds(uid)][0];
+    const members: InviteMember[] = active
+      .filter((p) => inv.person_id === null || p.id === inv.person_id)
+      .map((p) => ({ id: p.id, name: String(p.display_name), status: p.user_id ? 'joined' : !you && self && this.areTwoPeople(self, p.id) ? 'not_you' : 'free' }));
+    if (!you) {
+      const problem =
+        inv.person_id === null ? this.groupLinkProblem(inv)
+        : inv.usedBy ? 'invite_used'
+        : inv.expires < Date.now() ? 'invite_expired'
+        : !members.length ? 'invite_invalid'
+        : members[0].status === 'joined' ? 'invite_taken'
+        : null;
+      if (problem) throw new Error(problem);
+    }
+    const from = [...this.rows.people.values()].find((p) => p.user_id === inv.by && !p.deleted_at);
+    return {
+      kind: inv.person_id === null ? 'group' : 'person',
+      group_id: g.id,
+      group_name: String(g.name),
+      from_name: from ? String(from.display_name) : null,
+      expires_at: new Date(inv.expires).toISOString(),
+      you: you ? { id: you.id, name: String(you.display_name) } : null,
+      members,
+    };
+  }
+
+  claimGroupInvite(uid: string, token: string, personId: string): ClaimResult {
+    const inv = this.invites.get(token);
+    if (!inv || inv.person_id !== null) throw new Error('invite_invalid');
+    const ph = this.activeMembers(inv.group_id).find((p) => p.id === personId);
+    const problem = this.groupLinkProblem(inv);
+    if (problem && ph?.user_id !== uid) throw new Error(problem);
+    if (!ph) throw new Error('invite_name_gone');
+    return { group_id: inv.group_id, person_id: personId, merged_from: this.linkPerson(uid, inv.group_id, personId) };
   }
 
   claimInvite(uid: string, token: string): ClaimResult {
     const inv = this.invites.get(token);
-    if (!inv || inv.used || inv.expires < Date.now()) throw new Error('P0001: invite is invalid or expired');
-    const ph = this.rows.people.get(inv.person_id)!;
-    if (ph.user_id && ph.user_id !== uid) throw new Error('P0001: already claimed');
-    inv.used = true;
+    if (!inv) throw new Error('invite_invalid');
+    if (inv.person_id === null) throw new Error('invite_invalid_group_link');
+    if (inv.usedBy) {
+      const now = String(this.resolve(inv.person_id));
+      if (inv.usedBy === uid && this.rows.people.get(now)?.user_id === uid) return { group_id: inv.group_id, person_id: now, merged_from: null };
+      throw new Error('invite_used');
+    }
+    if (inv.expires < Date.now()) throw new Error('invite_expired');
+    const merged_from = this.linkPerson(uid, inv.group_id, inv.person_id);
+    inv.usedBy = uid;
+    return { group_id: inv.group_id, person_id: inv.person_id, merged_from };
+  }
+
+  private linkPerson(uid: string, groupId: string, personId: string): string | null {
+    const ph = this.activeMembers(groupId).find((p) => p.id === personId);
+    if (!ph || this.rows.groups.get(groupId)?.deleted_at) throw new Error('invite_invalid');
+    if (ph.user_id === uid) return null;
+    if (ph.user_id) throw new Error('invite_taken');
+    if (this.accountInGroup(uid, groupId)) throw new Error('invite_invalid_already_member');
     const old = [...this.rows.people.values()].find((p) => p.user_id === uid && !p.deleted_at && p.id !== ph.id);
+    if (old && this.areTwoPeople(old.id, ph.id)) throw new Error('invite_invalid_someone_else');
     const bump = (r: SRow) => {
       r.server_seq = ++this.seq;
     };
     ph.user_id = uid;
     bump(ph);
-    if (!old) return { group_id: inv.group_id, person_id: ph.id, merged_from: null };
+    if (!old) return null;
     const now = new Date().toISOString();
     for (const m of this.rows.group_members.values()) {
       if (m.person_id !== old.id) continue;
@@ -338,6 +451,6 @@ export class FakeServer {
     old.user_id = null;
     bump(old);
     this.aliases.push({ old_id: old.id, new_id: ph.id, server_seq: ++this.seq });
-    return { group_id: inv.group_id, person_id: ph.id, merged_from: old.id };
+    return old.id;
   }
 }

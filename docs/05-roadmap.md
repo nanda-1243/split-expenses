@@ -134,5 +134,13 @@ Not yet tested against a hosted Supabase project (only real Postgres with the sa
 | Group page | Bills come first, the add button stays in reach, and your own balances sit on top |
 | Notifications | "Asha added “Dinner” · ₹2,640. Your share ₹880." when a friend changes a shared group: through the background sync, or at once with push ([12-push-setup.md](12-push-setup.md)) |
 
+## ✅ M10 — Invites that say whose they are
+
+| Area | Delivered |
+|---|---|
+| Personal invites | The message and the join screen name the person the invite is for, and the group, before anyone joins |
+| Group link | One link for the whole group: each friend picks their own name. 7 days, switched off by any member |
+| Never merge two people | The server refuses a claim by someone who is already in the group, or who shares another group or a bill with the invited person. Protects older builds too |
+
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

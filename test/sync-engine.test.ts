@@ -10,6 +10,7 @@ import { FakeServer } from '../src/sync/fakeTransport';
 import { SYNC_KEYS, type SyncTransport } from '../src/sync/protocol';
 import { remapPerson } from '../src/sync/remap';
 import { recordSettlement } from '../src/db/repo/settlements';
+import { defineInviteScenarios } from './support/inviteScenarios';
 import { defineSyncScenarios, device, equalExpense, sharedTrip, type Backend } from './support/syncScenarios';
 import { makeDb } from './helpers';
 
@@ -27,6 +28,10 @@ function fakeBackend(): Backend & { server: FakeServer } {
 
 describe('sync engine × FakeTransport: shared scenarios', () => {
   defineSyncScenarios(fakeBackend);
+});
+
+describe('invites × FakeTransport: shared scenarios', () => {
+  defineInviteScenarios(fakeBackend);
 });
 
 describe('sync engine: edge cases', () => {

@@ -138,7 +138,7 @@ export default function Onboarding() {
           </T>
           <T muted>You can do all of these later from Home.</T>
           <Choice emoji="✨" title="Show me how it works" body="A two-minute practice trip. Nothing in it is saved." onPress={() => finish('/tutorial')} />
-          {isSyncConfigured() ? <Choice emoji="💌" title="Join with an invite" body="A friend already added you to their group." onPress={() => finish('/join')} /> : null}
+          {isSyncConfigured() ? <Choice emoji="💌" title="Join with an invite" body="A friend sent you a message with a link to their group." onPress={() => finish('/join')} /> : null}
           <Choice emoji="👥" title="Create a group" body="A trip, your flat, a dinner: split costs with several people." onPress={() => finish('/group/new')} />
           <Choice emoji="🤝" title="Add a friend" body="Keep a running balance with one person." onPress={() => finish('/balances?add=1')} />
           <Choice emoji="📒" title="Just track my own spending" body="Personal expenses, income, budgets and insights." onPress={() => finish()} />

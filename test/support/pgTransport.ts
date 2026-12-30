@@ -5,7 +5,7 @@
  * Lives under test/ so `pg` never reaches the app bundle.
  */
 import type { Pool } from 'pg';
-import type { ClaimResult, InviteResult, PullResult, PushChanges, PushResult, RegisterResult, Row, SyncTransport } from '../../src/sync/protocol';
+import type { ClaimResult, GroupInviteStatus, InvitePreview, InviteResult, PullResult, PushChanges, PushResult, RegisterResult, Row, SyncTransport } from '../../src/sync/protocol';
 
 export function createPgTransport(pool: Pool, uid: string): SyncTransport {
   async function call<T>(sqlText: string, args: unknown[]): Promise<T> {
@@ -29,6 +29,11 @@ export function createPgTransport(pool: Pool, uid: string): SyncTransport {
     push: (changes: PushChanges) => call<PushResult>('select public.sync_push($1::jsonb) as r', [JSON.stringify(changes)]),
     pull: (cursor: number, maxRows: number) => call<PullResult>('select public.sync_pull($1::bigint, $2::int) as r', [cursor, maxRows]),
     createInvite: (groupId: string, personId: string) => call<InviteResult>('select public.create_invite($1::uuid, $2::uuid) as r', [groupId, personId]),
+    createGroupInvite: (groupId: string) => call<InviteResult>('select public.create_group_invite($1::uuid) as r', [groupId]),
+    previewInvite: (token: string) => call<InvitePreview>('select public.preview_invite($1::text) as r', [token]),
     claimInvite: (token: string) => call<ClaimResult>('select public.claim_invite($1::text) as r', [token]),
+    claimGroupInvite: (token: string, personId: string) => call<ClaimResult>('select public.claim_group_invite($1::text, $2::uuid) as r', [token, personId]),
+    groupInviteStatus: (groupId: string) => call<GroupInviteStatus>('select public.group_invite_status($1::uuid) as r', [groupId]),
+    revokeGroupInvites: (groupId: string) => call<{ revoked: number }>('select public.revoke_group_invites($1::uuid) as r', [groupId]),
   };
 }

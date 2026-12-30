@@ -20,6 +20,7 @@ import { DEFAULT_PREFS } from '../src/features/notifications/planner';
 import { detachAccount } from '../src/sync/account';
 import { createSyncEngine } from '../src/sync/engine';
 import { createPgTransport } from './support/pgTransport';
+import { defineInviteScenarios, friend, tripOf } from './support/inviteScenarios';
 import { balances, defineSyncScenarios, device, equalExpense, sharedTrip, type Backend } from './support/syncScenarios';
 
 const URL = process.env.HISAAB_PG_URL;
@@ -53,6 +54,59 @@ describe.skipIf(!URL)('sync engine × real Postgres (RLS + RPCs)', () => {
   });
 
   defineSyncScenarios(() => backend);
+  defineInviteScenarios(() => backend);
+
+  it('invites and group links expire; a group link lasts 7 days, one person’s invite 14', async () => {
+    const { a, groupId, id } = await tripOf(backend, ['Kabir', 'Ishaan']);
+    const days = (iso: string) => Math.round((Date.parse(iso) - Date.now()) / 86_400_000);
+    const link = await a.transport.createGroupInvite(groupId);
+    const invite = await a.transport.createInvite(groupId, id('Kabir'));
+    expect([days(link.expires_at), days(invite.expires_at)]).toEqual([7, 14]);
+    await pool.query("update public.invites set expires_at = now() - interval '1 minute' where group_id = $1", [groupId]);
+    const late = await friend(backend);
+    for (const token of [link.token, invite.token]) await expect(late.transport.previewInvite(token)).rejects.toThrow(/invite_expired/);
+    await expect(late.transport.claimGroupInvite(link.token, id('Kabir'))).rejects.toThrow(/invite_expired/);
+    await expect(late.transport.claimInvite(invite.token)).rejects.toThrow(/invite_expired/);
+    expect(await a.transport.groupInviteStatus(groupId)).toEqual({ expires_at: null });
+  });
+
+  it('one account joining as two names at the same moment gets exactly one of them', async () => {
+    const { a, groupId, id } = await tripOf(backend, ['Kabir', 'Ishaan']);
+    const { token } = await a.transport.createGroupInvite(groupId);
+    for (const d of [await friend(backend), device(backend, await backend.newUser())]) {
+      const tries = await Promise.allSettled(['Kabir', 'Ishaan'].map((n) => d.transport.claimGroupInvite(token, id(n))));
+      expect(tries.filter((t) => t.status === 'fulfilled').length).toBeLessThanOrEqual(1);
+      const { rows } = await pool.query('select id from public.people where user_id = $1 and deleted_at is null', [d.uid]);
+      expect(rows.length).toBeLessThanOrEqual(1);
+    }
+    await a.sync();
+    expect(listGroupMembers(a.db, groupId).map((m) => m.displayName).sort()).toEqual(expect.arrayContaining(['Kabir', 'Ishaan']));
+  });
+
+  it('the state left on the server on Dec 30: the invite reads as used by someone who is not that person any more', async () => {
+    const { a, groupId, id } = await tripOf(backend, ['Kabir', 'Ishaan']);
+    const ishaan = await friend(backend);
+    await ishaan.transport.claimInvite((await a.transport.createInvite(groupId, id('Ishaan'))).token);
+    const { token } = await a.transport.createInvite(groupId, id('Kabir'));
+    await pool.query('update public.invites set used_at = now(), used_by = $1 where person_id = $2', [ishaan.uid, id('Kabir')]);
+    await expect(ishaan.transport.claimInvite(token)).rejects.toThrow(/invite_used/);
+    expect((await ishaan.transport.previewInvite(token)).you!.name).toBe('Ishaan');
+    await expect((await friend(backend)).transport.previewInvite(token)).rejects.toThrow(/invite_used/);
+    // A new invite, or the group link, still lets Kabir in.
+    expect((await (await friend(backend)).transport.claimInvite((await a.transport.createInvite(groupId, id('Kabir'))).token)).person_id).toBe(id('Kabir'));
+  });
+
+  it('clients can’t call the internals behind invites, or read tokens', async () => {
+    const { a, groupId, id } = await tripOf(backend, ['Kabir']);
+    for (const q of [
+      `select public.link_person('${a.uid}', '${groupId}', '${id('Kabir')}')`,
+      `select public.account_in_group('${a.uid}', '${groupId}')`,
+      `select public.are_two_people('${a.me()}', '${id('Kabir')}')`,
+      'select public.group_link_problem(null)',
+      'select * from public.invites',
+    ])
+      await expect(asUser(a.uid, q, [])).rejects.toThrow(/permission denied/);
+  });
 
   it('RLS refuses a push into a group the user does not belong to', async () => {
     const a = device(backend, await backend.newUser());

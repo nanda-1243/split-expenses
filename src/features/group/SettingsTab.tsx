@@ -22,7 +22,8 @@ import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
 import { confirmAction, SmallButton, type GroupCtx } from './shared';
 import { GroupCurrencyRow } from './GroupCurrencyRow';
-import { inviteMessage } from '../sync/inviteText';
+import { GroupLinkCard } from './GroupLinkCard';
+import { inviterName, personInviteMessage } from '../sync/inviteText';
 import { useAuth } from '../../sync/auth';
 import { getTransport } from '../../sync/index';
 
@@ -45,9 +46,11 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
   const canInvite = auth.configured && !!auth.user && !auth.blocked;
   const [inviting, setInviting] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const fromName = inviterName(people.get(me)?.displayName);
+  const someoneLeft = ctx.members.some((m) => m.id !== me && !m.userId);
 
   // Invite a placeholder member (added by name) to claim their spot with their own account.
-  const invite = async (personId: string) => {
+  const invite = async (personId: string, toName: string) => {
     if (!canInvite) {
       router.push('/account');
       return;
@@ -61,8 +64,7 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
     setInviting(personId);
     try {
       const { token } = await transport.createInvite(group.id, personId);
-      const fromName = people.get(me)?.displayName ?? 'A friend';
-      await Share.share({ message: inviteMessage(fromName === 'You' ? 'A friend' : fromName, group.name, token) });
+      await Share.share({ message: personInviteMessage(fromName, toName, group.name, token) });
     } catch (e) {
       setInviteError(`Couldn’t create an invite: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -131,6 +133,7 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
       {!isDirect && (
         <>
           <SectionHeader title={`Members · ${ctx.members.length}`} />
+          {auth.configured ? <GroupLinkCard groupId={group.id} groupName={group.name} fromName={fromName} canInvite={canInvite} someoneLeft={someoneLeft} /> : null}
           <Card style={{ paddingVertical: 0 }}>
             {ctx.members.map((m) => (
               <Row
@@ -146,7 +149,7 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
                       <SmallButton
                         title={inviting === m.id ? 'Inviting…' : 'Invite'}
                         accessibilityLabel={`Invite ${m.displayName} to join`}
-                        onPress={() => void invite(m.id)}
+                        onPress={() => void invite(m.id, m.displayName)}
                       />
                     ) : null}
                     <SmallButton title="Edit" accessibilityLabel={`Edit ${m.displayName}`} onPress={() => router.push(`/person/${m.id}`)} />
@@ -168,9 +171,11 @@ export function SettingsTab({ ctx }: { ctx: GroupCtx }) {
               {inviteError}
             </T>
           ) : null}
-          {auth.configured && !canInvite && ctx.members.some((m) => m.id !== me && !m.userId) ? (
+          {auth.configured && someoneLeft ? (
             <T variant="small" muted style={{ marginTop: space.sm }}>
-              Sign in (Settings → Account & sync) to invite people, so they see this group on their own phone.
+              {canInvite
+                ? 'Invite next to a name makes a message for that person only.'
+                : 'Sign in (Settings → Account & sync) to invite people, so they see this group on their own phone.'}
             </T>
           ) : null}
           <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>

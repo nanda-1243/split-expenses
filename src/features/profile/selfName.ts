@@ -13,6 +13,9 @@ import { DEFAULT_SELF_NAME } from '../onboarding/gate';
 const PRONOUNS = new Set(['', 'you', 'me', 'myself', 'self', 'i']);
 const key = (s: string) => normalizeName(s).toLowerCase();
 
+/** Whether a name says who somebody is, unlike "You" on a phone that was set up without one. */
+export const isRealName = (name: string | null | undefined) => !PRONOUNS.has(key(name ?? ''));
+
 /** 'keep': nothing to do. 'take': no name of your own yet, use the offered one. 'ask': two real names. */
 export function compareSelfName(mine: string, offered: string | null | undefined): 'keep' | 'take' | 'ask' {
   const theirs = key(offered ?? '');

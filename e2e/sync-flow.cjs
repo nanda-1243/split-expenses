@@ -1,5 +1,5 @@
 // Two phones, one shared group, through the real UI and a real Postgres (migrations + RLS):
-//   sign in -> upload -> invite -> friend pastes the invite -> both see the same balances -> delete account.
+//   sign in -> upload -> invite -> friend pastes the invite -> both see the same balances -> group link -> delete account.
 // Usage:
 //   bash scripts/pg-sync-db.sh
 //   EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54399 EXPO_PUBLIC_SUPABASE_ANON_KEY=test npx expo start --web --port 8083
@@ -84,7 +84,7 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await a.getByLabel('Invite Ravi to join').click();
   await a.waitForFunction(() => window.__shared.length > 0, null, { timeout: 30000 });
   const invite = await a.evaluate(() => window.__shared[0]);
-  if (!/hisaab:\/\/join\?t=.+Join with an invite/s.test(invite)) throw new Error('bad invite text: ' + invite);
+  if (!/only for Ravi.+hisaab:\/\/join\?t=.+Join with an invite/s.test(invite)) throw new Error('bad invite text: ' + invite);
 
   step('phone 2: a new user already has their own data, then pastes the whole message to join');
   const b = await phone();
@@ -99,7 +99,10 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await tap(b, 'Continue');
   await tap(b, 'Sign in to join');
   await signIn(b, 'ravi@example.com');
-  await b.locator('role=button[name="Join group"] >> visible=true').first().click();
+  await seen(b, 'This invite is for Ravi');
+  await seen(b, 'Your name here is Ravi K');
+  await b.screenshot({ path: `${OUT}/s2a-whose-invite.png` });
+  await b.locator('role=button[name="I’m Ravi, join"] >> visible=true').first().click();
 
   step('phone 2: Ravi K was added as "Ravi", so the app asks which name to use; the choice reaches phone 1');
   await seen(b, 'Which name should friends see?');
@@ -125,6 +128,39 @@ const tap = (page, text) => page.locator(`text="${text}" >> visible=true`).first
   await seen(a, 'Scooter');
   await seen(a, '₹4,000.00');
   await seen(a, '"Ravi K → You"');
+
+  step('phone 1 adds Zoya and shares the group link; phone 2 is told it has already joined; phone 3 picks Zoya');
+  await a.locator('role=tab[name=/^Settings/] >> visible=true').first().click();
+  await a.getByLabel('New member name').fill('Zoya');
+  await tap(a, 'Add');
+  await a.waitForTimeout(4000); // 2 s debounce + push
+  await a.evaluate(() => { window.__shared = []; });
+  await tap(a, 'Share group link');
+  await a.waitForFunction(() => window.__shared.length > 0, null, { timeout: 30000 });
+  const groupLink = await a.evaluate(() => window.__shared[0]);
+  await seen(a, 'A group link is on until');
+  await a.screenshot({ path: `${OUT}/s3a-group-link.png` });
+  const c = await phone();
+  await c.getByLabel('Your name').fill('Zoya');
+  await tap(c, 'Continue');
+  await tap(c, 'Join with an invite');
+  await c.getByLabel('Invite message or link').fill(groupLink);
+  await tap(c, 'Continue');
+  await tap(c, 'Sign in to join');
+  await signIn(c, 'zoya@example.com');
+  await seen(c, 'Which one is you?');
+  await c.getByRole('radio', { name: 'Zoya' }).click();
+  await c.screenshot({ path: `${OUT}/s3b-pick-your-name.png` });
+  await tap(c, 'Join as Zoya');
+  await seen(c, 'Villa stay');
+  await b.goto(`${BASE}/join`);
+  await b.getByLabel('Invite message or link').fill(groupLink);
+  await tap(b, 'Continue');
+  await seen(b, 'You’re already in this group');
+  await tap(b, 'Open the group');
+  await seen(b, '₹4,000.00');
+  await tap(a, 'Switch off the group link');
+  await seen(a, 'One link for everyone', { state: 'detached' });
 
   step('phone 1 deletes the account: phone keeps its copy, the server forgets, Ravi keeps the bills');
   await a.goto(`${BASE}/account`);

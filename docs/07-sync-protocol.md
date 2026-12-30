@@ -41,14 +41,20 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 - **`sync_register(self)`** runs on every sign-in:
   - If the account already has a canonical person (for example, signing in on a second phone), the client remaps its local self id to that person everywhere.
   - Otherwise the device's self person becomes canonical.
-- **Invites:**
-  - A group member shares `hisaab://join?t=<token>` for a placeholder person ("Asha", added by name).
-  - When Asha opens the link and signs in, `claim_invite` links the placeholder to her account.
+- **Invites:** two kinds, both `hisaab://join?t=<token>`. The app asks the server which one it is.
+  - **One person's invite** (`create_invite`): for a placeholder person ("Asha", added by name). The message names her, and the join screen says "This invite is for Asha" before anything happens.
+  - **The group's link** (`create_group_invite`): one message for the group chat. Each friend opens it and picks their own name from the members who haven't joined (`claim_group_invite`).
+  - `preview_invite` gives the join screen the group, the sender and the names. It changes nothing and returns no amounts, phone numbers, emails or UPI IDs.
+  - When Asha joins, the claim links the placeholder to her account.
   - If she already had a canonical person, it is **merged into the placeholder**: every reference is repointed, a duplicate membership in the same group is soft-deleted, and a `person_aliases` row is written.
   - The placeholder's name (the friend's spelling) wins the merge. If you already had a different name, the join screen asks which one everyone should see (`src/features/profile/selfName.ts`) and syncs it as a normal profile edit. The CSV import asks the same.
   - Every client applies the alias on its next pull, so balances on all phones converge on one identity.
-- **Token storage:** only `sha256(token)` is stored. Tokens are single-use and expire after 14 days. `claim_invite` is `SECURITY DEFINER` with its search path pinned and validates everything itself.
-- **Identity can't be forged:** `people.user_id` is set only by `sync_register` and `claim_invite`, and a trigger rejects any client write that sets or changes it, or changes `owner_user_id` on any table. Pushes also resolve person ids through `person_aliases`, so a phone that hasn't pulled a merge yet can't bring the old identity back.
+- **Two people are never merged by a link.** A claim is refused, for both kinds, when the account is already a member of that group, or when the two were side by side anywhere else: both in another group, on one bill, or in a settle-up with each other (`are_two_people`). Without this rule a member who opened a friend's invite was merged into that friend and both shares were added up.
+- **Limits of the group's link:** it works for 7 days, only for names nobody has joined as, and once per name. If two friends pick the same name, the second is told and picks again. Any member can switch it off (group → *Settings* → *Switch off the group link*), and it stops when the person who shared it leaves the group. Whoever has it can see the members' names, so it belongs in the group's own chat.
+- **Somebody isn't on the list:** the sender adds the name under *Members*; the same link then offers it. The link can't add people, so a leaked one can't grow the group.
+- **Older builds:** builds up to 30 call `claim_invite` without a preview. Their invites keep working, and the rule above protects them too. They can't use a group link; the server's error names start with `invite_invalid`, so those builds say the link isn't valid, and the message tells people to update.
+- **Token storage:** only `sha256(token)` is stored. One person's invite is single-use and expires after 14 days. The invite functions are `SECURITY DEFINER` with their search path pinned and validate everything themselves. The helpers behind them (`link_person` and others) can't be called by clients.
+- **Identity can't be forged:** `people.user_id` is set only by `sync_register` and the two claim functions, and a trigger rejects any client write that sets or changes it, or changes `owner_user_id` on any table. Pushes also resolve person ids through `person_aliases`, so a phone that hasn't pulled a merge yet can't bring the old identity back.
 
 ## Triggers
 - **When the engine runs:** on app foreground, 2 s after any local write (debounced), every 60 s while in the foreground, on "Sync now", and right after sign-in or an invite claim.
@@ -83,7 +89,7 @@ Joining from an invite, or signing in on a second phone, replaces the local self
 - `e2e/sync-flow.cjs` drives two phones through the real UI against real Postgres: sign-in, invite by paste, balances after joining, a bill each way, account deletion.
 - `test/sync-engine.test.ts` runs two SQLite clients against an in-memory `FakeTransport` with the same LWW, alias and seq semantics.
 - `test/sync-pg.test.ts` runs two or three SQLite clients against **real Postgres with the real migrations and RLS**, through `PgTransport`. That transport impersonates users with `set local role authenticated` plus `request.jwt.claim.sub`. Scenarios covered:
-  - invite and claim;
+  - invite and claim, group links, wrong and repeated picks (`test/support/inviteScenarios.ts`);
   - concurrent offline edits;
   - offline delete;
   - second-device merge;

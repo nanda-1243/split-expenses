@@ -54,7 +54,7 @@ The app is complete without an account. To add backup, use on several phones, an
 1. Create a free Supabase project, paste [`supabase/setup.sql`](supabase/setup.sql) into its SQL Editor and run it.
 2. Connect an email sender (Gmail with an app password), and put `{{ .Token }}` in **both** the *Confirm signup* and *Magic Link* email templates.
 3. Add the project URL and the public anon/publishable key as GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (or in `.env.local` for local work). Never the `service_role` or secret key.
-4. Build again. *You & settings → Account & sync* now offers sign-in. The person who has the group taps **Invite** next to each member; friends open the link or paste the message under *Groups → Join with an invite*.
+4. Build again. *You & settings → Account & sync* now offers sign-in. The person who has the group taps **Share group link** and sends one message to everybody; friends open the link or paste the message under *Groups → Join with an invite*, and pick their own name. **Invite** next to a member makes a message for that person only.
 
 People can [delete their account](docs/delete-account.md) in the app. Bills in shared groups stay for the other members.
 

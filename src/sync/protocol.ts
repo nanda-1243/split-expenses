@@ -96,22 +96,49 @@ export interface PullResult {
 }
 
 // ---------------------------------------------------------------------------
-// Invites. create_invite(group_id uuid, person_id uuid) -> { token, expires_at }
-//   Caller must be a member of the group; person must be an unclaimed placeholder member of it.
-//   Only sha256(token) is stored. Tokens expire after 14 days and are single-use.
-// claim_invite(token text) -> ClaimResult
-//   Links the placeholder to auth.uid(). If the caller already had a canonical person, it is
-//   merged INTO the placeholder (references repointed, a person_aliases row written).
+// Invites (supabase/migrations/*_sync.sql and *_group_invites.sql). Only sha256(token) is stored.
+//   create_invite(group_id uuid, person_id uuid) -> InviteResult
+//     For ONE unclaimed placeholder member. Single-use, 14 days. Caller must be in the group.
+//   create_group_invite(group_id uuid) -> InviteResult
+//     One link for the whole group: every friend picks their own name. 7 days, or until revoked.
+//   preview_invite(token text) -> InvitePreview
+//     Whose invite it is. Changes nothing; the join screen shows it before anyone joins.
+//   claim_invite(token text) / claim_group_invite(token text, person_id uuid) -> ClaimResult
+//     Links the placeholder to auth.uid(). If the caller already had a canonical person, it is
+//     merged INTO the placeholder (references repointed, a person_aliases row written), but never
+//     when the two were side by side in a group or on a bill: then they are two people.
+//   group_invite_status(group_id uuid) -> GroupInviteStatus, revoke_group_invites(group_id uuid)
 // ---------------------------------------------------------------------------
 export interface InviteResult {
   token: string;
   expires_at: string;
+}
+export interface InviteMember {
+  id: string;
+  name: string;
+  /** 'joined': somebody already is this member. 'not_you': shares another group or bill with the caller. */
+  status: 'free' | 'joined' | 'not_you';
+}
+export interface InvitePreview {
+  kind: 'person' | 'group';
+  group_id: string;
+  group_name: string;
+  from_name: string | null;
+  expires_at: string;
+  /** Set when the caller is already in this group: there is nothing to join. */
+  you: { id: string; name: string } | null;
+  /** The invited person ('person'), or every member of the group ('group'). */
+  members: InviteMember[];
 }
 export interface ClaimResult {
   group_id: string;
   person_id: string;
   /** The caller's previous canonical person id, when a merge happened. */
   merged_from: string | null;
+}
+export interface GroupInviteStatus {
+  /** When the group's link stops working, or null when none is on. */
+  expires_at: string | null;
 }
 
 /** Deep link carried by invite shares. The web URL form is for future hosting. */
@@ -123,7 +150,12 @@ export interface SyncTransport {
   push(changes: PushChanges): Promise<PushResult>;
   pull(cursor: number, maxRows: number): Promise<PullResult>;
   createInvite(groupId: string, personId: string): Promise<InviteResult>;
+  createGroupInvite(groupId: string): Promise<InviteResult>;
+  previewInvite(token: string): Promise<InvitePreview>;
   claimInvite(token: string): Promise<ClaimResult>;
+  claimGroupInvite(token: string, personId: string): Promise<ClaimResult>;
+  groupInviteStatus(groupId: string): Promise<GroupInviteStatus>;
+  revokeGroupInvites(groupId: string): Promise<{ revoked: number }>;
 }
 
 /** Optional engine hooks (receipt uploads run after a successful push). */

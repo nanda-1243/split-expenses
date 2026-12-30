@@ -177,8 +177,8 @@ export default function Tutorial() {
             <Numbered
               items={[
                 ['Sign in', 'Settings → Account & sync. You get a code by email, no password.'],
-                ['Invite each friend', 'Group → Settings → Invite, next to their name.'],
-                ['They join', 'They tap the link, or paste the message under Groups → Join with an invite.'],
+                ['Send one link', 'Group → Settings → Share group link. Put it in your group chat. For one friend only, tap Invite next to their name.'],
+                ['They join', 'They tap the link, or paste the message under Groups → Join with an invite, and pick their own name.'],
               ]}
             />
             <SectionHeader title="Then you’ll hear about changes" />

@@ -76,8 +76,8 @@ For local development, put the same two lines in `.env.local` (git-ignored).
 Use two phones, or one phone and an emulator, with two email addresses. Use a throwaway group.
 
 - [ ] Phone 1: *Settings → Account & sync* → sign in with the code → **Synced just now**.
-- [ ] Phone 1: group → *Settings* tab → **Invite** next to a member → send it to phone 2.
-- [ ] Phone 2: tap the link, or *Groups → Join with an invite* and paste the whole message → sign in → **Join group**. The group and the right balance appear.
+- [ ] Phone 1: group → *Settings* tab → **Share group link** (or **Invite** next to one member) → send it to phone 2.
+- [ ] Phone 2: tap the link, or *Groups → Join with an invite* and paste the whole message → sign in → pick your name → **Join as …**. The group and the right balance appear.
 - [ ] Add an expense on each phone. Each shows up on the other within about a minute, or straight away with *Sync now*.
 - [ ] Attach a receipt photo on one phone and open it on the other.
 - [ ] Phone 2: *Account & sync → Delete account…*. Phone 1 still has the bills; **Authentication → Users** in Supabase no longer lists that email.
@@ -95,7 +95,7 @@ Follow [12-push-setup.md](12-push-setup.md). A new project already has its step 
 ## For the group
 
 - **Only one person uploads the group.** Friends join from an invite; if they create the group or import the CSV themselves, there will be two copies.
-- **Invite each member from their own row**, so they take over the right name and balance. An invite works once and expires after 14 days.
+- **Send the group link to the group's chat.** Each friend picks their own name, and so takes over the right balance. It works for 7 days, and any member can switch it off. For one friend, use **Invite** next to their name: that message is only for them, works once and expires after 14 days.
 - **Say this before friends sign in:** the owner of the Supabase project can see everything that is synced, including personal expenses and income. Other members see only the groups they share.
 
 ## Good to know

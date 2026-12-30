@@ -3,7 +3,7 @@
  * parameter names in supabase/migrations/*_sync.sql.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ClaimResult, InviteResult, PullResult, PushChanges, PushResult, RegisterResult, Row, SyncTransport } from './protocol';
+import type { ClaimResult, GroupInviteStatus, InvitePreview, InviteResult, PullResult, PushChanges, PushResult, RegisterResult, Row, SyncTransport } from './protocol';
 
 export class SyncRpcError extends Error {
   constructor(
@@ -28,6 +28,11 @@ export function createSupabaseTransport(client: SupabaseClient): SyncTransport {
     push: (changes: PushChanges) => call<PushResult>('sync_push', { changes }),
     pull: (cursor: number, maxRows: number) => call<PullResult>('sync_pull', { cursor, max_rows: maxRows }),
     createInvite: (groupId: string, personId: string) => call<InviteResult>('create_invite', { group_id: groupId, person_id: personId }),
+    createGroupInvite: (groupId: string) => call<InviteResult>('create_group_invite', { group_id: groupId }),
+    previewInvite: (token: string) => call<InvitePreview>('preview_invite', { token }),
     claimInvite: (token: string) => call<ClaimResult>('claim_invite', { token }),
+    claimGroupInvite: (token: string, personId: string) => call<ClaimResult>('claim_group_invite', { token, person_id: personId }),
+    groupInviteStatus: (groupId: string) => call<GroupInviteStatus>('group_invite_status', { group_id: groupId }),
+    revokeGroupInvites: (groupId: string) => call<{ revoked: number }>('revoke_group_invites', { group_id: groupId }),
   };
 }

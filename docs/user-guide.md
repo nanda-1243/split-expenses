@@ -162,13 +162,15 @@ Friends can see the same bills and balances on their own phones, and add bills t
 **You, once:**
 
 1. **Settings → Account & sync.** Enter your email, then the code you receive. There's no password.
-2. Open the group → **Settings** → **Invite** next to a friend's name, and send the message.
-3. Do this for each friend, from **their own** row, so they get the right balance.
+2. Open the group → **Settings** → **Share group link**, and send the message to your group chat. The one link works for everybody.
+
+To invite one friend only, tap **Invite** next to their name instead. The message says whose it is; send it to that friend and nobody else.
 
 **Your friend:**
 
 1. Installs Hisaab and taps the link in the message. If the link doesn't open: **Groups → Join with an invite**, and paste the whole message.
-2. Signs in with their own email, then taps **Join group**.
+2. Signs in with their own email.
+3. With the group link: picks **their own name**, then taps **Join as …**. With a personal invite: checks that the name on the screen is theirs, then taps **I'm …, join**.
 
 <p>
 <img src="guide/14-sign-in.webp" width="240" alt="Sign in with email">
@@ -179,7 +181,10 @@ Friends can see the same bills and balances on their own phones, and add bills t
 
 > **Only one person creates the group.** If a friend makes their own copy or imports the same file, there will be two groups.
 
-An invite works once and expires after 14 days. Send a new one if needed.
+- **The group link** works for 7 days. Whoever has it can see the names in the group and join as one that's still free, so keep it in your group chat. Switch it off any time under group → **Settings**.
+- **A personal invite** works once and expires after 14 days.
+- **Not on the list?** Add the friend's name under **Members**. The same link then shows it.
+- **Opened someone else's invite?** If you're already in the group, Hisaab tells you and changes nothing.
 
 **Notifications.** When someone adds, changes or deletes something, the others get a message such as *Asha added “Dinner” · ₹1,500. Your share ₹500.* Turn kinds on and off, and set quiet hours, under **Settings → Notifications**. By default nothing is shown from 10 pm to 8 am; it waits until morning.
 
@@ -241,7 +246,8 @@ More: [privacy policy](privacy-policy.md) · [chat rules](chat-rules.md)
 
 | Problem | What to do |
 |---|---|
-| **A friend can't see the group** | They must join from *your* invite. Being on the testers list only lets them install the app. |
+| **A friend can't see the group** | They must join from *your* group link or invite. Being on the testers list only lets them install the app. |
+| **"This invite link isn't valid"** | Update Hisaab: versions from before the group link can't open one. If the app is up to date, ask for a new link. |
 | **Two copies of the group** | Someone created or imported it a second time. In the copy nobody joined, tap **Settle** on each payment (this changes only that copy), then group → Settings → **Delete group**. |
 | **A change hasn't arrived** | Open the app and wait a minute, or tap Settings → Account & sync → **Sync now**. Both phones need internet. |
 | **No sign-in code** | Check spam and wait a minute. Then tap *Send a new code*. |

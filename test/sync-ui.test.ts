@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { logActivity } from '../src/db/repo/common';
 import { getExpense, saveExpense } from '../src/db/repo/expenses';
 import { isConflictRelevant, latestConflictAt } from '../src/features/sync/conflicts';
-import { claimErrorText, inviteLink, inviteMessage, parseInvite } from '../src/features/sync/inviteText';
+import { claimErrorText, groupInviteMessage, inviteLink, inviterName, parseInvite, personInviteMessage } from '../src/features/sync/inviteText';
 import { accountSubtitle, relativeTime, syncStatusLine } from '../src/features/sync/statusText';
 import { markReceiptUploaded, pendingReceipts } from '../src/features/receipts/repo';
 import type { SyncStatus } from '../src/sync/protocol';
@@ -42,23 +42,47 @@ describe('sync status wording', () => {
 });
 
 describe('invites', () => {
+  const token = 'Ab3_-'.repeat(8) + 'xyz';
+
   it('finds the token in anything a friend might paste', () => {
-    const token = 'Ab3_-'.repeat(8) + 'xyz';
-    expect(parseInvite(inviteMessage('Asha', 'Goa & back?t=no thanks', token).replace('?t=no', ''))).toBe(token);
+    const tricky = 'Goa & back?t=no thanks'; // a group can be called anything
+    expect(parseInvite(personInviteMessage('Asha', 'Ravi', tricky, token))).toBe(token);
+    expect(parseInvite(groupInviteMessage('Asha', tricky, token, '2027-01-06T10:00:00Z'))).toBe(token);
     expect(parseInvite(`  ${inviteLink(token)}\n`)).toBe(token);
     expect(parseInvite(token)).toBe(token);
     expect(parseInvite(inviteLink('ab+/='))).toBe('ab+/=');
     expect(parseInvite('hello')).toBeNull();
     expect(parseInvite('')).toBeNull();
     expect(parseInvite('hisaab://join?t=%E0%A4%A')).toBeNull();
+    // Messages sent by builds up to 30 are still out there.
+    expect(parseInvite(`Asha added you to “Goa Trip” on Hisaab. Join to see and settle your balance:\n\n${inviteLink(token)}\n\nLink not opening? Copy this whole message…`)).toBe(token);
   });
 
-  it('builds an encoded deep link and message', () => {
+  it('one person’s invite names them, in words that hold up in the wrong chat', () => {
     expect(inviteLink('ab+/=')).toBe('hisaab://join?t=ab%2B%2F%3D');
-    const msg = inviteMessage('Asha', 'Goa Trip', 'tok');
-    expect(msg).toContain('Asha added you to “Goa Trip” on Hisaab');
-    expect(msg).toContain('hisaab://join?t=tok');
-    expect(msg).toContain('Join with an invite');
+    expect(personInviteMessage('Asha', 'Kabir', 'Goa Trip', 'tok')).toBe(
+      [
+        'Hi Kabir! Asha invited you to “Goa Trip” on Hisaab, to see and settle your balance.',
+        'This invite is only for Kabir and works once. If you’re not Kabir, please don’t use it.',
+        'hisaab://join?t=tok',
+        'Link not opening? Copy this whole message, then in Hisaab open Groups → Join with an invite and paste it.',
+      ].join('\n\n'),
+    );
+  });
+
+  it('the group’s link says it is for everyone, and until when', () => {
+    expect(groupInviteMessage('Asha', 'Goa Trip', 'tok', '2027-01-06T10:00:00Z')).toBe(
+      [
+        'Asha shared “Goa Trip” on Hisaab with everyone in the group, to see and settle your balance.',
+        'This link is for the whole group. Open it, sign in and pick your own name. It works until 6 Jan.',
+        'hisaab://join?t=tok',
+        'Link not opening? Copy this whole message, then in Hisaab open Groups → Join with an invite and paste it. If Hisaab says the link isn’t valid, update the app and try again.',
+      ].join('\n\n'),
+    );
+  });
+
+  it('a phone set up without a name invites as "a friend", never as "You"', () => {
+    expect([inviterName('Asha Rao'), inviterName('You'), inviterName(' me '), inviterName(null), inviterName('You', 'your friend')]).toEqual(['Asha Rao', 'A friend', 'A friend', 'A friend', 'your friend']);
   });
 
   it('explains claim failures', () => {
@@ -67,6 +91,20 @@ describe('invites', () => {
     expect(claimErrorText('invalid token')).toMatch(/isn’t valid/);
     expect(claimErrorText(new TypeError('Network request failed'))).toMatch(/connection/);
     expect(claimErrorText(42)).toMatch(/try again/);
+    // The server's own names, as the transport reports them.
+    const said = (code: string) => claimErrorText(new Error(`claim_group_invite: ${code}`));
+    expect(said('invite_invalid_already_member')).toMatch(/already in this group.*Nothing was changed/);
+    expect(said('invite_invalid_someone_else')).toMatch(/someone else.*Nothing was changed/);
+    expect(said('invite_taken')).toMatch(/already joined with this name/);
+    expect(said('invite_name_gone')).toMatch(/isn’t in the group any more/);
+    expect(said('invite_revoked')).toMatch(/switched off/);
+    expect(said('invite_used')).toMatch(/already used/);
+  });
+
+  it('builds up to 30 explain the new refusals as "isn’t valid", not as "try again"', () => {
+    // Their claimErrorText looks for these words in this order; frozen here because those phones are out there.
+    const old = (msg: string) => (/expired/.test(msg) ? 'expired' : /used|claimed/.test(msg) ? 'used' : /invalid|not found|no invite/.test(msg) ? 'not valid' : 'try again');
+    for (const code of ['invite_invalid_already_member', 'invite_invalid_someone_else', 'invite_invalid_group_link']) expect(old(`claim_invite: ${code}`)).toBe('not valid');
   });
 });
 

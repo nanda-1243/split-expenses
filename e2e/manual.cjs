@@ -79,7 +79,7 @@ mkdirSync(OUT, { recursive: true });
     await b.tap('Continue');
     await b.tap('Sign in to join');
     await s.signIn(b, 'friend@example.com');
-    await b.button('Join group');
+    await b.button(`I’m ${trip.FRIEND}, join`);
     await b.see('"Expenses & payments"');
     await shot('17-joined', b);
     await b.tab('Chat');
