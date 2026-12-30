@@ -75,22 +75,41 @@ Without the signing secrets, builds are debug-signed and nothing is uploaded to 
 
 ## 5. The CI pipeline, step by step
 
-1. **Version code:** `APP_VERSION_CODE = 100 + run number`.
-2. **Checks:** `npm ci` → `npm run verify`, which runs typecheck, lint and about 480 tests. A failure stops everything.
+Three jobs run side by side, each on its own machine: **checks**, **build (standard)** and **build (play)**. When all three have succeeded, **publish** makes the release. If one fails, nothing is published.
+
+**checks:** `npm ci` → `npm run verify`, which runs typecheck, lint and about 480 tests.
+
+**build (standard)** and **build (play)** take the same steps:
+
+1. **Version code:** `APP_VERSION_CODE = 100 + run number`, the same in every job of the run.
+2. **Settings:** the sync keys and the Firebase file are checked. A secret key stops the build here.
 3. **Upload key:** decoded into the runner's temp directory if the secret exists. Never printed or uploaded.
-4. **Standard APK:**
-   1. Module excluded → `expo prebuild --clean` → `assembleRelease`.
-   2. `aapt2` checks the manifest for blocked permissions (the build fails if one is found).
-   3. `aapt2 dump permissions` writes `permissions-standard.txt`.
-5. **Play build:** module included → prebuild → `assembleRelease bundleRelease` in one Gradle run, producing the AAB plus the auto-capture APK. Writes `permissions-play.txt`.
-6. **Emulator smoke test** (Android 14, x86_64, KVM). `scripts/ci-smoke-test.sh` installs each APK on a clean emulator, launches it, waits 30 s, and records whether the process is alive. Evidence per variant, attached to the release:
+4. **Build:** the capture modules are left out (*standard*) or put in (*play*) → `expo prebuild --clean` → Gradle. *standard* makes an APK (`assembleRelease`). *play* makes the AAB plus the auto-capture APK in one Gradle run (`assembleRelease bundleRelease`).
+5. **Permissions:** `aapt2 dump permissions` writes `permissions-<variant>.txt`. The standard APK's manifest is also checked for blocked permissions (the build fails if one is found).
+6. **Emulator smoke test** (Android 14, x86_64, KVM). `scripts/ci-smoke-test.sh` installs the APK on a clean emulator, launches it, waits 30 s, and records whether the process is alive. Evidence per APK, attached to the release:
    - `smoke-<variant>-errors.txt`: `FATAL`, `AndroidRuntime`, `Fatal signal` and `ReactNativeJS` lines. Read this first.
    - `smoke-<variant>-logcat.txt`: the full log.
    - `smoke-<variant>-exit-info.txt`: Android's record of how the process ended.
    - `smoke-<variant>-screen.png`: what was on screen after 30 s.
    - `smoke-<variant>-crash-files.txt`: reports the app's own crash logger wrote (see §7).
-7. **Play upload** (push to `main` only). Runs when the Play credentials and the upload key exist and the **auto-capture smoke test passed**. Uploads the AAB with `r0adkll/upload-google-play` to `PLAY_TRACK` with `PLAY_RELEASE_STATUS` and the notes in `distribution/whatsnew/whatsnew-en-US`. A Play API error doesn't stop step 8; it's reported in the release notes.
-8. **GitHub release** `apk-<run>`, marked as a pre-release. Includes both APKs, the AAB, the permission lists and the smoke evidence. The title gets "(smoke test FAILED, do not install)" if the standard APK didn't survive launch.
+
+**publish:**
+
+1. **Play upload** (push to `main` only). Runs when the Play credentials and the upload key exist and the **auto-capture smoke test passed**. Uploads the AAB with `r0adkll/upload-google-play` to `PLAY_TRACK` with `PLAY_RELEASE_STATUS` and the notes in `distribution/whatsnew/whatsnew-en-US`. A Play API error doesn't stop the next step; it's reported in the release notes.
+2. **GitHub release** `apk-<run>`, marked as a pre-release. Includes both APKs, the AAB, the permission lists and the smoke evidence. The title gets "(smoke test FAILED, do not install)" if the standard APK didn't survive launch.
+
+### What is kept between runs
+
+Two caches, both in GitHub's Actions cache, keep a build from repeating work whose inputs haven't changed:
+
+- **Compiler cache** (ccache): the C++ code of React Native's libraries, which is most of a build. It's stored per variant under a key made from `package-lock.json`. After a dependency upgrade, only the changed libraries are compiled again.
+- **Gradle's home** (`gradle/actions/setup-gradle`): downloaded libraries, and the build cache (`--build-cache`) with compiled Kotlin/Java and resources.
+
+The JavaScript bundle, the app config with the version code, and the signing are made anew in every run.
+
+- A run on `main` can only use caches written by runs on `main`, and GitHub deletes a cache nobody used for 7 days. Such a run compiles everything once more and takes longer (@@COLD@@ instead of @@WARM@@). Nothing else changes.
+- To build without the caches, raise `ccache-v1` in the workflow to `ccache-v2` and leave out `--build-cache` for that run.
+- Keep Gradle's **configuration cache off** in CI. It would store the signing passwords in the Actions cache.
 
 ## 6. Code shrinking (R8) is off
 
