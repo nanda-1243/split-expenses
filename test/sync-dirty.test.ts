@@ -14,7 +14,7 @@ import { createPerson, updatePerson } from '../src/db/repo/people';
 import { createRecurring, deleteRecurring, materializeDue, pauseRecurring, resumeRecurring, setRecurringMode } from '../src/db/repo/recurring';
 import { deleteRule, reorderRules, saveRule, setRuleEnabled } from '../src/db/repo/rules';
 import { deleteBudget, saveBudget } from '../src/db/repo/budgets';
-import { deleteSettlement, recordSettlement } from '../src/db/repo/settlements';
+import { deleteSettlement, recordSettlement, updateSettlement } from '../src/db/repo/settlements';
 import type { AppDB } from '../src/db/types';
 import { makeDb } from './helpers';
 
@@ -121,6 +121,8 @@ describe('every local write marks rows for sync', () => {
     expect(audit(db, 'restoreExpense', () => restoreExpense(db, e))).toBe(1);
     let s = '';
     expect(audit(db, 'recordSettlement', () => (s = recordSettlement(db, { groupId: g, fromPersonId: asha, toPersonId: me, amountMinor: 3100, currency: 'INR', method: 'cash' })))).toBe(1);
+    expect(audit(db, 'updateSettlement', () => updateSettlement(db, s, { amountMinor: 3000, settledOn: '2026-12-02' }))).toBe(1);
+    expect(audit(db, 'updateSettlement (nothing changed)', () => updateSettlement(db, s, { amountMinor: 3000, settledOn: '2026-12-02' }))).toBe(0);
     expect(audit(db, 'deleteSettlement', () => deleteSettlement(db, s))).toBe(1);
     let dep = '';
     audit(db, 'saveExpense (deposit entered as an expense)', () => {

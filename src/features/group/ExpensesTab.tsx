@@ -1,20 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { getDb } from '../../db/client';
-import { changeDepositBackToExpense } from '../../db/repo/deposits';
 import { getExpenseOrder, getSortChoice } from '../../db/repo/expenseOrder';
 import { listExpenses } from '../../db/repo/expenses';
 import { getGroup } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
-import { deleteSettlement, listSettlements } from '../../db/repo/settlements';
+import { listSettlements } from '../../db/repo/settlements';
 import { sortEntries } from '../../domain/expenseOrder';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { Button, Card, Chip, Empty, IconButton, Row, SectionHeader, T } from '../../ui/components';
 import { space, useTheme } from '../../ui/theme';
 import { groupEntries, type Entry } from './entries';
-import { confirmAction, type GroupCtx } from './shared';
+import type { GroupCtx } from './shared';
 import { SortMenu } from './SortMenu';
 import { Timeline } from './Timeline';
 
@@ -30,14 +28,8 @@ const GLANCE_DEBTS = 3;
 /** Lines drawn at once. All are loaded and sorted first, so "oldest first" starts at the oldest. */
 const MAX_LINES = 500;
 
-/** What a tap on a line does. */
-function open(e: Entry) {
-  if (e.kind === 'expense') router.push({ pathname: '/expense/new', params: { id: e.id } });
-  else if (e.kind === 'deposit' && e.sourceExpenseId) {
-    const source = e.sourceExpenseId;
-    confirmAction('Change back to an expense?', 'It will count as spending again. Who owes whom stays the same.', 'Change back', () => changeDepositBackToExpense(getDb().db, source));
-  } else confirmAction(e.kind === 'deposit' ? 'Delete this deposit?' : 'Delete this payment?', 'Balances will be recalculated.', 'Delete', () => deleteSettlement(getDb().db, e.id));
-}
+/** A tap opens the line to look at or change it. */
+const open = (e: Entry) => router.push({ pathname: e.kind === 'expense' ? '/expense/new' : '/payment', params: { id: e.id } });
 
 export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBalances: () => void }) {
   const t = useTheme();

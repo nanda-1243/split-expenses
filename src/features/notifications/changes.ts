@@ -10,6 +10,7 @@
  *   offline for days, a permission granted late) are skipped.
  * - In quiet hours nothing is raised and the watermark waits.
  */
+import { format, parseISO } from 'date-fns';
 import { and, asc, desc, eq, gt, isNotNull, ne } from 'drizzle-orm';
 import { getSelfPersonId, getSetting, setSetting } from '../../db/repo/common';
 import { getExpense } from '../../db/repo/expenses';
@@ -127,6 +128,14 @@ function describe(db: AppDB, me: string, { first, last, actor }: { first: Activi
     if (s && !s.deletedAt) {
       const name = (id: string) => (id === me ? 'you' : (db.select({ n: people.displayName }).from(people).where(eq(people.id, id)).get()?.n ?? 'someone'));
       const from = s.fromPersonId === me ? 'You' : name(s.fromPersonId);
+      const before = first.action === 'update' ? rowBefore(first) : null;
+      if (before) {
+        const what = `“${from} ${s.kind === 'deposit' ? `gave ${name(s.toPersonId)} a deposit` : `paid ${name(s.toPersonId)}`}”`;
+        const now = formatMoney(s.amountMinor, s.currency);
+        return typeof before.amountMinor === 'number' && before.amountMinor !== s.amountMinor
+          ? `${actor} changed ${what} from ${formatMoney(before.amountMinor, s.currency)} to ${now}`
+          : `${actor} changed ${what} · ${now}, on ${format(parseISO(s.settledOn), 'd MMM')}`;
+      }
       const text = `${from} paid ${name(s.toPersonId)} ${formatMoney(s.amountMinor, s.currency)}${s.kind === 'deposit' ? ' as a deposit' : ''}`;
       return s.fromPersonId === last.actorPersonId ? text : `${text}, noted by ${actor}`;
     }
@@ -135,13 +144,19 @@ function describe(db: AppDB, me: string, { first, last, actor }: { first: Activi
   return `${actor} ${lowerFirst(last.summary)}`;
 }
 
-function amountBefore(a: ActivityLog): number | null {
+/** The entry as it was before a logged change. */
+function rowBefore(a: ActivityLog): Record<string, unknown> | null {
   try {
-    const n = (JSON.parse(a.beforeJson ?? 'null') as { amountMinor?: unknown } | null)?.amountMinor;
-    return typeof n === 'number' ? n : null;
+    const row: unknown = JSON.parse(a.beforeJson ?? 'null');
+    return row && typeof row === 'object' ? (row as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+function amountBefore(a: ActivityLog): number | null {
+  const n = rowBefore(a)?.amountMinor;
+  return typeof n === 'number' ? n : null;
 }
 
 // The group currently on screen (set by the group page), so it doesn't notify about itself.

@@ -14,7 +14,7 @@ import { usePeopleColors } from '../../ui/peopleColors';
 import { font, space, useTheme } from '../../ui/theme';
 import type { Entry } from './entries';
 
-export type TimelineEntry = Omit<Entry, 'kind' | 'createdAt' | 'value' | 'sourceExpenseId'> & { onPress: () => void };
+export type TimelineEntry = Omit<Entry, 'kind' | 'createdAt' | 'value'> & { onPress: () => void };
 interface Props {
   entries: TimelineEntry[];
   /** The dates run in one direction. */
@@ -24,7 +24,10 @@ interface Props {
 const money = (minor: number, currency: string) => formatMoney(minor, currency).replace(/\.00$/, '').replace(/^-/, '−');
 /** Signed, without the currency sign when the column is narrow. */
 const signed = (minor: number, currency: string) => `${minor < 0 ? '−' : '+'}${money(Math.abs(minor), currency)}`;
-const label = (e: TimelineEntry) => `${e.title}, ${format(parseISO(e.date), 'd MMMM')}, ${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency)}, ${e.mineMinor ? `${e.mineWords} ${formatMoney(Math.abs(e.mineMinor), e.currency)}` : e.mineWords}${e.note ? `, ${e.note}` : ''}`;
+const label = (e: TimelineEntry) =>
+  [e.title, format(parseISO(e.date), 'd MMMM'), `${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency)}`, e.mineMinor ? `${e.mineWords} ${formatMoney(Math.abs(e.mineMinor), e.currency)}` : e.mineWords, e.note].filter(Boolean).join(', ');
+/** A payment moves money without a part that's mine: its whole amount stands where an expense has mine. */
+const isPayment = (e: TimelineEntry) => e.mineMinor === null;
 
 export function Timeline(props: Props) {
   const t = useTheme();
@@ -33,6 +36,12 @@ export function Timeline(props: Props) {
 
 function Mine({ e, variant = 'h3' }: { e: TimelineEntry; variant?: 'h2' | 'h3' }) {
   const t = useTheme();
+  if (isPayment(e))
+    return (
+      <T variant={variant} fit style={{ textAlign: 'right', ...font.money }}>
+        {money(e.amountMinor, e.currency)}
+      </T>
+    );
   if (!e.mineMinor)
     return (
       <T variant="small" muted style={{ textAlign: 'right' }}>
@@ -105,7 +114,8 @@ function Ledger({ entries, byDate = true }: Props) {
             {money(e.amountMinor, e.currency)}
           </T>
           <View style={{ width: 84, paddingLeft: 6 }}>
-            <Mine e={e} />
+            {/* The Bill column next to it has a payment's amount already. */}
+            {isPayment(e) ? null : <Mine e={e} />}
           </View>
         </Pressable>
       ))}
@@ -149,7 +159,8 @@ function Route({ entries, byDate = true }: Props) {
                 {e.title}
               </T>
               <T variant="small" muted>
-                {e.who} {money(Math.abs(e.amountMinor), e.currency)}
+                {e.who}
+                {isPayment(e) ? '' : ` ${money(Math.abs(e.amountMinor), e.currency)}`}
                 {e.note ? ` · ${e.note}` : ''}
               </T>
             </View>
@@ -190,7 +201,8 @@ function Faces({ entries, byDate = true }: Props) {
                 </T>
                 <T variant="small" muted>
                   {byDate ? '' : `${format(parseISO(e.date), e.date.startsWith(thisYear) ? 'd MMM' : 'd MMM yyyy')} · `}
-                  {e.who} {money(Math.abs(e.amountMinor), e.currency)}
+                  {e.who}
+                  {isPayment(e) ? '' : ` ${money(Math.abs(e.amountMinor), e.currency)}`}
                   {e.note ? ` · ${e.note}` : ''}
                 </T>
               </View>

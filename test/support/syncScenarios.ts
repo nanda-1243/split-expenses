@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { listCategories, createCategory } from '../../src/db/repo/categories';
 import { getSelfPersonId } from '../../src/db/repo/common';
 import { changeDepositBackToExpense, markExpenseAsDeposit } from '../../src/db/repo/deposits';
-import { listSettlements } from '../../src/db/repo/settlements';
+import { deleteSettlement, listSettlements, recordSettlement, updateSettlement } from '../../src/db/repo/settlements';
 import { groupSummary } from '../../src/db/queries/groupReports';
 import { deleteExpense, getExpense, restoreExpense, saveExpense, type ExpenseDraft } from '../../src/db/repo/expenses';
 import { createGroup, getGroup, listGroupMembers, listGroups } from '../../src/db/repo/groups';
@@ -226,6 +226,32 @@ export function defineSyncScenarios(getBackend: () => Backend) {
     // B's own old person is gone (soft-deleted) and nothing references it.
     const old = b.db.select().from(people).where(eq(people.id, claim.merged_from!)).get();
     expect(old?.deletedAt ?? 'missing').not.toBeNull();
+  });
+
+  it('payment: a corrected amount and day reach everyone, older builds too; two corrections at once leave one', async () => {
+    const backend = getBackend();
+    const { a, b, groupId, bob } = await sharedTrip(backend);
+    const old = device(backend, b.uid, { transport: oldBuild(backend.transport(b.uid)) });
+    const id = recordSettlement(a.db, { groupId, fromPersonId: bob, toPersonId: a.me(), amountMinor: 31790, currency: 'INR', method: 'cash', settledOn: '2026-12-31' });
+    const all = async () => {
+      for (const d of [a, b, a, b, old]) expect((await d.sync()).rejected).toBe(0);
+      const seen = [a, b, old].map((d) => listSettlements(d.db, groupId).map((s) => [s.id, s.amountMinor, s.settledOn, s.method, s.fromPersonId]));
+      expect(seen[1]).toEqual(seen[0]);
+      expect(seen[2]).toEqual(seen[0]);
+      expect(balances(b, groupId)).toEqual(balances(a, groupId));
+      expect(balances(old, groupId)).toEqual(balances(a, groupId));
+      return seen[0];
+    };
+    expect(await all()).toEqual([[id, 31790, '2026-12-31', 'cash', bob]]);
+    // Whoever didn't record it can correct it as well.
+    updateSettlement(b.db, id, { amountMinor: 30000, settledOn: '2026-12-29' });
+    expect(await all()).toEqual([[id, 30000, '2026-12-29', 'cash', bob]]);
+    updateSettlement(a.db, id, { amountMinor: 10000, settledOn: '2026-12-29' });
+    updateSettlement(b.db, id, { amountMinor: 20000, settledOn: '2026-12-28' });
+    const [row] = await all();
+    expect([[10000, '2026-12-29'], [20000, '2026-12-28']]).toContainEqual([row[1], row[2]]);
+    deleteSettlement(b.db, id);
+    expect(await all()).toEqual([]);
   });
 
   it('deposit: both phones mark the same expense offline and end up with one deposit; undo syncs too', async () => {

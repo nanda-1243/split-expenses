@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { getSetting, setSetting } from '../src/db/repo/common';
 import { deleteExpense, saveExpense } from '../src/db/repo/expenses';
 import { createGroup, deleteGroup, listGroupMembers, updateGroup } from '../src/db/repo/groups';
-import { recordSettlement } from '../src/db/repo/settlements';
+import { deleteSettlement, recordSettlement, updateSettlement } from '../src/db/repo/settlements';
 import { activityLog } from '../src/db/schema';
 import { CHANGES_MARK_KEY, collectChangeNotices } from '../src/features/notifications/changes';
 import { DEFAULT_PREFS, parsePrefs } from '../src/features/notifications/planner';
@@ -77,6 +77,31 @@ describe('change notices', () => {
     updateGroup(db, groupId, { name: 'Goa 2026' });
     arriveFrom(asha);
     expect(collect()[0]).toMatchObject({ title: 'Goa 2026', body: 'Asha renamed “Goa Trip” to “Goa 2026”' });
+  });
+
+  it('a corrected payment says what changed, and never sounds like a second one', () => {
+    const { db, me, groupId, asha, ravi, arriveFrom, collect } = setup();
+    const day = '2026-12-19';
+    const id = recordSettlement(db, { groupId, fromPersonId: me, toPersonId: ravi, amountMinor: 31790, currency: 'INR', method: 'cash', settledOn: day });
+    const dep = recordSettlement(db, { groupId, fromPersonId: asha, toPersonId: me, amountMinor: 50000, currency: 'INR', method: 'other', settledOn: day, kind: 'deposit' });
+    arriveFrom(me);
+    updateSettlement(db, id, { amountMinor: 30000, settledOn: day });
+    arriveFrom(asha);
+    expect(collect()[0].body).toBe('Asha changed “You paid Ravi” from ₹317.90 to ₹300.00');
+    updateSettlement(db, id, { amountMinor: 30000, settledOn: '2026-12-18' });
+    arriveFrom(ravi);
+    expect(collect()[0].body).toBe('Ravi changed “You paid Ravi” · ₹300.00, on 18 Dec');
+    updateSettlement(db, dep, { amountMinor: 60000, settledOn: day });
+    arriveFrom(asha);
+    expect(collect()[0].body).toBe('Asha changed “Asha gave you a deposit” from ₹500.00 to ₹600.00');
+    // Recorded and corrected before I heard of it: just the payment, as it is now.
+    const fresh = recordSettlement(db, { groupId, fromPersonId: asha, toPersonId: me, amountMinor: 1000, currency: 'INR', method: 'cash', settledOn: day });
+    updateSettlement(db, fresh, { amountMinor: 2000, settledOn: day });
+    arriveFrom(asha);
+    expect(collect()[0].body).toBe('Asha paid you ₹20.00');
+    deleteSettlement(db, fresh);
+    arriveFrom(asha);
+    expect(collect()[0].body).toBe('Asha deleted payment of ₹20.00');
   });
 
   it('puts several changes in one notification, newest first, and drops what was added and removed again', () => {

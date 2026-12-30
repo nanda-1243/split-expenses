@@ -1,5 +1,7 @@
+import { format, parseISO } from 'date-fns';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { formatMoney } from '../../domain/money';
+import { isIsoDate } from '../../domain/trip';
 import { nowIso, todayIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
 import { emitChange } from '../events';
@@ -75,9 +77,50 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
   return id;
 }
 
+export function getSettlement(db: AppDB, id: string) {
+  return db.select().from(settlements).where(eq(settlements.id, id)).get();
+}
+
+/**
+ * Correct the amount or the day of a payment or deposit. Who paid whom, the currency and the saved
+ * exchange rate stay: a payment between other people is another payment. Saving it unchanged writes
+ * nothing, so nobody hears about it.
+ */
+export function updateSettlement(db: AppDB, id: string, patch: { amountMinor: number; settledOn: string }) {
+  if (!Number.isSafeInteger(patch.amountMinor) || patch.amountMinor <= 0) throw new Error('Invalid amount');
+  if (!isIsoDate(patch.settledOn)) throw new Error('Invalid date');
+  const { amountMinor, settledOn } = patch;
+  const me = getSelfPersonId(db);
+  const before = getSettlement(db, id);
+  if (!before || before.deletedAt) throw new Error('Settlement not found');
+  const moved = before.settledOn !== settledOn;
+  if (before.amountMinor === amountMinor && !moved) return;
+  const name = (pid: string) => db.select().from(people).where(eq(people.id, pid)).get()?.displayName ?? '?';
+  const what = `“${name(before.fromPersonId)} ${before.kind === 'deposit' ? `gave ${name(before.toPersonId)} a deposit` : `paid ${name(before.toPersonId)}`}”`;
+  const [was, now] = [before.amountMinor, amountMinor].map((v) => formatMoney(v, before.currency));
+  const day = format(parseISO(settledOn), 'd MMM yyyy');
+  db.transaction((tx) => {
+    tx.update(settlements)
+      .set({ amountMinor, settledOn, updatedAt: nowIso(), dirty: 1, rev: sql`${settlements.rev} + 1` })
+      .where(eq(settlements.id, id))
+      .run();
+    logActivity(tx, {
+      entityType: 'settlement',
+      entityId: id,
+      groupId: before.groupId,
+      action: 'update',
+      actorPersonId: me,
+      summary: was === now ? `Moved ${what} · ${now} to ${day}` : `Changed ${what} from ${was} to ${now}${moved ? `, on ${day}` : ''}`,
+      before,
+      after: { ...before, amountMinor, settledOn },
+    });
+  });
+  emitChange('settlements');
+}
+
 export function deleteSettlement(db: AppDB, id: string) {
   const me = getSelfPersonId(db);
-  const before = db.select().from(settlements).where(eq(settlements.id, id)).get();
+  const before = getSettlement(db, id);
   if (!before) throw new Error('Settlement not found');
   db.transaction((tx) => {
     tx.update(settlements)

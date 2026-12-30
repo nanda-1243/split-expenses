@@ -393,6 +393,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
   await shot('36-deposit-summary');
   await openTab('Expenses');
   await page.locator('text="Cy gave Bo a deposit" >> visible=true').first().click();
+  await page.locator('text="Change back to an expense" >> visible=true').first().click();
   await page.locator('text="Cy travel money" >> visible=true').first().waitFor();
   await openTab('Summary');
   await seen('Bo: total cost ₹7,770.00, paid ₹9,080.00');

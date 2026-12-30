@@ -107,7 +107,7 @@ Details: [10-chat.md](10-chat.md).
 
 | Area | Delivered |
 |---|---|
-| Deposits | An expense paid entirely for someone else can be marked **This was a deposit** (expense editor). It becomes a settlement row (`kind = 'deposit'`, `source_expense_id`): balances don't move, and it stops counting as spending. Tap it in the timeline to change it back |
+| Deposits | An expense paid entirely for someone else can be marked **This was a deposit** (expense editor). It becomes a settlement row (`kind = 'deposit'`, `source_expense_id`): balances don't move, and it stops counting as spending. Tap it in the timeline, then **Change back to an expense**, to undo it |
 | Discounts & refunds | "Discount or refund" in the editor: who got the money back, and optionally which bills it was off (shared in proportion to them). Stored as an expense with a negative amount, so every total and balance corrects itself |
 | Sync | Deposit ids are derived from the expense id, so two members marking the same expense offline merge into one deposit. Known limit: if one phone edits the expense offline after another marked it, last-writer-wins can bring the expense back next to its deposit; undoing the deposit fixes it |
 | Summary | "Cost per member": total cost (share of expenses, whoever paid), paid, deposits given/received and what came from their own pocket; shareable as text |

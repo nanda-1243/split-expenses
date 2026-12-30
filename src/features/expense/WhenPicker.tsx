@@ -22,7 +22,8 @@ const FIRST_YEAR = 1970;
 const LAST_YEAR = 2100;
 const chunks = <X,>(xs: X[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
-export function WhenPicker({ date, time, onDate, onTime }: { date: string; time: string | null; onDate: (date: string) => void; onTime: (time: string | null) => void }) {
+/** Leave out `onTime` for things that only have a day, like a payment. */
+export function WhenPicker({ date, time = null, onDate, onTime }: { date: string; time?: string | null; onDate: (date: string) => void; onTime?: (time: string | null) => void }) {
   const [open, setOpen] = useState<'date' | 'time' | null>(null);
   const today = todayIso();
   const yesterday = yesterdayIso();
@@ -42,7 +43,7 @@ export function WhenPicker({ date, time, onDate, onTime }: { date: string; time:
         active={other}
         onPress={() => show('date')}
       />
-      <Chip label={time ? formatClock(time) : 'Add time'} accessibilityLabel={time ? `Time: ${formatClock(time)}. Change time` : 'Add time'} active={!!time} onPress={() => show('time')} />
+      {onTime ? <Chip label={time ? formatClock(time) : 'Add time'} accessibilityLabel={time ? `Time: ${formatClock(time)}. Change time` : 'Add time'} active={!!time} onPress={() => show('time')} /> : null}
       {/* Mounted only while open, so each opening starts from what's chosen now. */}
       {open === 'date' ? (
         <CalendarSheet
@@ -55,7 +56,7 @@ export function WhenPicker({ date, time, onDate, onTime }: { date: string; time:
           }}
         />
       ) : null}
-      {open === 'time' ? (
+      {onTime && open === 'time' ? (
         <TimeSheet
           value={time}
           offerNow={date === today}

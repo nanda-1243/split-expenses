@@ -156,6 +156,7 @@ The **Balances** tab adds up all the bills and suggests the fewest payments that
 
 - **Remind** sends a message with the amount through WhatsApp or any app. With your UPI ID in it, the friend can pay from the message.
 - **Settle** records a payment. Pay by UPI from there, or tap **Record cash payment**. You can change the amount if only part was paid.
+- **To correct a payment later,** tap it in the **Expenses** tab. Change the amount or the date and tap **Save**, or delete it there. Everyone in the group sees the change.
 - **Simplify debts** can be turned off to see debts exactly as they arose.
 
 Hisaab never moves money itself. UPI payments happen in your own UPI app.

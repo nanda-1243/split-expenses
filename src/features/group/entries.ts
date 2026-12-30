@@ -9,7 +9,7 @@ export interface Entry extends Sortable {
   title: string;
   /** "Asha paid", "You got back", "UPI payment" */
   who: string;
-  /** After who: an expense's time ("9:30 pm"), or what a tap on a payment does ("tap to delete"). */
+  /** After who: an expense's time ("9:30 pm"), or what a deposit was for. */
   note?: string;
   amountMinor: number;
   currency: string;
@@ -19,8 +19,6 @@ export interface Entry extends Sortable {
   emoji: string;
   /** Whose face goes with it. */
   person: { id: string; name: string } | null;
-  /** Set on a deposit that was entered as an expense and can be changed back. */
-  sourceExpenseId?: string | null;
 }
 
 export function groupEntries(expenses: readonly ExpenseListItem[], settlements: readonly Settlement[], name: (personId: string) => string): Entry[] {
@@ -55,14 +53,13 @@ export function groupEntries(expenses: readonly ExpenseListItem[], settlements: 
         value: s.amountMinor * s.fxRateToBase,
         title: deposit ? `${name(s.fromPersonId)} gave ${name(s.toPersonId)} a deposit` : `${name(s.fromPersonId)} paid ${name(s.toPersonId)}`,
         who: deposit ? 'Deposit' : `${s.method === 'other' ? '' : `${s.method === 'upi' ? 'UPI' : s.method === 'cash' ? 'Cash' : 'Bank'} `}payment`.replace(/^p/, 'P'),
-        note: deposit ? (s.note ?? undefined) : `tap to delete`,
+        note: deposit ? (s.note ?? undefined) : undefined,
         amountMinor: s.amountMinor,
         currency: s.currency,
         mineMinor: null,
         mineWords: '',
         emoji: deposit ? '🤝' : '💸',
         person: null,
-        sourceExpenseId: s.sourceExpenseId,
       };
     }),
   ];
