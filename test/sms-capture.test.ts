@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { subscribeChanges } from '../src/db/events';
 import { ingestSmsText, listDrafts } from '../src/db/repo/drafts';
 import { ingestCaptured } from '../src/features/autocapture/ingest';
 import { isBankSender, keepSms, looksLikeTransaction } from '../src/features/smscapture/filter';
-import { drainAndIngestSms, ingestSmsItems, lastBackfill, runBackfill, smsCapturedCount, type CapturedSms } from '../src/features/smscapture/ingest';
+import { describeBackfill, drainAndIngestSms, ingestSmsItems, lastBackfill, runBackfill, smsCapturedCount, type CapturedSms } from '../src/features/smscapture/ingest';
 import { makeDb } from './helpers';
 
 const T0 = new Date(2026, 11, 18, 10, 0, 0).getTime(); // local time → day 2026-12-18
@@ -149,6 +150,61 @@ describe('live queue + backfill', () => {
     const again = await runBackfill(db, reader, { now, days: 90, pageSize: 10 });
     expect(again).toMatchObject({ found: 23, added: 0, alreadyInHisaab: 23 });
     expect(listDrafts(db)).toHaveLength(23);
+  });
+
+  it('a long history is read to the end, message by message, with the count going up on the way', async () => {
+    const { db } = makeDb();
+    const inbox = Array.from({ length: 1500 }, (_, i) => sms(`Rs ${10 + i}.00 debited from A/c XX1234 to VPA shop@ybl. UPI Ref ${434500000000 + i}`, T0 - (1500 - i) * 5 * 60 * MIN));
+    const reader = { readInbox: async (since: number, limit: number) => inbox.filter((m) => m.receivedAt >= since).slice(0, limit) };
+    const seen: number[] = [];
+    let redraws = 0;
+    const stop = subscribeChanges(() => redraws++);
+    const r = await runBackfill(db, reader, { now: T0, days: 365, pageSize: 50, onProgress: (n) => seen.push(n) });
+    expect(r).toMatchObject({ found: 1500, added: 1500, days: 365 });
+    expect(seen.at(-1)).toBe(1500);
+    expect(seen.length).toBeGreaterThan(29);
+    stop();
+    expect(redraws).toBe(1); // the inbox is redrawn once, not for every step
+  });
+
+  it('what was read before the phone gave up is shown', async () => {
+    const { db } = makeDb();
+    let redraws = 0;
+    const stop = subscribeChanges(() => redraws++);
+    const reader = {
+      pages: 0,
+      async readInbox() {
+        if (this.pages++) throw new Error('gone');
+        return [sms(WITH_REF, T0 - DAY), sms(NO_DATE_NO_REF, T0 - DAY + MIN)];
+      },
+    };
+    await expect(runBackfill(db, reader, { now: T0, days: 90, pageSize: 2 })).rejects.toThrow('gone');
+    stop();
+    expect(listDrafts(db)).toHaveLength(2);
+    expect(redraws).toBe(1);
+  });
+
+  it('messages that arrived in the same instant are all read, also across a page', async () => {
+    const { db } = makeDb();
+    const at = T0 - DAY;
+    const inbox = Array.from({ length: 5 }, (_, i) => sms(`Rs ${100 + i}.00 debited from A/c XX1234 to VPA shop@ybl. UPI Ref ${434500000000 + i}`, at));
+    inbox.push(sms('Rs 999.00 debited from A/c XX1234 to VPA shop@ybl. UPI Ref 434500000999', at + MIN));
+    for (const pageSize of [2, 3, 5, 6]) {
+      const fresh = makeDb().db;
+      const reader = { readInbox: async (since: number, limit: number) => inbox.filter((m) => m.receivedAt >= since).slice(0, limit) };
+      expect(await runBackfill(fresh, reader, { now: T0, days: 90, pageSize }), `page of ${pageSize}`).toMatchObject({ found: 6, added: 6, alreadyInHisaab: 0 });
+    }
+    expect(listDrafts(db)).toHaveLength(0);
+  });
+
+  it('says in words what an import did', () => {
+    const r = { found: 312, added: 280, alreadyInHisaab: 32, skipped: 4, finishedAt: '2026-12-31T00:00:00.000Z', days: 365 };
+    expect(describeBackfill(r)).toBe('Found 312 payments in the last year. 280 are new in your inbox, and 32 were already here.');
+    expect(describeBackfill({ ...r, found: 1, added: 1, alreadyInHisaab: 0, days: 180 })).toBe('Found 1 payment in the last 6 months. It’s new in your inbox.');
+    expect(describeBackfill({ ...r, found: 5, added: 0, alreadyInHisaab: 5, days: 90 })).toBe('Found 5 payments in the last 90 days. All of them were already here.');
+    expect(describeBackfill({ ...r, found: 5, added: 5, alreadyInHisaab: 0, days: 90 })).toBe('Found 5 payments in the last 90 days. All of them are new in your inbox.');
+    expect(describeBackfill({ ...r, found: 0, added: 0, alreadyInHisaab: 0, days: 90 })).toBe('No bank payments in the last 90 days.');
+    expect(describeBackfill({ ...r, found: 1, added: 0, alreadyInHisaab: 1, days: 30 })).toBe('Found 1 payment in the last 30 days. It was already here.');
   });
 
   it('only looks back the requested number of days', async () => {

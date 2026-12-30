@@ -1,29 +1,29 @@
 /**
  * Bills: everything that turns into expenses without typing.
- *  - Inbox: transactions detected from pasted bank SMS (and, from M4, read
- *    on-device) plus "remind me" recurring bills, waiting for one-tap confirm.
+ *  - Inbox: transactions detected from bank SMS, notifications and shared receipts, plus
+ *    "remind me" recurring bills, waiting for one-tap confirm (features/bills/Inbox.tsx).
  *  - Recurring: rent, subscriptions, salary… auto-added or reminded.
  *  - Rules: "merchant contains X → category / group".
  * All free, all on-device.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { listCategories } from '../../db/repo/categories';
-import { countPendingDrafts, dismissDraft, ingestSmsText, listDrafts, restoreDraft, type DraftListItem } from '../../db/repo/drafts';
+import { countPendingDrafts } from '../../db/repo/drafts';
 import { listGroups } from '../../db/repo/groups';
 import { deleteRecurring, listRecurring, pauseRecurring, resumeRecurring, setRecurringMode, type RecurringListItem } from '../../db/repo/recurring';
 import { deleteRule, listRules, saveRule, setRuleEnabled } from '../../db/repo/rules';
 import type { Category, Group, Rule } from '../../db/schema';
-import { formatMoney, minorToDecimalString } from '../../domain/money';
+import { formatMoney } from '../../domain/money';
 import { describeRecurrence } from '../../domain/recurring';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate, todayIso } from '../../lib/dates';
 import { Button, Card, Chip, Empty, Field, Labelled, PageHeader, Screen, SectionHeader, T } from '../../ui/components';
 import { confirmAction } from '../../ui/confirm';
 import { Segmented } from '../../ui/Segmented';
-import { AutocaptureBanner } from '../../features/autocapture/AutocaptureBanner';
+import { Inbox, NoticeBar } from '../../features/bills/Inbox';
 import { font, space, useTheme } from '../../ui/theme';
 
 type Tab = 'inbox' | 'recurring' | 'rules';
@@ -44,194 +44,26 @@ export default function Bills() {
   const setTab = (next: Tab) => setSel((prev) => ({ ...prev, tab: next }));
   const counts = useDbQuery((db) => ({ pending: countPendingDrafts(db), recurring: listRecurring(db).filter((r) => !r.finished).length }));
   return (
-    <Screen header={<PageHeader title="Bills" />}>
-      <T muted style={{ marginBottom: space.lg }}>
-        Detected transactions, repeating bills and auto-categorizing rules.
-      </T>
-      <Segmented<Tab>
-        value={tab}
-        onChange={setTab}
-        options={[
-          { key: 'inbox', label: 'Inbox', badge: counts.pending },
-          { key: 'recurring', label: 'Recurring', badge: counts.recurring },
-          { key: 'rules', label: 'Rules' },
-        ]}
-        style={{ marginBottom: space.lg }}
-      />
-      {tab === 'inbox' ? <Inbox /> : tab === 'recurring' ? <Recurring /> : <Rules />}
-    </Screen>
-  );
-}
-
-// ---- Inbox ------------------------------------------------------------------
-
-function Inbox() {
-  const t = useTheme();
-  const [paste, setPaste] = useState('');
-  const [notice, setNotice] = useState<{ text: string; undoId?: string } | null>(null);
-  const drafts = useDbQuery((db) => listDrafts(db));
-
-  const ingest = () => {
-    const r = ingestSmsText(getDb().db, paste, todayIso());
-    const parts = [
-      r.added ? `Found ${r.added} new transaction${r.added === 1 ? '' : 's'}` : 'No new transactions',
-      r.duplicates ? `${r.duplicates} already in your inbox` : null,
-      r.rejected ? `${r.rejected} skipped (OTPs, offers, reminders, balance alerts)` : null,
-    ].filter(Boolean);
-    setNotice({ text: parts.join(' · ') });
-    if (r.added) setPaste('');
-  };
-
-  const dismiss = (d: DraftListItem) => {
-    dismissDraft(getDb().db, d.id);
-    setNotice({ text: `Dismissed ${formatMoney(d.amountMinor, d.currency)}${d.merchant ? ` · ${d.merchant}` : ''}`, undoId: d.id });
-  };
-
-  return (
-    <View>
-      <AutocaptureBanner />
-      <Card>
-        <T variant="h3">Paste bank SMS</T>
-        <T variant="small" muted style={{ marginBottom: space.sm }}>
-          Copy one or many transaction messages from your SMS app. We read amount, payee, date and UPI ref, on your phone only.
+    <View style={{ flex: 1 }}>
+      <Screen header={<PageHeader title="Bills" />}>
+        <T muted style={{ marginBottom: space.lg }}>
+          Detected transactions, repeating bills and auto-categorizing rules.
         </T>
-        <Field
-          accessibilityLabel="Paste bank SMS"
-          placeholder="e.g. Rs.250.00 debited from A/c XX1234 to swiggy@icici on 12-12-24. UPI Ref 4345…"
-          value={paste}
-          onChangeText={setPaste}
-          multiline
-          style={{ minHeight: 96, textAlignVertical: 'top' }}
+        <Segmented<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: 'inbox', label: 'Inbox', badge: counts.pending },
+            { key: 'recurring', label: 'Recurring', badge: counts.recurring },
+            { key: 'rules', label: 'Rules' },
+          ]}
+          style={{ marginBottom: space.lg }}
         />
-        <Button title="Find transactions" onPress={ingest} disabled={!paste.trim()} />
-      </Card>
-
-      {notice && (
-        <View
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.md, padding: space.md, borderRadius: t.radius.md, backgroundColor: t.chipActive }}
-        >
-          <T style={{ flex: 1 }}>{notice.text}</T>
-          {notice.undoId && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                restoreDraft(getDb().db, notice.undoId!);
-                setNotice(null);
-              }}
-            >
-              <T variant="h3" color={t.primary}>
-                Undo
-              </T>
-            </Pressable>
-          )}
-        </View>
-      )}
-
-      <SectionHeader title={`To review · ${drafts.length}`} />
-      {drafts.length === 0 ? (
-        <Empty emoji="📭" title="Inbox is clear" body="Paste bank SMS above, or set a recurring bill to “Remind me” and it will wait here on its due date." />
-      ) : (
-        drafts.map((d) => <DraftCard key={d.id} d={d} onDismiss={() => dismiss(d)} />)
-      )}
-
-      <HowItWorks />
+        {tab === 'inbox' ? <Inbox /> : tab === 'recurring' ? <Recurring /> : <Rules />}
+      </Screen>
+      {tab === 'inbox' ? <NoticeBar /> : null}
     </View>
   );
-}
-
-function DraftCard({ d, onDismiss }: { d: DraftListItem; onDismiss: () => void }) {
-  const t = useTheme();
-  const credit = d.direction === 'credit';
-  const title = d.merchant ?? (credit ? 'Money received' : 'Payment');
-  const meta = [
-    prettyDate(d.occurredOn),
-    d.account ? `A/c ••${d.account}` : null,
-    draftSourceLabel(d),
-    d.reference ? `Ref ${d.reference}` : null,
-  ].filter(Boolean);
-
-  const amount = minorToDecimalString(d.amountMinor, d.currency);
-  const addExpense = () =>
-    router.push({
-      pathname: '/expense/new',
-      params: compact({
-        amount,
-        description: d.merchant ?? '',
-        spentOn: d.occurredOn,
-        categoryId: d.suggestedCategoryId,
-        groupId: d.suggestedGroupId,
-        draftId: d.id,
-      }),
-    });
-  const addIncome = () =>
-    router.push({
-      pathname: '/income/new',
-      params: compact({ amount, description: d.merchant ?? '', receivedOn: d.occurredOn, categoryId: d.suggestedCategoryId, draftId: d.id }),
-    });
-
-  return (
-    <Card style={{ marginBottom: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
-        <View style={{ flex: 1 }}>
-          <T variant="h3" numberOfLines={1}>
-            {title}
-          </T>
-          <T variant="small" muted numberOfLines={1}>
-            {meta.join(' · ')}
-          </T>
-        </View>
-        <T variant="h3" color={credit ? t.owed : t.text} style={font.money}>
-          {credit ? '+' : '−'}
-          {formatMoney(d.amountMinor, d.currency)}
-        </T>
-      </View>
-      {d.categoryName && (
-        <View style={{ flexDirection: 'row', marginTop: space.sm }}>
-          <Chip label={`${d.categoryIcon ?? ''} ${d.categoryName}`.trim()} />
-        </View>
-      )}
-      <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.sm }}>
-        {credit ? (
-          <>
-            <Button title="Add as income" onPress={addIncome} style={{ flex: 1 }} accessibilityLabel={`Add ${title} as income`} />
-            <Button title="Expense" variant="secondary" onPress={addExpense} accessibilityLabel={`Add ${title} as expense`} />
-          </>
-        ) : (
-          <Button title="Add expense" onPress={addExpense} style={{ flex: 1 }} accessibilityLabel={`Add expense ${title}`} />
-        )}
-        <Button title="Dismiss" variant="ghost" onPress={onDismiss} accessibilityLabel={`Dismiss ${title}`} />
-      </View>
-    </Card>
-  );
-}
-
-function HowItWorks() {
-  const [open, setOpen] = useState(false);
-  const t = useTheme();
-  return (
-    <Card style={{ marginTop: space.lg }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <T variant="h3">How auto-import works</T>
-        <T color={t.primary}>{open ? 'Hide' : 'Show'}</T>
-      </Pressable>
-      {open && (
-        <View style={{ gap: space.sm, marginTop: space.sm }}>
-          <T muted>• Paste works today on every phone. Messages are parsed on-device; the raw text never syncs and is scrubbed once you act on it.</T>
-          <T muted>• On Android, turn on Auto-capture (You & settings → Auto-capture payments) to pick up payment notifications from Google Pay, PhonePe, bank apps and bank SMS automatically, without SMS permission. iOS doesn’t allow this, so paste stays the way there.</T>
-          <T muted>• Food and grocery orders (Swiggy, Zomato, Zepto, Blinkit…) show up through your bank or UPI SMS. We deliberately don’t ask for your logins to those apps: that would mean holding your session tokens.</T>
-          <T muted>• OTPs, offers, bill-due reminders and balance alerts are ignored. The same transaction is never imported twice.</T>
-          <T muted>• Add Rules to file merchants into the right category or group automatically.</T>
-        </View>
-      )}
-    </Card>
-  );
-}
-
-/** Drop null/undefined/empty values so the editors receive only real params. */
-function compact(o: Record<string, string | null | undefined>): Record<string, string> {
-  return Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => !!e[1]));
 }
 
 // ---- Recurring --------------------------------------------------------------
@@ -398,18 +230,4 @@ function RuleRow({ rule, category, group }: { rule: Rule; category?: Category; g
       </View>
     </Card>
   );
-}
-
-/** Where a draft came from, for its card: recurring rule, share, payment-app notification or SMS. */
-function draftSourceLabel(d: DraftListItem): string {
-  if (d.source === 'recurring') return '🔁 Recurring';
-  if (d.source === 'share') return '📤 Shared';
-  try {
-    const p = d.payloadJson ? (JSON.parse(d.payloadJson) as { via?: string; app?: string; sender?: string }) : {};
-    if (p.via === 'notification') return `🔔 ${p.app ?? 'Notification'}`;
-    if (p.via === 'sms') return `📩 Bank SMS${p.sender ? ` (${p.sender})` : ''}`;
-  } catch {
-    // Old or hand-edited payloads: fall through to the plain label.
-  }
-  return '✉️ SMS';
 }

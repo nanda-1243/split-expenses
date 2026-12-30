@@ -107,7 +107,7 @@ export default function SettingsScreen() {
           <Row title="Auto-capture payments" subtitle="Google Pay, PhonePe, bank apps and bank SMS → Bills inbox" onPress={() => router.push('/autocapture')} right={<T muted>›</T>} />
         ) : null}
         {Platform.OS === 'android' ? (
-          <Row title="Bank SMS" subtitle="Bank and UPI transaction messages, incl. the last 90 days → Bills inbox" onPress={() => router.push('/sms-capture')} right={<T muted>›</T>} />
+          <Row title="Bank SMS" subtitle="Bank and UPI messages, new and older ones → Bills inbox" onPress={() => router.push('/sms-capture')} right={<T muted>›</T>} />
         ) : null}
         <Row title="Privacy & security" subtitle="App lock, hide in recent apps, erase data" onPress={() => router.push('/security')} right={<T muted>›</T>} />
       </Card>

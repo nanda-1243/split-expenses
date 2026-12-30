@@ -6,8 +6,10 @@
 
 /** DLT sender header: "AX-HDFCBK", "VM-SBIUPI", "JD-ICICIT-S", or a bare "HDFCBK". Never a phone number. */
 const HEADER = /^(?:[A-Z]{2}-)?[A-Z0-9]{5,9}(?:-[A-Z])?$/;
-const AMOUNT = /(?:rs\.?|inr|₹)\s?[0-9]/i;
-const MONEY_WORD = /\b(?:debited|credited|spent|withdrawn|paid|received|sent|deducted|refund(?:ed)?|reversed|deposited|purchase)\b/i;
+/** "Rs.250", "Rs:250" (Union Bank), or SBI's "debited by 150.0", which names no currency. */
+const AMOUNT = /(?:rs\.?|inr|₹)\s?:?\s?[0-9]|\b(?:debited|credited) by [0-9]/i;
+/** Bank of Baroda writes "Dr. from A/C" and "Cr. to A/C". */
+const MONEY_WORD = /\b(?:debited|credited|spent|withdrawn|paid|received|sent|deducted|refund(?:ed)?|reversed|deposited|purchase|dr\.? from a\/?c|cr\.? to a\/?c)\b/i;
 const OTP = /\botp\b|one[\s-]?time[\s-]?pass(?:word|code)|verification code/i;
 
 export function isBankSender(address: string | null | undefined): boolean {

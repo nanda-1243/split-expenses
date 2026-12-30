@@ -135,7 +135,9 @@ Full steps: `docs/08-android-release.md` → *Play service account*.
 
 - [ ] Opens; onboarding works; add a group, expense and settle-up.
 - [ ] *Settings → Auto-capture payments → Turn on* → make a small UPI payment → a draft appears in **Bills → Inbox**.
-- [ ] *Settings → Bank SMS → Allow* → *Import the last 90 days* → drafts appear; running it again adds nothing.
+- [ ] *Settings → Bank SMS → Allow* → *Find older payments* → drafts appear; running it again adds nothing.
+- [ ] *Bills → Older bank messages* → *1 year* → *Find older payments*: note how long it takes and whether the app stays usable.
+- [ ] A draft for something you typed in by hand shows that entry: *Yes, link it*, then *Undo*; *Pick another*; *It's new*.
 - [ ] Share an order email from Gmail to Hisaab → a draft or enrichment appears.
 - [ ] *Settings → Import expenses* → import a CSV (format on that screen); importing again adds nothing.
 - [ ] In a group: *Add a discount or refund* → tick a bill → save; the *Summary* tab's cost per member goes down.

@@ -234,6 +234,16 @@ Hisaab also tracks what you spend alone. Choose **Personal** at the top when you
 
 **Bills from bank SMS.** Copy one or more bank messages, open **Bills**, paste, and tap **Find transactions**. Each payment becomes a draft for you to add or dismiss. OTPs are ignored. In the Google Play version you can also let the app read new bank SMS and payment notifications by itself (**Settings → Bank SMS** and **Auto-capture payments**). The messages never leave your phone.
 
+**Older bank messages (Google Play version).** In **Bills**, open **Older bank messages**, choose **90 days**, **6 months** or **1 year**, and tap **Find older payments**. The first time, the app shows what it reads and Android asks you to allow SMS. A long inbox is sorted into months: add the ones you want, then **Dismiss all** clears the rest of a month.
+
+**Already typed it in?** When a message has the same or a similar amount as something you added around that day, the two are shown together:
+
+- **Yes, link it:** they belong together. The message leaves the inbox, and what you added stays as it is.
+- **Pick another:** choose the right one from a list, or search.
+- **It's new:** you hadn't added it yet. The buttons to add it appear.
+
+If the payment went to a friend you owe, **Settle up with …** records it on the day it happened. Every step has **Undo** or can be changed later.
+
 **Insights** shows your spending by day, category and month, counting only your share of shared bills. Tap a category to see its bills.
 
 <p>

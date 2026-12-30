@@ -1,6 +1,6 @@
 # Hisaab Privacy Policy
 
-_Last updated: 27 December 2026_
+_Last updated: 31 December 2026_
 
 Hisaab is a free expense tracker and bill splitter. It's built so that **your financial data stays on your phone**. There are no ads, no analytics and no tracking, and we don't sell or share data with anyone.
 
@@ -32,8 +32,10 @@ If you turn on **Auto-capture payments** and grant Android's *Notification acces
 If you open **Bank SMS** and allow Android's *SMS* permission, Hisaab reads text messages to find bank and UPI transactions:
 
 - Only messages from bank and payment sender IDs (such as AX-HDFCBK) that mention a rupee amount and a debit or credit are kept. **OTPs, personal messages and messages from phone numbers are ignored and never stored.**
-- New messages are read as they arrive. If you tap *Import the last 90 days*, the messages already on your phone from that period are read once.
+- New messages are read as they arrive. Messages already on your phone are read only when you tap *Find older payments*, and only as far back as you choose there: 90 days, 6 months or 1 year.
 - The kept text is processed **on your phone** into a draft in the Bills inbox. You review each draft before it becomes an expense.
+- Drafts are compared, on your phone, with the expenses, incomes and payments already in Hisaab, to suggest the one a message is about. Nothing is linked until you tap.
+- The text of a message is deleted from Hisaab once you add, link or dismiss its draft.
 - Message content is **never uploaded, synced or exported**. JSON backups leave out the raw text.
 - You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
 
