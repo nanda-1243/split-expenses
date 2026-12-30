@@ -22,7 +22,7 @@ export const feast: Scene = {
     rect(145, 132, 74, 7, '#F3B451', { rx: 1.5 }),
     path('M166 132 C168 119 196 119 198 132Z', '#F3B451'),
     circle(182, 119, 3.8, '#D98A2B'),
-    ...[172, 184, 194].map((x, i) => stroke(`M${x} ${112 - i} q-4 -5 0 -9 t0 -8`, '#FFFFFF', 1.4, { strokeOpacity: 0.35 })),
+    ...[172, 184, 194].map((x, i) => stroke(`M${x} ${112 - i} q-4 -4 0 -7 t0 -5`, '#FFFFFF', 1.4, { strokeOpacity: 0.35 })),
     el('ellipse', { cx: 96, cy: 178, rx: 33, ry: 4.6, fill: '#F2DDC4' }),
     ...[[76, 176], [94, 176], [84, 165]].flatMap(([x, y]) => [path(`M${x} ${y} l9 -14 l11 14Z`, '#E2A24A'), path(`M${x + 9} ${y - 14} l11 14 h-8Z`, '#C27F2C')]),
     ...[246, 270, 294].flatMap((x) => chai(x, 181, 1)),

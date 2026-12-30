@@ -6,12 +6,12 @@ import { FOOT, WHITE_CARD, type Scene } from './scene';
 export const hills: Scene = {
   id: 'hills',
   name: 'Hills at sunrise',
-  sky: [[0, '#1B3B86'], [0.42, '#3E70C2'], [0.74, '#F0A27C'], [1, '#FFD690']],
+  sky: [[0, '#1B3B86'], [0.47, '#3E70C2'], [0.74, '#F0A27C'], [1, '#FFD690']],
   land: [[0, '#1F5A4C'], [1, '#123B33']],
   top: [
-    circle(238, 126, 54, '#FFE7B0', { fillOpacity: 0.14 }),
-    circle(238, 126, 37, '#FFE7B0', { fillOpacity: 0.22 }),
-    circle(238, 126, 21, '#FFF3D0'),
+    circle(238, 133, 36, '#FFE7B0', { fillOpacity: 0.16 }),
+    circle(238, 133, 28, '#FFE7B0', { fillOpacity: 0.24 }),
+    circle(238, 133, 20, '#FFF3D0'),
     cloud(20, 108, 0.75, '#FFFFFF', 0.5),
     cloud(146, 104, 0.55, '#FFFFFF', 0.4),
     bird(190, 118, 0.85, '#1B3B86'),

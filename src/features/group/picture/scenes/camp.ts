@@ -3,7 +3,7 @@ import { at, circle, path, rect, stroke, type PicNode } from '../node';
 import { pine, tent } from './parts';
 import { FOOT, WHITE_CARD, type Scene } from './scene';
 
-const stars = [[24, 122, 1], [52, 104, 0.7], [96, 118, 0.9], [138, 106, 0.6], [176, 122, 1], [276, 104, 0.9], [340, 22, 1], [348, 96, 0.8], [330, 118, 0.6], [352, 60, 0.7], [160, 136, 0.7], [240, 128, 0.6]];
+const stars = [[24, 122, 1], [52, 104, 0.7], [138, 106, 0.6], [176, 122, 1], [276, 104, 0.9], [340, 22, 1], [348, 96, 0.8], [330, 118, 0.6], [352, 60, 0.7], [160, 136, 0.7]];
 const friend = (x: number, shirt: string, flip = 1): PicNode => at(x, FOOT - 24, [path(`M${-6 * flip} 0 Q${-9 * flip} -15 0 -16 Q${7 * flip} -15 ${6 * flip} -5 L${13 * flip} -4 V0Z`, shirt), circle(0, -21, 5, '#8A5A3C'), path('M-5 -22 Q-5 -27 0 -27 Q5 -27 5 -22 Q0 -25 -5 -22Z', '#17112B'), stroke(`M${2 * flip} -11 L${11 * flip} -9`, '#8A5A3C', 2.4)]);
 
 export const camp: Scene = {
@@ -13,8 +13,8 @@ export const camp: Scene = {
   land: [[0, '#131A3E'], [1, '#0C1128']],
   top: [
     ...stars.map(([x, y, r]) => circle(x, y, r, '#FFFFFF', { fillOpacity: 0.55 + r * 0.4 })),
-    circle(304, 54, 30, '#FFF3D0', { fillOpacity: 0.1 }), path('M310 34 A21 21 0 1 0 325 62 A17 17 0 0 1 310 34Z', '#FFF3D0'),
-    stroke('M262 92 L238 105', '#FFFFFF', 1.3, { strokeOpacity: 0.8 }),
+    circle(248, 127, 25, '#FFF3D0', { fillOpacity: 0.1 }), path('M252.6 111.4 A16.4 16.4 0 1 0 264.3 133.2 A13.3 13.3 0 0 1 252.6 111.4Z', '#FFF3D0'),
+    stroke('M106 101 L84 112', '#FFFFFF', 1.3, { strokeOpacity: 0.8 }),
     path('M0 176 L44 142 L78 162 L126 120 L166 156 L206 138 L246 160 L292 122 L326 150 L360 136 V216 H0Z', '#3A3A7E'),
     path('M126 120 L142 134 L134 137 L126 131 L116 139 L108 135Z M292 122 L306 134 L298 137 L291 131 L283 137 L277 134Z', '#C7CBEF'),
     path('M0 190 C60 168 120 180 180 176 S300 170 360 178 V216 H0Z', '#1C2456'),

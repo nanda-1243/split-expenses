@@ -62,7 +62,7 @@ export function costPicture(input: CostPictureInput, scene: Scene): CostPicture 
   const widest = (texts: string[], font: PicFont, size: number) => Math.ceil(Math.max(0, ...texts.map((s) => textWidth(s, font, size))));
   const costW = widest([...rows.map((r) => r.cost), total, 'Total cost'], f.bold, FIG);
   const paidW = widest([...rows.map((r) => r.paid), paidTotal, 'Paid'], f.semi, FIG);
-  const balanceW = widest(rows.map((r) => r.balance), f.semi, FIG);
+  const balanceW = widest([...rows.map((r) => r.balance), 'Balance'], f.semi, FIG);
   const phoneNameW = PHONE - 2 * (MARGIN + PAD) - costW - paidW - 2 * GAP;
   const wide = rows.length > PHONE_ROWS || phoneNameW < 92;
   const nameW = wide ? Math.max(150, Math.min(210, widest(rows.map((r) => r.name), f.semi, 16))) : phoneNameW;

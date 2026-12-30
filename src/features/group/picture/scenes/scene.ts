@@ -2,7 +2,8 @@
  * What a scene is: the drawing behind the shared cost picture.
  *
  *      ┌──────────────┐ y = 0      sky, with `top` on it. The name and total are written over
- *      │ name, total  │            y 20 to 95 on the left: keep that part calm.
+ *      │ name, total  │            y 20 to 97, from x 22 as far as 338 for a long name: no moon,
+ *      │              │            sun or cloud there, only the sky and small stars.
  *      │  the view    │ y ≈ 196    the card starts here (lower when the name takes two lines,
  *      │ ┌──────────┐ │            then all of `top` moves down with it)
  *      │ │ the card │ │ y = 214    sky ends, land begins; 14 is left free beside the card

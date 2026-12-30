@@ -23,6 +23,7 @@ const cases = (scene: Scene): [string, CostPicture][] => [
   ['long names', draw([...TRIP, person(LONG, 900000, 0), person('Wolfeschlegelsteinhausenbergerdorff', 800000, 0, 100)], { scene, name: 'Office offsite at Mahabaleshwar and Panchgani with everyone, December 2026' })],
   ['40 members', draw(Array.from({ length: 40 }, (_, i) => person(i % 5 ? `Member ${i}` : `${LONG} ${i}`, 1000000 + i, i % 3 ? 0 : 3000000, i % 4 ? 0 : 500000, i % 7 ? 0 : 250000)), { scene })],
   ['crores', draw([person('Asha', 1234567899, 98765432100, 0, 50000000), person(LONG, 99999999999, 0, 50000000)], { scene })],
+  ['a small picture to pick from, crores', costPicture({ groupName: 'Goa with the family', rows: [], totalMinor: 123456789012, currency: 'INR' }, scene)],
   ['a currency without a sign of its own', draw(TRIP, { scene, currency: 'KWD' })],
   ['other scripts and emoji', draw([person('అనన్య శర్మ', 500000, 0, 100000), person('प्रियंका चतुर्वेदी 🏔️', 500000, 1000000, 0, 100000)], { scene, name: '🎉 Meera & Kabir’s <wedding>' })],
 ];
@@ -99,6 +100,19 @@ describe.each(SCENES.map((s) => [s.id, s] as const))('the scene “%s”', (_, s
     for (const k of ['text', 'muted', 'owed', 'owe'] as const) expect(contrast(scene.look[k], scene.look.card), k).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('keeps clear of the name and the total, however long they are', () => {
+    if (scene.heading) return; // it brings a sign of its own to stand on
+    for (const { n, x, y } of marks(scene.top)) {
+      const onName = x > 22 && x < 338 && y > 28 && y < 77;
+      const onTotal = x > 22 && x < 270 && y >= 77 && y < 95;
+      if (!onName && !onTotal) continue;
+      const sky = colourAt(scene.sky, y / 214);
+      const alpha = Number(n.attrs.fillOpacity ?? 1);
+      const seen = rgb(String(n.attrs.fill)).map((v, i) => v * alpha + sky[i] * (1 - alpha));
+      expect(contrast(scene.look.title, seen), `${n.tag} ${n.attrs.d ?? ''} in ${n.attrs.fill} at ${x}, ${y}`).toBeGreaterThanOrEqual(onName ? 3 : 4.5);
+    }
+  });
+
   it('is drawn with plain shapes in full colours, and has a name', () => {
     for (const n of all([...scene.top, ...scene.foot])) {
       expect(['g', 'path', 'rect', 'circle', 'ellipse']).toContain(n.tag);
@@ -143,6 +157,42 @@ describe('text on the picture', () => {
     for (const s of wrap('ప్రియాంకాచతుర్వేది', font, 16, 40)) expect(s).not.toMatch(/^\p{M}/u);
   });
 });
+
+/** Where the filled shapes of a drawing reach: round the edge of circles, the corners of the rest. Lines and stars are too thin to matter. */
+function marks(nodes: PicNode[], dx = 0, dy = 0, k = 1): { n: PicNode; x: number; y: number }[] {
+  return nodes.flatMap((n) => {
+    const a = n.attrs;
+    if (n.tag === 'g') {
+      const m = /^translate\((\S+) (\S+)\)(?: scale\((\S+)\))?$/.exec(String(a.transform))!;
+      return marks(n.children as PicNode[], dx + Number(m[1]) * k, dy + Number(m[2]) * k, k * Number(m[3] ?? 1));
+    }
+    const [cx, cy, rx, ry] = [a.cx, a.cy, a.r ?? a.rx, a.r ?? a.ry].map(Number);
+    if (a.fill === 'none' || rx * k <= 1.5) return [];
+    const points =
+      n.tag === 'path' ? corners(String(a.d))
+      : n.tag === 'rect' ? [0, 0.25, 0.5, 0.75, 1].flatMap((i) => [0, 0.5, 1].map((j) => [Number(a.x) + i * Number(a.width), Number(a.y) + j * Number(a.height)]))
+      : [[cx, cy], ...Array.from({ length: 12 }, (_, i) => [cx + rx * 0.98 * Math.cos((i * Math.PI) / 6), cy + ry * 0.98 * Math.sin((i * Math.PI) / 6)])];
+    return points.map(([x, y]) => ({ n, x: dx + x * k, y: dy + y * k }));
+  });
+}
+/** The points a path goes through (its curves' ends, not their bulges). */
+function corners(d: string): number[][] {
+  const size: Record<string, number> = { M: 2, L: 2, T: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, A: 7 };
+  const out: number[][] = [];
+  let [x, y] = [0, 0];
+  for (const [, cmd, rest] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+    const nums = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    const n = size[cmd.toUpperCase()];
+    const [ox, oy] = cmd === cmd.toLowerCase() ? [1, 1] : [0, 0];
+    for (let i = 0; n && i + n <= nums.length; i += n) {
+      const end = nums.slice(i, i + n);
+      if (cmd.toUpperCase() !== 'V') x = ox * x + end[n === 1 ? 0 : n - 2];
+      if (cmd.toUpperCase() !== 'H') y = oy * y + end[n - 1];
+      out.push([x, y]);
+    }
+  }
+  return out;
+}
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (c: number[]) => c.map((v) => v / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0);
