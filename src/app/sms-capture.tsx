@@ -1,38 +1,31 @@
 /**
- * Bank SMS (Android, Play build): read bank/UPI transaction messages into the Bills inbox, live
- * and (once) the last 90 days. The disclosure below is shown BEFORE Android's permission prompt,
+ * Bank SMS (Android, Play build): read bank/UPI transaction messages into the Bills inbox, live and,
+ * when asked, up to a year back. The disclosure below is shown BEFORE Android's permission prompt,
  * as Google Play requires for SMS access. Nothing leaves the phone.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { getDb } from '../db/client';
-import { lastBackfill, smsCapturedCount, type BackfillResult } from '../features/smscapture/ingest';
+import { smsCapturedCount } from '../features/smscapture/ingest';
 import {
   hasSmsPermission,
-  importRecentSms,
   openAppSettings,
   queuedSmsCount,
   requestSmsPermission,
   runSmsCapture,
   smsCaptureAvailable,
 } from '../features/smscapture/native';
+import { OlderMessages } from '../features/smscapture/OlderMessages';
 import { useDbQuery } from '../hooks/useDbQuery';
 import { Button, Card, Row, SectionHeader, Screen, T } from '../ui/components';
 import { space, useTheme } from '../ui/theme';
-
-function describeBackfill(r: BackfillResult): string {
-  const tx = `${r.found} transaction${r.found === 1 ? '' : 's'}`;
-  return `Found ${tx} in the last ${r.days} days: ${r.added} added to your Bills inbox, ${r.alreadyInHisaab} already in Hisaab.`;
-}
 
 export default function SmsCaptureScreen() {
   const t = useTheme();
   const [granted, setGranted] = useState(hasSmsPermission);
   const [blocked, setBlocked] = useState(false);
   const [queued, setQueued] = useState(queuedSmsCount);
-  const [importing, setImporting] = useState<number | null>(null);
-  const [result, setResult] = useState<BackfillResult | null>(() => (smsCaptureAvailable ? lastBackfill(getDb().db) : null));
   const [error, setError] = useState<string | null>(null);
   const captured = useDbQuery((db) => smsCapturedCount(db));
 
@@ -72,20 +65,6 @@ export default function SmsCaptureScreen() {
     if (r === 'denied') setError('SMS access wasn’t allowed. You can try again at any time.');
   };
 
-  const backfill = async () => {
-    setError(null);
-    setImporting(0);
-    try {
-      const r = await importRecentSms(getDb().db, 90, (n) => setImporting(n));
-      if (r) setResult(r);
-      else setError('SMS access is off, so nothing could be read.');
-    } catch (e) {
-      setError(`Couldn’t read your messages: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setImporting(null);
-    }
-  };
-
   return (
     <Screen>
       <T muted style={{ marginTop: space.sm }}>
@@ -95,7 +74,7 @@ export default function SmsCaptureScreen() {
       <SectionHeader title="What Hisaab reads" />
       <Card>
         <T variant="small" color={t.text}>
-          • Only transaction messages from banks and payment services: sender IDs like AX-HDFCBK or VM-SBIUPI that mention a rupee amount and a debit or credit.{'\n'}• OTPs, personal messages and messages from people’s phone numbers are ignored and never stored.{'\n'}• Everything is read on this phone. Nothing is uploaded; Hisaab has no server for this.{'\n'}• Nothing becomes an expense until you tap Add in the Bills inbox.{'\n'}• You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
+          • Only transaction messages from banks and payment services: sender IDs like AX-HDFCBK or VM-SBIUPI that mention a rupee amount and a debit or credit.{'\n'}• New messages as they arrive. Older ones, up to a year back, only when you ask for them.{'\n'}• OTPs, personal messages and messages from people’s phone numbers are ignored and never stored.{'\n'}• Everything is read on this phone. Nothing is uploaded; Hisaab has no server for this.{'\n'}• Nothing becomes an expense until you tap Add in the Bills inbox.{'\n'}• You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
         </T>
       </Card>
 
@@ -124,22 +103,10 @@ export default function SmsCaptureScreen() {
         <>
           <SectionHeader title="Messages you already have" />
           <Card>
-            <T variant="small" muted>
-              Bring in the bank messages from the last 90 days that are already on this phone. Anything already in Hisaab is skipped, so it’s safe to run again.
+            <T variant="small" muted style={{ marginBottom: space.sm }}>
+              Bring in payments from bank messages that are already on this phone. Anything that’s already in your inbox is skipped, so it’s safe to run again.
             </T>
-            <Button
-              title={importing !== null ? `Reading… ${importing} checked` : 'Import the last 90 days'}
-              variant="secondary"
-              onPress={() => void backfill()}
-              disabled={importing !== null}
-              accessibilityLabel="Import bank messages from the last 90 days"
-              style={{ marginTop: space.md }}
-            />
-            {result ? (
-              <T style={{ marginTop: space.sm }} accessibilityLiveRegion="polite">
-                {describeBackfill(result)}
-              </T>
-            ) : null}
+            <OlderMessages />
           </Card>
         </>
       ) : null}

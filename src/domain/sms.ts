@@ -47,8 +47,8 @@ const NOT_DONE_RE =
 // ---- direction -------------------------------------------------------------
 
 const DEBIT_RE =
-  /\b(?:debited|debit(?! card)|spent|paid|sent|withdrawn|withdrawal|purchased?|deducted|charged|trf to|transferred to|used (?:for|at)|thank you for using|money sent)\b|\bpayment (?:of|to)\b(?![^.]{0,40}\breceived\b)/i;
-const CREDIT_RE = /\b(?:credited|received|deposited|refund(?:ed)?|reversed|reversal|cashback of|money received|(?:paid|sent) you)\b/i;
+  /\b(?:debited|debit(?! card)|spent|paid|sent|withdrawn|withdrawal|purchased?|deducted|charged|trf to|transferred to|used (?:for|at)|thank you for using|money sent|dr\.? from a\/?c)\b|\bpayment (?:of|to)\b(?![^.]{0,40}\breceived\b)/i;
+const CREDIT_RE = /\b(?:credited|received|deposited|refund(?:ed)?|reversed|reversal|cashback of|money received|(?:paid|sent) you|cr\.? to a\/?c)\b/i;
 
 function direction(text: string): 'debit' | 'credit' | null {
   const d = DEBIT_RE.exec(text);
@@ -170,7 +170,7 @@ const PAID_YOU_RE = new RegExp(String.raw`(?:^|[.!:]\s*)${NAME}\s+(?:has\s+)?(?:
 const INFO_RE = new RegExp(String.raw`\binfo\s*[:-]?\s*(?:upi[-/])?${NAME}${NAME_END}`, 'gi');
 
 const NOT_A_NAME =
-  /^(?:your|you|a\/?c|ac|acct|account|card|bank|the|self|upi|imps|neft|rtgs|ref|on|via|rs|inr|mob|mobile|transfer|ending|no|xx|x+\d*|\*+\d*|\d+)\b/i;
+  /^(?:your|you|a\/?c|a c no|ac|acct|block|account|card|bank|the|self|upi|imps|neft|rtgs|ref|on|via|rs|inr|mob|mobile|transfer|ending|no|xx|x+\d*|\*+\d*|\d+)\b/i;
 
 function titleCase(s: string): string {
   return s

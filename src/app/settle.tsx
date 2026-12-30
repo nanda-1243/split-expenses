@@ -1,8 +1,14 @@
+/**
+ * Record a payment between two people. Opened from a bank message (draftId), the amount, day and time come
+ * from the message, and saving also takes it off the Bills inbox.
+ */
 import { hapticSuccess } from '../lib/haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Share, TextInput, View } from 'react-native';
 import { getDb } from '../db/client';
+import { settleFromDraft } from '../db/repo/draftMatch';
+import { draftTime, getDraft } from '../db/repo/drafts';
 import { getPerson } from '../db/repo/people';
 import { getBaseCurrency } from '../db/repo/fx';
 import { recordSettlement } from '../db/repo/settlements';
@@ -10,7 +16,8 @@ import { currencyPrefix } from '../domain/currencies';
 import { convertMinor, formatRate } from '../domain/fx';
 import { chooseFx, FxRateNote } from '../features/currency/FxRateNote';
 import { useFxRate } from '../features/currency/useFxRate';
-import { todayIso } from '../lib/dates';
+import { formatClock } from '../domain/clock';
+import { prettyDate, todayIso } from '../lib/dates';
 import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../domain/money';
 import { buildUpiPayUrl, isValidVpa } from '../domain/upi';
 import { useDbQuery } from '../hooks/useDbQuery';
@@ -23,8 +30,12 @@ import { goBack } from '../lib/nav';
 export default function Settle() {
   const t = useTheme();
   const colorOf = usePeopleColors();
-  const p = useLocalSearchParams<{ groupId: string; from: string; to: string; amount: string; currency: string }>();
-  const [amountText, setAmountText] = useState(minorToDecimalString(Number(p.amount), p.currency));
+  const p = useLocalSearchParams<{ groupId: string; from: string; to: string; amount: string; currency: string; draftId?: string }>();
+  const [message] = useState(() => {
+    const d = p.draftId ? getDraft(getDb().db, p.draftId) : undefined;
+    return d?.status === 'pending' ? d : undefined;
+  });
+  const [amountText, setAmountText] = useState(minorToDecimalString(message?.amountMinor ?? Number(p.amount), p.currency));
   const [awaitingUpi, setAwaitingUpi] = useState<string | null>(null); // settlement ref while the user is in the UPI app
 
   const [fxText, setFxText] = useState<string | null>(null);
@@ -57,6 +68,12 @@ export default function Settle() {
       ...(fxChoice.factor !== null ? { fxRateToBase: fxChoice.factor } : {}),
       ...(method === 'upi' && payInInr ? { note: `Paid ${formatMoney(upiAmount, 'INR')}${rateNote}` } : {}),
     });
+    hapticSuccess();
+    goBack();
+  };
+
+  const recordMessage = (draftId: string) => {
+    settleFromDraft(getDb().db, draftId, { groupId: p.groupId, from: from.id, to: to.id, amountMinor });
     hapticSuccess();
     goBack();
   };
@@ -125,7 +142,14 @@ export default function Settle() {
         )}
       </Card>
 
-      {awaitingUpi ? (
+      {message ? (
+        <View style={{ marginTop: space.lg, gap: space.sm }}>
+          <Button title="Record this payment" disabled={amountMinor <= 0} onPress={() => recordMessage(message.id)} />
+          <T variant="small" muted style={{ textAlign: 'center', marginTop: space.sm }}>
+            {[prettyDate(message.occurredOn), draftTime(message) ? formatClock(draftTime(message)!) : null].filter(Boolean).join(', ')}, from your bank message. No money moves now.
+          </T>
+        </View>
+      ) : awaitingUpi ? (
         <Card style={{ marginTop: space.lg }}>
           <T variant="h3">Did the UPI payment go through?</T>
           <T muted style={{ marginVertical: space.sm }}>

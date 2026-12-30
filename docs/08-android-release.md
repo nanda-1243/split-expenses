@@ -167,7 +167,7 @@ From then on, every push to `main` uploads a new internal build automatically on
 | Question | Answer |
 |---|---|
 | Core functionality | **SMS-based money management**: "Apps that track and manage budgets or finances using SMS (e.g. bank transaction alerts)" |
-| Permissions used | `READ_SMS` (one-time import of the last 90 days of bank messages the user asks for) and `RECEIVE_SMS` (new bank messages as they arrive) |
+| Permissions used | `READ_SMS` (reads bank messages already on the phone, only when the user taps *Find older payments*, for the period they choose: 90 days, 6 months or at most 1 year) and `RECEIVE_SMS` (new bank messages as they arrive) |
 | Why the app needs them | "Hisaab is a personal expense tracker. With the user's permission it reads bank and UPI transaction SMS (debits and credits) on the device to create expense and income drafts, which the user reviews and confirms in the Bills inbox. Only messages from bank/payment sender IDs that mention an amount and a debit or credit are kept; OTPs and personal messages are ignored and never stored. Message content is processed on-device only and is never uploaded." |
 | Is it the core feature? | Yes: expense tracking from bank messages is promoted in the store listing (`docs/play/listing.md`) |
 | Alternatives considered | Notification access (also implemented) misses SMS on phones whose messaging app isn't supported and can't read past messages; manual paste is still available |
@@ -175,11 +175,13 @@ From then on, every push to `main` uploads a new internal build automatically on
 **Demo video** (YouTube unlisted or Google Drive link, 30–90 s, record on a phone):
 1. Settings → *Bank SMS*: show the disclosure text.
 2. Tap *Allow SMS access*: show Android's permission prompt and allow.
-3. Tap *Import the last 90 days*: show the result line.
-4. Open the Bills inbox: show the drafts, add one as an expense.
+3. Pick *90 days* and tap *Find older payments*: show the result line.
+4. Open the Bills inbox: show the drafts, add one as an expense, and link one to an expense that's already there.
 5. Receive a new bank SMS (or a test SMS from the emulator: `adb emu sms send AX-HDFCBK "Rs.250.00 debited ..."`) and show it appear.
 
-**In-app requirements (already met):** the permission is requested only after the user opens *Bank SMS* and taps *Allow*, behind the disclosure (`src/app/sms-capture.tsx`); the feature works without it; nothing is uploaded; turning it off is explained on the screen.
+**Keep in step.** The longest period (1 year) is named in five places: this table, `docs/privacy-policy.md` §2a, `docs/play/permissions.md`, `docs/play/listing.md`, and the app itself (`LOOK_BACK` in `src/features/smscapture/ingest.ts` and the disclosure in `src/app/sms-capture.tsx`). Changing it means changing all of them, and sending Google an updated declaration if one is already in.
+
+**In-app requirements (already met):** the permission is requested only after the user opens *Bank SMS* and taps *Allow*, behind the disclosure (`src/app/sms-capture.tsx`); the *Older bank messages* card in Bills only leads to that screen until SMS access is on; the app works without it; nothing is uploaded; turning it off is explained on the screen.
 
 **Ship order that avoids blocking:**
 1. Set `PLAY_INCLUDE_SMS=false`, release notification capture first, and submit the declaration with the video.

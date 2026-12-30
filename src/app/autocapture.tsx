@@ -130,7 +130,7 @@ export default function AutocaptureScreen() {
       <Card style={{ paddingVertical: 0 }}>
         <Row
           title="Bank SMS"
-          subtitle="Read your bank’s transaction texts directly, including the last 90 days"
+          subtitle="Read your bank’s transaction texts directly, up to a year back"
           onPress={() => router.push('/sms-capture')}
           right={<T muted>›</T>}
         />

@@ -7,7 +7,7 @@ All reading and parsing happens **on the phone**. Raw message, notification and 
 | Source | What the user does | Needs | Available in |
 |---|---|---|---|
 | [Paste bank SMS](#paste-bank-sms) | Copies messages into the Bills inbox | Nothing | Every build |
-| [Bank SMS capture](#bank-sms-capture) | Allows SMS access once; optional 90-day import | `READ_SMS`, `RECEIVE_SMS` | Play build only |
+| [Bank SMS capture](#bank-sms-capture) | Allows SMS access once; reads older messages on request, up to a year back | `READ_SMS`, `RECEIVE_SMS` | Play build only |
 | [Payment-app notifications](#payment-app-notifications) | Turns on Notification access once | Notification listener | Play build (and the `-autocapture` APK) |
 | [Share to Hisaab](#share-to-hisaab) | Shares an order email/receipt from another app | Nothing | Android, every build |
 | [CSV expense import](#csv-expense-import) | Picks a CSV file in Settings | Nothing | Every build |
@@ -30,14 +30,14 @@ OTPs, mandates ("will be debited"), bill reminders, offers, requests and failed 
 
 - **Live capture:** `SmsReceiver` (registered for `SMS_RECEIVED`) receives every incoming SMS and joins multipart messages. It keeps only bank/UPI transactions:
   - the sender is an alphanumeric DLT header (`AX-HDFCBK`, `VM-SBIUPI`, `JD-ICICIT-S`, `HDFCBK`), never a phone number;
-  - the body has a rupee amount and debit/credit wording, and isn't an OTP.
+  - the body has a rupee amount and debit/credit wording, and isn't an OTP. SBI's "debited by 150.0" (no currency), Union Bank's "Rs:430.00" and Bank of Baroda's "Dr. from A/C" count too.
 
   Kept messages wait in a private queue (max 300). The app moves them into the inbox on start, on every return to the foreground (`useSmsCapture`) and in the daily background task.
-- **Last 90 days:** *Import the last 90 days* reads the SMS inbox from that date onwards (`readInbox`, paged, oldest first) through the same filter and parser. It reports "Found N transactions: X added, Y already in Hisaab", and it's safe to run again.
+- **Older messages:** *Find older payments*, in *Bills → Older bank messages* and on the Bank SMS screen, reads the SMS inbox for the last 90 days, 6 months or year (`LOOK_BACK`), through the same filter and parser. It goes page by page (`readInbox`, oldest first) and writes in steps of 50, so the count moves and the app stays usable. It reports how many payments it found, how many are new and how many were already there, and it's safe to run again. Until SMS access is allowed, the card in Bills only opens the Bank SMS screen, where the disclosure is.
 - **Two gates:** the Kotlin filter (`SmsFilter.kt`) runs before anything is stored; the JS side re-checks every item (`filter.ts`) and then parses it. Personal messages never reach the database.
 - **Date:** the date written in the message, or else the day it was received.
 
-Code: `modules/sms-capture` (Kotlin: `SmsReceiver`, `SmsFilter`, `SmsStore`, `SmsCaptureModule`), `src/features/smscapture/` (`filter.ts`, `ingest.ts`, `native.ts`), `src/app/sms-capture.tsx`.
+Code: `modules/sms-capture` (Kotlin: `SmsReceiver`, `SmsFilter`, `SmsStore`, `SmsCaptureModule`), `src/features/smscapture/` (`filter.ts`, `ingest.ts`, `native.ts`, `OlderMessages.tsx`), `src/features/bills/Inbox.tsx`, `src/app/sms-capture.tsx`.
 
 ## Payment-app notifications
 
@@ -89,7 +89,18 @@ One UPI payment usually announces itself several times: the bank's SMS, the paym
    - it hasn't already been paired.
 
    The newer item then **enriches** the existing draft (payee name, reference, account) instead of adding a second one. Each draft pairs at most once, so two real ₹480 payments two hours apart stay two drafts.
-3. **Inbox → ledger:** once a draft is added or dismissed, its key stays, so the same message can't bring it back.
+3. **Inbox → ledger:** once a draft is added, linked or dismissed, its key stays, so the same message can't bring it back. The text of the message is deleted at that moment.
+
+## Matching with what's already in Hisaab
+
+People type expenses in before (or without) the bank's message, so every waiting draft is compared with the ledger each time the inbox is drawn. That covers drafts from any source and any age. The rules are in `src/domain/matchPayment.ts`, the rows come from `src/db/repo/draftMatch.ts`.
+
+- **Compared with:** bills I paid (the amount I handed over, not my share), money back on a bill, incomes, and settle-ups and deposits to or from me. Never a bill someone else paid. A foreign-currency entry counts with the rupees it came to.
+- **Score:** amount, day and payee's name together. The same amount can be up to 6 days off (11 when the name fits; 3 for small round amounts such as ₹20, which repeat all week). A similar amount, up to 5% off, has to be nearer. A round number or a bank's fee is a better reason to differ than none.
+- **One to one:** an entry is suggested for one draft only, the best fit first. Two ₹480 payments and one ₹480 bill give one suggestion and one new draft. An entry that was added from a message, or is linked to one, is not suggested again.
+- **The person decides:** *Yes, link it* closes the draft (`status = added`, `result_id` = the entry) and changes nothing in the entry. *Pick another* lists everything around that day, with a search over all of it (`src/app/match.tsx`). *It's new* is remembered in the draft's `payload_json.notSame`. *Link all* covers only the same amount within a day with no second candidate, and asks first. Everything has *Undo*.
+- **Settling up:** when a balance is open in that direction and the message has the friend's UPI ID, their name, or exactly the open amount, the card offers *Settle up with …*. The payment is recorded on the day and time of the message. With two friends to choose from it doesn't guess; the list under *Already added? Find it* has everyone.
+- **Long inboxes:** more than 12 drafts are folded into months, 20 cards at a time, each month with *Dismiss all*. Chips show only the matched ones or only the new ones.
 
 Code for the twin rules: `src/features/smscapture/ingest.ts`, `src/features/autocapture/ingest.ts`, `src/db/repo/drafts.ts`, `src/features/share/ingest.ts`.
 

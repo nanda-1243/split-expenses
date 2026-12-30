@@ -32,7 +32,7 @@ TRACK YOUR OWN MONEY
 • Personal expenses and income side by side
 • Bills inbox: paste a bank SMS and Hisaab reads the amount, payee, date and UPI reference
 • Auto-capture (optional): turns Google Pay, PhonePe, Paytm, CRED and bank payment notifications into drafts you confirm with one tap
-• Bank SMS (optional): your bank's transaction texts become drafts automatically, including the last 90 days already on your phone; OTPs and personal messages are ignored
+• Bank SMS (optional): your bank's transaction texts become drafts automatically, including older ones already on your phone (up to a year), and matched with what you already added; OTPs and personal messages are ignored
 • Share to Hisaab: share an order email or receipt from Swiggy, Zomato, Zepto, Amazon, Flipkart and more, and the total becomes a draft
 • Import from a spreadsheet (CSV); the same payment is never added twice
 • Recurring bills and income with reminders

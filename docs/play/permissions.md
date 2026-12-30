@@ -17,7 +17,7 @@
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE` | WorkManager (via expo-background-task) | both | *Expected*: WorkManager's own scheduling. Confirm in `permissions-*.txt` |
 | `com.google.android.c2dm.permission.RECEIVE` | Firebase messaging (via expo-notifications) | both | *Expected*: push delivery capability. Hisaab sends no push notifications today; confirm in `permissions-*.txt` |
 | **Notification listener service** (`BIND_NOTIFICATION_LISTENER_SERVICE`, declared on `PaymentNotificationListener`) | `modules/notification-capture` | **play / autocapture only** | Auto-capture of payment notifications. It's a service binding rather than a runtime permission: the user enables it in Android *Settings → Notification access* |
-| `READ_SMS` | `modules/sms-capture` | **play / autocapture only** (not with `PLAY_INCLUDE_SMS=false`) | One-time import of the last 90 days of bank/UPI transaction SMS, when the user taps *Import the last 90 days*. Runtime permission, asked on the *Bank SMS* screen after the disclosure |
+| `READ_SMS` | `modules/sms-capture` | **play / autocapture only** (not with `PLAY_INCLUDE_SMS=false`) | Reads bank/UPI transaction SMS already on the phone, only when the user taps *Find older payments*, for the period they choose (90 days, 6 months or at most 1 year). Runtime permission, asked on the *Bank SMS* screen after the disclosure |
 | `RECEIVE_SMS` (+ `SmsReceiver`, protected by `BROADCAST_SMS`) | `modules/sms-capture` | **play / autocapture only** (not with `PLAY_INCLUDE_SMS=false`) | New bank/UPI transaction SMS become Bills inbox drafts as they arrive. Runtime permission, asked together with `READ_SMS` |
 
 ### Removed on purpose (`app.json` → `android.blockedPermissions`)

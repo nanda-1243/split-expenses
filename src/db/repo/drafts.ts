@@ -21,7 +21,17 @@ import { listRules } from './rules';
  * draft is turned into a real expense/income (or dismissed), resolve it.
  */
 export function markDraftResolved(db: AppDB, id: string, status: 'added' | 'dismissed', resultId?: string) {
-  db.update(drafts).set({ status, resultId: resultId ?? null }).where(eq(drafts.id, id)).run();
+  resolveDrafts(db, [{ id, resultId }], status);
+}
+
+/** Many at once (a whole month, "link all"): one write, one redraw. The text of a message goes with it. */
+export function resolveDrafts(db: AppDB, items: readonly { id: string; resultId?: string }[], status: 'added' | 'dismissed') {
+  if (items.length === 0) return;
+  db.transaction((tx) => {
+    for (const { id, resultId } of items) tx.update(drafts).set({ status, resultId: resultId ?? null }).where(eq(drafts.id, id)).run();
+    // Also catches the ones dealt with before this wiped them.
+    tx.update(drafts).set({ rawText: null }).where(and(ne(drafts.status, 'pending'), sql`${drafts.rawText} IS NOT NULL`)).run();
+  });
   emitChange('drafts');
 }
 
@@ -174,22 +184,29 @@ export function draftTime(d: Pick<Draft, 'occurredOn' | 'payloadJson'>): string 
   }
 }
 
-export function dismissDraft(db: AppDB, id: string) {
-  markDraftResolved(db, id, 'dismissed');
+export function dismissDrafts(db: AppDB, ids: readonly string[]) {
+  resolveDrafts(db, ids.map((id) => ({ id })), 'dismissed');
 }
 
-/** Undo a dismissal. */
-export function restoreDraft(db: AppDB, id: string) {
-  db.update(drafts).set({ status: 'pending', resultId: null }).where(eq(drafts.id, id)).run();
+export const dismissDraft = (db: AppDB, id: string) => dismissDrafts(db, [id]);
+
+/** Undo a dismissal or a link. */
+export function restoreDrafts(db: AppDB, ids: readonly string[]) {
+  db.transaction((tx) => {
+    for (const id of ids) tx.update(drafts).set({ status: 'pending', resultId: null }).where(eq(drafts.id, id)).run();
+  });
   emitChange('drafts');
 }
+
+export const restoreDraft = (db: AppDB, id: string) => restoreDrafts(db, [id]);
 
 /**
  * Housekeeping for resolved drafts: scrub raw SMS text (privacy) but keep the
  * row so its dedupe key still blocks re-imports; rows older than
- * `retainDays` are removed entirely.
+ * `retainDays` are removed entirely. That has to stay longer than the furthest
+ * an import reaches back (a year), or a dismissed message comes back as new.
  */
-export function clearResolved(db: AppDB, today: string, retainDays = 180): { scrubbed: number; deleted: number } {
+export function clearResolved(db: AppDB, today: string, retainDays = 800): { scrubbed: number; deleted: number } {
   const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - retainDays * 86_400_000).toISOString().slice(0, 10);
   const resolved = ne(drafts.status, 'pending');
   const deleted = db.delete(drafts).where(and(resolved, lt(drafts.occurredOn, cutoff))).run();

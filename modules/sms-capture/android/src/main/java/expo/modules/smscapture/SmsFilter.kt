@@ -12,8 +12,10 @@ package expo.modules.smscapture
 internal object SmsFilter {
   private val HEADER = Regex("^(?:[A-Z]{2}-)?[A-Z0-9]{5,9}(?:-[A-Z])?$")
   private val HAS_LETTER = Regex("[A-Z]")
-  private val AMOUNT = Regex("(?i)(?:rs\\.?|inr|₹)\\s?[0-9]")
-  private val MONEY_WORD = Regex("(?i)\\b(?:debited|credited|spent|withdrawn|paid|received|sent|deducted|refund(?:ed)?|reversed|deposited|purchase)\\b")
+  // "Rs.250", "Rs:250" (Union Bank), or SBI's "debited by 150.0", which names no currency.
+  private val AMOUNT = Regex("(?i)(?:rs\\.?|inr|₹)\\s?:?\\s?[0-9]|\\b(?:debited|credited) by [0-9]")
+  // Bank of Baroda writes "Dr. from A/C" and "Cr. to A/C".
+  private val MONEY_WORD = Regex("(?i)\\b(?:debited|credited|spent|withdrawn|paid|received|sent|deducted|refund(?:ed)?|reversed|deposited|purchase|dr\\.? from a/?c|cr\\.? to a/?c)\\b")
   private val OTP = Regex("(?i)\\botp\\b|one[\\s-]?time[\\s-]?pass(?:word|code)|verification code")
 
   fun isBankSender(address: String?): Boolean {

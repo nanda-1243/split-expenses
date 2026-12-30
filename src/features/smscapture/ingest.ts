@@ -1,5 +1,5 @@
 /**
- * Bank/UPI SMS (live capture and inbox backfill) → Bills inbox drafts. Pure TypeScript + SQLite
+ * Bank/UPI SMS (live capture and older messages) → Bills inbox drafts. Pure TypeScript + SQLite
  * (no native imports), so it runs in tests and in the background task alike.
  *
  * Dedupe, so one payment never shows up twice whichever way it arrives (this SMS, the payment
@@ -14,14 +14,14 @@
  *     has no receive time) is the same payment: it is enriched (merchant/ref/account) instead of
  *     adding a second draft. Each draft pairs at most once.
  */
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, between, eq, gte, inArray, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
 import { parseSmsDetailed, stableHash, type ParsedTxn } from '../../domain/sms';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
 import { getSetting, setSetting } from '../../db/repo/common';
 import { listRules } from '../../db/repo/rules';
-import { categories, drafts } from '../../db/schema';
+import { categories, DRAFT_STATUSES, drafts } from '../../db/schema';
 import type { AppDB } from '../../db/types';
 import { uuidv7 } from '../../lib/id';
 import { keepSms } from './filter';
@@ -58,6 +58,8 @@ export interface SmsPayload {
 
 export const SMS_TWIN_WINDOW_MS = 15 * 60 * 1000;
 const LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+/** A payment's day and the day its message came are never this far apart. */
+const INDEX_SPAN_MS = 31 * 24 * 60 * 60 * 1000;
 
 const INCOME_HINTS: [RegExp, string][] = [
   [/\bsalary\b|\bsal\b|payroll/i, 'inc_salary'],
@@ -128,8 +130,11 @@ function suggestion(db: AppDB, txn: ParsedTxn, rulesList: ReturnType<typeof list
   return { categoryId: s.categoryId, groupId: s.groupId };
 }
 
-/** Turn SMS items (drained or read from the inbox) into drafts. Never throws on bad input. */
-export function ingestSmsItems(db: AppDB, items: readonly unknown[]): SmsIngestResult {
+/**
+ * Turn SMS items (drained or read from the inbox) into drafts. Never throws on bad input.
+ * `quiet`: more is coming, so the caller tells the screens once at the end.
+ */
+export function ingestSmsItems(db: AppDB, items: readonly unknown[], quiet = false): SmsIngestResult {
   const result: SmsIngestResult = { received: items.length, added: 0, duplicates: 0, paired: 0, rejected: 0, filtered: 0, malformed: 0, ids: [] };
   if (items.length === 0) return result;
   const rulesList = listRules(db);
@@ -166,7 +171,16 @@ export function ingestSmsItems(db: AppDB, items: readonly unknown[]): SmsIngestR
       const candidates = tx
         .select()
         .from(drafts)
-        .where(and(eq(drafts.direction, txn.direction), eq(drafts.amountMinor, txn.amountMinor), gte(drafts.createdAt, since)))
+        .where(
+          and(
+            // Status and day only let SQLite use drafts_status_idx: a year of messages is thousands of these lookups.
+            inArray(drafts.status, [...DRAFT_STATUSES]),
+            between(drafts.occurredOn, localDay(sms.receivedAt - INDEX_SPAN_MS), localDay(sms.receivedAt + INDEX_SPAN_MS)),
+            eq(drafts.direction, txn.direction),
+            eq(drafts.amountMinor, txn.amountMinor),
+            gte(drafts.createdAt, since),
+          ),
+        )
         .all();
       const distance = (d: (typeof candidates)[number]) => {
         const t = parsePayload(d.payloadJson).postedAt;
@@ -222,7 +236,7 @@ export function ingestSmsItems(db: AppDB, items: readonly unknown[]): SmsIngestR
       changed = true;
     }
   });
-  if (changed) emitChange('drafts');
+  if (changed && !quiet) emitChange('drafts');
   return result;
 }
 
@@ -243,18 +257,28 @@ export function drainAndIngestSms(db: AppDB, source: SmsQueueSource | null): Sms
   return ingestSmsItems(db, items);
 }
 
-// ---- one-time inbox backfill ------------------------------------------------------------------
+// ---- older messages, on request -----------------------------------------------------------------
 
 export interface InboxReader {
   readInbox(sinceMs: number, limit: number): Promise<unknown[]>;
 }
+
+/**
+ * How far back someone can ask to go. What Hisaab says it reads names the longest one (the Bank SMS
+ * screen, the privacy policy, and the SMS declaration in docs/08-android-release.md §8a): change them together.
+ */
+export const LOOK_BACK = [
+  { days: 90, label: '90 days' },
+  { days: 180, label: '6 months' },
+  { days: 365, label: '1 year' },
+] as const;
 
 export interface BackfillResult {
   /** Transaction SMS found in the inbox. */
   found: number;
   /** Of those, new drafts added to the Bills inbox. */
   added: number;
-  /** Of those, already in Hisaab (same SMS, or the same payment from another source). */
+  /** Of those, already in the inbox or dealt with (same SMS, or the same payment from another source). */
   alreadyInHisaab: number;
   /** Bank-looking messages that weren't completed transactions (offers, OTPs, failed…). */
   skipped: number;
@@ -274,6 +298,27 @@ export function lastBackfill(db: AppDB): BackfillResult | null {
   }
 }
 
+/** "the last 6 months" */
+export function lookBackWords(days: number): string {
+  return `the last ${days === 365 ? 'year' : (LOOK_BACK.find((l) => l.days === days)?.label ?? `${days} days`)}`;
+}
+
+export function describeBackfill(r: BackfillResult): string {
+  const span = lookBackWords(r.days);
+  if (r.found === 0) return `No bank payments in ${span}.`;
+  const one = r.found === 1;
+  const rest =
+    r.added === 0 ? (one ? 'It was already here.' : 'All of them were already here.')
+    : r.alreadyInHisaab === 0 ? (one ? 'It’s new in your inbox.' : 'All of them are new in your inbox.')
+    : `${r.added} ${r.added === 1 ? 'is' : 'are'} new in your inbox, and ${r.alreadyInHisaab} ${r.alreadyInHisaab === 1 ? 'was' : 'were'} already here.`;
+  return `Found ${r.found} payment${one ? '' : 's'} in ${span}. ${rest}`;
+}
+
+/** The most the phone hands over at once (SmsCaptureModule.kt). */
+const MAX_PAGE = 2000;
+/** Written in small steps, so the count on the button moves and the app keeps answering. */
+const STEP = 50;
+
 /**
  * Read the last `days` of transaction SMS from the phone's inbox and add them to the Bills inbox.
  * Idempotent: running it again (or after live capture) adds nothing already there.
@@ -281,29 +326,55 @@ export function lastBackfill(db: AppDB): BackfillResult | null {
 export async function runBackfill(
   db: AppDB,
   reader: InboxReader,
-  opts: { days?: number; now?: number; pageSize?: number; maxPages?: number; onProgress?: (scanned: number) => void } = {},
+  opts: { days?: number; now?: number; pageSize?: number; onProgress?: (scanned: number) => void } = {},
 ): Promise<BackfillResult> {
   const days = opts.days ?? 90;
   const now = opts.now ?? Date.now();
-  const pageSize = opts.pageSize ?? 500;
-  const maxPages = opts.maxPages ?? 20;
+  let limit = opts.pageSize ?? 500;
   let since = now - days * 24 * 60 * 60 * 1000;
   const total = { found: 0, added: 0, alreadyInHisaab: 0, skipped: 0 };
   let scanned = 0;
-  for (let page = 0; page < maxPages; page++) {
-    const raw = await reader.readInbox(since, pageSize);
-    const items = Array.isArray(raw) ? raw : [];
-    if (items.length === 0) break;
-    const r = ingestSmsItems(db, items);
-    total.added += r.added;
-    total.alreadyInHisaab += r.duplicates + r.paired;
-    total.found += r.added + r.duplicates + r.paired;
-    total.skipped += r.rejected;
-    scanned += items.length;
-    opts.onProgress?.(scanned);
-    const last = coerceSms(items[items.length - 1]);
-    if (items.length < pageSize || !last) break;
-    since = last.receivedAt + 1;
+  // The next page starts at the instant the last one ended, because more may have arrived in it.
+  let seen = new Set<string>();
+  const key = (m: CapturedSms) => `${m.sender}|${m.body}`;
+  try {
+    for (;;) {
+      const raw = await reader.readInbox(since, limit);
+      const page = Array.isArray(raw) ? raw : [];
+      const items = page.filter((x) => {
+        const m = coerceSms(x);
+        return !m || m.receivedAt !== since || !seen.has(key(m));
+      });
+      for (let i = 0; i < items.length; i += STEP) {
+        const step = items.slice(i, i + STEP);
+        const r = ingestSmsItems(db, step, true);
+        total.added += r.added;
+        total.alreadyInHisaab += r.duplicates + r.paired;
+        total.found += r.added + r.duplicates + r.paired;
+        total.skipped += r.rejected;
+        scanned += step.length;
+        opts.onProgress?.(scanned);
+        await new Promise((next) => setTimeout(next, 0));
+      }
+      const last = coerceSms(page[page.length - 1]);
+      if (page.length < limit || !last) break;
+      if (last.receivedAt > since) {
+        since = last.receivedAt;
+        seen = new Set();
+      } else if (limit < MAX_PAGE) {
+        limit = Math.min(MAX_PAGE, limit * 2); // a whole page from one instant: ask for more of it
+      } else {
+        since++;
+        seen = new Set();
+      }
+      for (const x of page) {
+        const m = coerceSms(x);
+        if (m && m.receivedAt === since) seen.add(key(m));
+      }
+    }
+  } finally {
+    // Also when the phone stops handing over halfway: what came in is there.
+    if (total.added || total.alreadyInHisaab) emitChange('drafts');
   }
   const result: BackfillResult = { ...total, finishedAt: new Date(now).toISOString(), days };
   setSetting(db, BACKFILL_KEY, JSON.stringify(result));
