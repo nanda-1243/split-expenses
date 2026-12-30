@@ -20,6 +20,13 @@ Hisaab has three looks. They change how things are drawn, never what they say or
 - **Plain cards are for content, lists sit on the page.** `Card` with no vertical padding is a list.
 - **Check all of them:** `node e2e/looks.cjs` photographs the main screens in every look, light and dark, and fails on nested controls, text off the screen or console errors.
 
+## The shared cost picture
+**Share with the group** (Summary, Cost per member) sends a picture. It goes to people without the app, so it doesn't follow this phone's look: the sender picks a scene, and each scene brings its own card, colours and typeface.
+
+- `features/group/picture/costPicture.ts` works out the whole picture as plain data, with the widths of the letters from `widths.generated.ts` (`node scripts/build-text-widths.mjs` after a font changes). `PictureSvg.tsx` turns it into react-native-svg, and `toPng` into a file.
+- One file per scene in `picture/scenes`, listed in `scenes/index.ts`. `scenes/scene.ts` says how to add one.
+- `test/cost-picture.test.ts` checks every listed scene: words readable on it, and nothing running over with long names, 40 members, crores, other scripts.
+
 ## Assets
 - Fonts (SIL Open Font License, texts in `assets/fonts/`) are cut down to Latin, punctuation and currency signs. Other scripts fall back to the phone's own font.
 - Icons: [Phosphor](https://phosphoricons.com) (MIT). Add one in `scripts/build-icons.mjs`.

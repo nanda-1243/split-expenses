@@ -58,7 +58,7 @@ export function costPicture(input: CostPictureInput, scene: Scene): CostPicture 
 
   // Columns are as wide as their widest figure.
   const FIG = 15.5;
-  const widest = (texts: string[], font: PicFont, size: number) => Math.ceil(Math.max(...texts.map((s) => textWidth(s, font, size))));
+  const widest = (texts: string[], font: PicFont, size: number) => Math.ceil(Math.max(0, ...texts.map((s) => textWidth(s, font, size))));
   const costW = widest([...rows.map((r) => r.cost), total, 'Total cost'], f.bold, FIG);
   const paidW = widest([...rows.map((r) => r.paid), paidTotal, 'Paid'], f.semi, FIG);
   const balanceW = widest(rows.map((r) => r.balance), f.semi, FIG);
@@ -133,11 +133,11 @@ const HORIZON = 212;
 /** A scene, 360 wide and as tall as the picture needs. */
 function backdrop(scene: Scene, height: number, drop: number): { defs: PicNode; nodes: PicNode[] } {
   return {
-    defs: el('defs', {}, [fade('sky', scene.sky), fade('land', scene.land)]),
+    defs: el('defs', {}, [fade(`sky-${scene.id}`, scene.sky), fade(`land-${scene.id}`, scene.land)]),
     nodes: [
-      rect(0, 0, PHONE, HORIZON + 2 + drop, 'url(#sky)'),
+      rect(0, 0, PHONE, HORIZON + 2 + drop, `url(#sky-${scene.id})`),
       at(0, drop, scene.top),
-      rect(0, HORIZON + drop, PHONE, height - HORIZON - drop, 'url(#land)'),
+      rect(0, HORIZON + drop, PHONE, height - HORIZON - drop, `url(#land-${scene.id})`),
       at(0, height - FOOT, scene.foot),
     ],
   };

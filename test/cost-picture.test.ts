@@ -87,7 +87,7 @@ describe.each(SCENES.map((s) => [s.id, s] as const))('the scene “%s”', (_, s
   it('leaves the words on it readable', () => {
     for (const name of ['Coorg weekend', 'Office offsite at Mahabaleshwar and Panchgani']) {
       const { nodes, height } = draw(TRIP, { scene, name });
-      const skyHeight = Number(all(nodes).find((n) => n.attrs.fill === 'url(#sky)')!.attrs.height);
+      const skyHeight = Number(all(nodes).find((n) => n.attrs.fill === `url(#sky-${scene.id})`)!.attrs.height);
       for (const t of placedTexts(nodes).filter((x) => !x.onCard && x.text !== 'Shared from Hisaab')) {
         const large = t.size >= 24 || (t.size >= 18.5 && t.font.endsWith('Bold'));
         const behind = scene.look.titleOn ? [rgb(scene.look.titleOn)] : [t.y - t.size * 0.7, t.y].map((y) => colourAt(scene.sky, y / skyHeight));

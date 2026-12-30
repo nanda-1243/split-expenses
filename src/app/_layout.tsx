@@ -105,6 +105,7 @@ export default function RootLayout() {
           <Stack.Screen name="group/new" options={{ presentation: 'modal', title: 'New group' }} />
           <Stack.Screen name="group/[id]" options={{ title: 'Group', headerShown: false }} />
           <Stack.Screen name="group/fix-timeline" options={{ title: 'Fix timeline' }} />
+          <Stack.Screen name="group/share-cost" options={{ title: 'Share the cost' }} />
           <Stack.Screen name="settle" options={{ presentation: 'modal', title: 'Settle up' }} />
           <Stack.Screen name="payment" options={{ presentation: 'modal', title: 'Payment' }} />
           <Stack.Screen name="person/[id]" options={{ presentation: 'modal', title: 'Edit person' }} />
