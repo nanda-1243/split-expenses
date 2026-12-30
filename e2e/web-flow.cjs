@@ -160,7 +160,7 @@ const BASE = process.env.BASE ?? 'http://localhost:8081';
 
   step('group Summary tab: total + A/B/C/D statement');
   await tab('Summary');
-  await page.getByText('Total group spending').waitFor();
+  await page.getByText('Total spent').waitFor();
   const sum = await body();
   if (!sum.includes('₹10,800.00')) throw new Error('expected group total ₹10,800.00\n' + sum.slice(0, 800));
   if (!sum.includes('Final balance')) throw new Error('expected final balance statement');

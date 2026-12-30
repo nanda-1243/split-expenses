@@ -11,6 +11,7 @@ import { Card, Chip, Field, Labelled, Money, SectionHeader, T } from '../../ui/c
 import { Segmented } from '../../ui/Segmented';
 import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
+import { MonthSpending, type SpendingView } from './MonthSpending';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
 import { depositNote, spendingRows, spendingShareText } from './spendingShare';
 
@@ -28,6 +29,8 @@ const ALL_TIME_VISIBLE_DAYS = 31;
 export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
   const t = useTheme();
   const { group, me, name } = ctx;
+  // A trip is one story: it opens on its whole cost. A flat is lived in month by month.
+  const [view, setView] = useState<SpendingView>(ctx.group.type === 'trip' ? 'all' : 'month');
   const [currency, setCurrency] = useState<string | undefined>(undefined);
   const hasTripDates = !!group.startOn;
   const [pickedKind, setRangeKind] = useState<RangeKind>(hasTripDates ? 'trip' : 'all');
@@ -61,6 +64,8 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
   const rangeTotal = days.reduce((a, d) => a + d.amountMinor, 0);
   const mine = s.members.find((m) => m.personId === me);
   const others = s.members.filter((m) => m.personId !== me);
+  // With a month on top, the totals further down say that they still cover everything.
+  const allTime = view === 'month' && s.expenseCount > 0 ? <T variant="small" muted>All time</T> : undefined;
   const maxCat = Math.max(1, ...s.byCategory.map((c) => c.amountMinor));
 
   return (
@@ -73,15 +78,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
         </View>
       )}
 
-      <Card style={{ marginTop: space.md }}>
-        <T variant="small" muted>
-          Total group spending
-        </T>
-        <Money minor={s.totalSpendMinor} currency={cur} variant="h1" colored={false} />
-        <T variant="small" muted>
-          {s.expenseCount} {s.expenseCount === 1 ? 'expense' : 'expenses'} · deposits and settle-up payments aren’t spending, so they’re not counted
-        </T>
-      </Card>
+      <MonthSpending groupId={group.id} me={me} currency={cur} view={view} onView={setView} />
 
       {/* Day-wise totals */}
       <SectionHeader title="Day-wise spending" />
@@ -137,7 +134,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       {/* Everyone's totals, visible to every member (with sync, each member's app shows the same). */}
       {s.members.length > 0 && (
         <>
-          <SectionHeader title="Cost per member" />
+          <SectionHeader title="Cost per member" right={allTime} />
           {t.look === 'faces' ? <CostBars rows={spendingRows(s.members, me)} currency={cur} /> : null}
           <Card style={{ paddingVertical: 0 }}>
             <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -205,7 +202,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       {/* Your statement */}
       {mine && (
         <>
-          <SectionHeader title="Your spending" />
+          <SectionHeader title="Your spending" right={allTime} />
           <Card>
             <Statement m={mine} currency={cur} isMe />
           </Card>
@@ -214,7 +211,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
 
       {others.length > 0 && (
         <>
-          <SectionHeader title="Others’ spending" />
+          <SectionHeader title="Others’ spending" right={allTime} />
           <Card style={{ paddingVertical: space.xs }}>
             {others.map((m) => {
               const open = expanded === m.personId;
@@ -249,7 +246,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       )}
 
       {/* Categories */}
-      <SectionHeader title="By category" />
+      <SectionHeader title="By category" right={allTime} />
       <Card>
         {s.byCategory.length === 0 ? (
           <T muted>No spending yet.</T>

@@ -168,7 +168,7 @@ export default function Tutorial() {
           <Page title="What it really cost" intro="Paying a bill isn’t the same as what the trip cost you. Your cost is your share of everything, whoever paid.">
             <Figures head={['', 'Cost', 'Paid']} rows={costs(bills).map((c) => [nameOf(c.id), money(c.cost), money(c.paid)])} total={['Total', money(bills.reduce((a, b) => a + b.amountMinor, 0)), money(bills.reduce((a, b) => a + b.amountMinor, 0))]} />
             <T style={{ marginTop: space.md }}>{costSentence(costs(bills))}</T>
-            <Tip>You’ll find this in a group under Summary. Money a friend hands you for bookings is a deposit: it changes who owes whom, but it’s nobody’s cost.</Tip>
+            <Tip>You’ll find this in a group under Summary, and at the top what the group spent each month, with your share. Money a friend hands you for bookings is a deposit: it changes who owes whom, but it’s nobody’s cost.</Tip>
           </Page>
         )}
 

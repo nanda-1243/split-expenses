@@ -164,7 +164,14 @@ Hisaab never moves money itself. UPI payments happen in your own UPI app.
 
 Paying a bill isn't the same as what the trip cost you. Someone may have paid ₹61,586 when their own share was ₹19,186.
 
-The **Summary** tab shows the total, spending day by day, and **Cost per member**:
+The **Summary** tab opens with what the group spent and **your share** of it:
+
+- **All time** adds up everything since the first bill.
+- **By month** shows one month beside the two before it. Use the arrows, or tap a bar, to open another month.
+
+A trip opens on All time, any other group on its latest month. Deposits and settle-ups aren't spending, so they're left out, and discounts come off.
+
+Below that you see spending day by day, and **Cost per member**:
 
 - **Total cost** is that person's share of everything, whoever paid.
 - **Paid** is what they paid in bills.

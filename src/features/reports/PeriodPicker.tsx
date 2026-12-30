@@ -89,7 +89,8 @@ export function PeriodPicker({ sel, onChange }: { sel: Selection; onChange: (s: 
   );
 }
 
-function StepButton({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
+/** ‹ or › beside a month. */
+export function StepButton({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
   const t = useTheme();
   return (
     <Pressable

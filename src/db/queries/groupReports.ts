@@ -184,6 +184,44 @@ export function groupSummary(db: AppDB, groupId: string, currency?: string): Gro
   };
 }
 
+export interface GroupMonth {
+  /** YYYY-MM */
+  ym: string;
+  /** What the group spent that month; below zero when refunds outweigh the bills. */
+  totalMinor: number;
+  /** `personId`'s share of those expenses, whoever paid. */
+  shareMinor: number;
+  expenseCount: number;
+}
+
+/**
+ * Spending per calendar month in one currency, oldest first; months without expenses are left out.
+ * Counts what groupSummary counts, so the months add up to its totalSpendMinor and to that
+ * member's shareMinor: discounts come off, settle-ups and deposits aren't spending.
+ */
+export function groupMonths(db: AppDB, groupId: string, currency: string, personId: string): GroupMonth[] {
+  const ym = sql<string>`substr(${expenses.spentOn}, 1, 7)`;
+  const inCur = and(eq(expenses.groupId, groupId), isNull(expenses.deletedAt), eq(expenses.currency, currency));
+  const shares = new Map(
+    db
+      .select({ ym, v: sql<number>`sum(${expenseSplits.amountMinor})` })
+      .from(expenseSplits)
+      .innerJoin(expenses, eq(expenses.id, expenseSplits.expenseId))
+      .where(and(inCur, eq(expenseSplits.personId, personId)))
+      .groupBy(ym)
+      .all()
+      .map((r) => [r.ym, Number(r.v)]),
+  );
+  return db
+    .select({ ym, total: sql<number>`sum(${expenses.amountMinor})`, n: sql<number>`count(*)` })
+    .from(expenses)
+    .where(inCur)
+    .groupBy(ym)
+    .orderBy(asc(ym))
+    .all()
+    .map((r) => ({ ym: r.ym, totalMinor: Number(r.total), shareMinor: shares.get(r.ym) ?? 0, expenseCount: Number(r.n) }));
+}
+
 /**
  * Whole-group CSV: one row per expense (with each person's share as its own
  * column) and one row per settle-up payment. Amounts are plain decimals
