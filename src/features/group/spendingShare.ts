@@ -47,13 +47,17 @@ export function spendingRows(members: MemberSpendingInput[], me: string): Member
     .sort((a, b) => b.shareMinor - a.shareMinor || a.name.localeCompare(b.name));
 }
 
+/** "gets back ₹500.00", "owes ₹500.00" or "settled". */
+export function balanceNote(m: MemberSpendingInput, currency: string): string {
+  if (m.finalBalanceMinor === 0) return 'settled';
+  return `${m.finalBalanceMinor > 0 ? 'gets back' : 'owes'} ${formatMoney(Math.abs(m.finalBalanceMinor), currency)}`;
+}
+
 export function spendingShareText(groupName: string, rows: MemberSpendingRow[], totalMinor: number, currency: string): string {
   const fmt = (v: number) => formatMoney(v, currency);
   const lines = rows.map((r) => {
-    const bal =
-      r.finalBalanceMinor > 0 ? `gets back ${fmt(r.finalBalanceMinor)}` : r.finalBalanceMinor < 0 ? `owes ${fmt(-r.finalBalanceMinor)}` : 'settled';
     const dep = depositNote(r, currency);
-    return `• ${r.name}: total cost ${fmt(r.shareMinor)} · paid ${fmt(r.paidMinor)}${dep ? ` · ${dep}` : ''} · ${bal}`;
+    return `• ${r.name}: total cost ${fmt(r.shareMinor)} · paid ${fmt(r.paidMinor)}${dep ? ` · ${dep}` : ''} · ${balanceNote(r, currency)}`;
   });
   return [
     `${groupName}: cost per member`,

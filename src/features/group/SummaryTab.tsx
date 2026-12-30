@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { groupSummary, type MemberStatement } from '../../db/queries/groupReports';
 import { getTripChecklist, setTripChecklistItem } from '../../db/repo/groups';
@@ -13,7 +13,8 @@ import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
 import { MonthSpending, type SpendingView } from './MonthSpending';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
-import { depositNote, spendingRows, spendingShareText } from './spendingShare';
+import { ShareCost } from './ShareCost';
+import { depositNote, spendingRows } from './spendingShare';
 
 type RangeKind = DayRange['kind'];
 const RANGE_ERROR: Record<TripDatesError, string> = {
@@ -185,16 +186,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
             <T variant="small" muted style={{ marginTop: space.sm }}>
               Total cost is each person’s share of the expenses, whoever paid. Paid is what they paid for expenses. Discounts are taken off both. A deposit is money given to another member, so it’s nobody’s cost.
             </T>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Share cost per member"
-              onPress={() => void Share.share({ message: spendingShareText(group.name, spendingRows(s.members, me), s.totalSpendMinor, cur) })}
-              style={{ marginTop: space.sm, minHeight: 44, justifyContent: 'center' }}
-            >
-              <T variant="h3" color={t.primary}>
-                Share with the group
-              </T>
-            </Pressable>
+            <ShareCost name={group.name} type={group.type} rows={spendingRows(s.members, me)} totalMinor={s.totalSpendMinor} currency={cur} />
           </Card>
         </>
       )}
