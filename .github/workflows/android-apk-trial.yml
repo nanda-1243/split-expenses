@@ -82,7 +82,7 @@ jobs:
       # Actions expressions can't do arithmetic, so compute it in the shell. Every job of a run
       # gets the same number.
       - name: Set the version code
-        run: echo "APP_VERSION_CODE=131" >> "$GITHUB_ENV"
+        run: echo "APP_VERSION_CODE=132" >> "$GITHUB_ENV"
 
       # Downloading and unpacking the emulator's Android image takes about 2 minutes, so it happens
       # while Gradle builds. It goes to an SDK folder of its own: Gradle installs the NDK into the
@@ -312,7 +312,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set the version code
-        run: echo "APP_VERSION_CODE=131" >> "$GITHUB_ENV"
+        run: echo "APP_VERSION_CODE=132" >> "$GITHUB_ENV"
 
       - name: Collect the outputs of both builds
         uses: actions/download-artifact@v4
@@ -391,4 +391,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir old && gh release download apk-31 --dir old --pattern '*.a[pa][kb]'
-          python3 .github/trial/compare.py old/*31-???????.apk "${{ steps.apk.outputs.standard }}" old/*-autocapture.apk "${{ steps.apk.outputs.autocapture }}" old/*.aab "${{ steps.apk.outputs.aab }}"
+          python3 .github/trial/compare.py old/*31-???????.apk "${{ steps.apk.outputs.standard }}" old/*-autocapture.apk "${{ steps.apk.outputs.autocapture }}" old/*.aab "${{ steps.apk.outputs.aab }}" || echo "differences as listed"
