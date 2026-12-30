@@ -1,4 +1,5 @@
 /** A group's expenses and payments as the lines its list shows (the Expenses tab and the drag screen). */
+import { formatClock } from '../../domain/clock';
 import type { Sortable } from '../../domain/expenseOrder';
 import type { ExpenseListItem } from '../../db/repo/expenses';
 import type { Settlement } from '../../db/schema';
@@ -8,7 +9,7 @@ export interface Entry extends Sortable {
   title: string;
   /** "Asha paid", "You got back", "UPI payment" */
   who: string;
-  /** Extra line for payments ("tap to delete"). */
+  /** After who: an expense's time ("9:30 pm"), or what a tap on a payment does ("tap to delete"). */
   note?: string;
   amountMinor: number;
   currency: string;
@@ -35,6 +36,7 @@ export function groupEntries(expenses: readonly ExpenseListItem[], settlements: 
         value: e.amountMinor * e.fxRateToBase,
         title: e.description,
         who: `${e.payerIds.length > 1 ? `${e.payerIds.length} people` : name(e.payerIds[0])} ${off ? 'got back' : 'paid'}`,
+        note: e.spentTime ? formatClock(e.spentTime) : undefined,
         amountMinor: e.amountMinor,
         currency: e.currency,
         mineMinor: e.myNetMinor,

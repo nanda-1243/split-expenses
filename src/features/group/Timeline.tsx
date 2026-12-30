@@ -24,7 +24,7 @@ interface Props {
 const money = (minor: number, currency: string) => formatMoney(minor, currency).replace(/\.00$/, '').replace(/^-/, '−');
 /** Signed, without the currency sign when the column is narrow. */
 const signed = (minor: number, currency: string) => `${minor < 0 ? '−' : '+'}${money(Math.abs(minor), currency)}`;
-const label = (e: TimelineEntry) => `${e.title}, ${format(parseISO(e.date), 'd MMMM')}, ${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency)}, ${e.mineMinor ? `${e.mineWords} ${formatMoney(Math.abs(e.mineMinor), e.currency)}` : e.mineWords}`;
+const label = (e: TimelineEntry) => `${e.title}, ${format(parseISO(e.date), 'd MMMM')}, ${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency)}, ${e.mineMinor ? `${e.mineWords} ${formatMoney(Math.abs(e.mineMinor), e.currency)}` : e.mineWords}${e.note ? `, ${e.note}` : ''}`;
 
 export function Timeline(props: Props) {
   const t = useTheme();

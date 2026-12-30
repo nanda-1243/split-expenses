@@ -2,7 +2,7 @@
  * Add / edit expense modal. Fast path (< 10 s): amount → description → Save.
  * Defaults: group = where you came from (or last used), payer = you,
  * split = equal among everyone, category = your rules, else guessed from the
- * description.
+ * description. When = now; pick another day and the time goes, unless you set it yourself.
  *
  * Params: id (edit), groupId, and for prefill from the Bills inbox / deep
  * links: amount, description, merchant, spentOn, categoryId, draftId, repeat.
@@ -23,7 +23,7 @@ import { suggestCategory } from '../../db/queries/merchantLearning';
 import { getSetting, setSetting } from '../../db/repo/common';
 import { getBaseCurrency } from '../../db/repo/fx';
 import { listCategories } from '../../db/repo/categories';
-import { getDraft, markDraftResolved } from '../../db/repo/drafts';
+import { draftTime, getDraft, markDraftResolved } from '../../db/repo/drafts';
 import { depositPairs, markExpenseAsDeposit } from '../../db/repo/deposits';
 import { deleteExpense, editorPeople, getExpense, saveExpense, type ExpenseDraft } from '../../db/repo/expenses';
 import { listGroupMembers, listGroups } from '../../db/repo/groups';
@@ -31,11 +31,12 @@ import { getPerson } from '../../db/repo/people';
 import { createRecurring, parseTemplate, type RecurringFreq } from '../../db/repo/recurring';
 import { listRules } from '../../db/repo/rules';
 import { DEFAULT_CATEGORY_ID } from '../../db/seed';
+import { clockAt } from '../../domain/clock';
 import { isIsoDate, nextOccurrence } from '../../domain/recurring';
 import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../domain/money';
 import { computeSplits, describeSplitError, validatePayers, type SplitInput, type SplitType } from '../../domain/splits';
 import { useDbQuery } from '../../hooks/useDbQuery';
-import { prettyDate, todayIso, yesterdayIso } from '../../lib/dates';
+import { prettyDate, todayIso } from '../../lib/dates';
 import { DiscountBills } from '../../features/group/DiscountBills';
 import { discountShares } from '../../domain/discount';
 import { confirmAction } from '../../features/group/shared';
@@ -47,6 +48,7 @@ import { chooseFx, FxRateNote } from '../../features/currency/FxRateNote';
 import { useFxRate } from '../../features/currency/useFxRate';
 import { Icon } from '../../ui/Icon';
 import { EqualSplit, PayerPicker } from '../../features/expense/PeoplePickers';
+import { WhenPicker } from '../../features/expense/WhenPicker';
 import { font, space, useTheme } from '../../ui/theme';
 import { goBack } from '../../lib/nav';
 
@@ -81,6 +83,9 @@ type Init = {
   description: string;
   categoryId: string;
   spentOn: string;
+  spentTime: string | null;
+  /** The time is only "now" because nobody chose one: it goes when the day changes. */
+  timeIsNow: boolean;
   splitType: SplitType;
   included: Record<string, boolean>;
   values: Record<string, string>;
@@ -119,6 +124,7 @@ type Prefill = {
   merchant?: string | null;
   categoryId: string;
   spentOn: string;
+  spentTime?: string | null;
   splitType: SplitType;
   payers: { personId: string; amountMinor: number }[];
   /** value = the raw input (bp / shares / minor); amountMinor = the computed share when known. */
@@ -151,6 +157,8 @@ function fromPrefill(raw: Prefill, me: string): Omit<Init, 'repeat' | 'repeatMod
     description: e.description,
     categoryId: e.categoryId,
     spentOn: e.spentOn,
+    spentTime: e.spentTime ?? null,
+    timeIsNow: false,
     splitType: e.splitType,
     included: Object.fromEntries(e.splits.map((s) => [s.personId, true])),
     values,
@@ -200,13 +208,17 @@ function initialState(p: Params): Init {
   const last = getSetting(db, 'last_group_id');
   const groupParam = p.groupId && groupIds.has(p.groupId) ? p.groupId : undefined;
   const groupId = groupParam ?? (!draft && last && groupIds.has(last) ? last : null);
+  // A plain new expense is happening now. One that comes with a date has a time only if its source knows it.
+  const spentOn = p.spentOn && isIsoDate(p.spentOn) ? p.spentOn : null;
   return {
     ...base,
     groupId,
     amountText: amountMinor ? p.amount!.replace(/[,\s₹]/g, '') : '',
     description: p.description ?? '',
     categoryId: categoryId ?? DEFAULT_CATEGORY_ID,
-    spentOn: p.spentOn && isIsoDate(p.spentOn) ? p.spentOn : todayIso(),
+    spentOn: spentOn ?? todayIso(),
+    spentTime: !spentOn ? clockAt() : draft?.occurredOn === spentOn ? draftTime(draft) : null,
+    timeIsNow: !spentOn,
     splitType: 'equal',
     included: {},
     values: {},
@@ -239,6 +251,7 @@ export default function ExpenseEditor() {
   };
   const isEdit = !!params.id;
   const [s, setS] = useState<Init>(() => initialState(params));
+  const [savedTime] = useState(s.spentTime);
   const [receiptUri, setReceiptUri] = useState<string | null>(() => (params.id ? getExpense(getDb().db, params.id)?.receiptUri ?? null : null));
   const set = (patch: Partial<Init>) => setS((prev) => ({ ...prev, ...patch }));
 
@@ -350,6 +363,8 @@ export default function ExpenseEditor() {
       amountMinor,
       discount: s.discount,
       spentOn: s.spentOn,
+      // An edit that leaves the time alone says nothing about it, so a friend's change meanwhile stays.
+      ...(isEdit && s.spentTime === savedTime ? {} : { spentTime: s.spentTime }),
       payers,
       splitType: s.groupId ? s.splitType : 'equal',
       splitInputs: s.groupId ? splitInputs : [{ personId: me }],
@@ -368,7 +383,7 @@ export default function ExpenseEditor() {
     if (canRepeat && s.repeat !== 'never') {
       try {
         // Each occurrence snapshots the rate of its own date, so the template carries none.
-        const { id: _id, spentOn: _on, recurringRuleId: _r, fxRateToBase: _fx, ...template } = draft;
+        const { id: _id, spentOn: _on, spentTime: _at, recurringRuleId: _r, fxRateToBase: _fx, ...template } = draft;
         createRecurring(db, {
           template: { kind: 'expense', draft: template },
           mode: s.repeatMode,
@@ -398,7 +413,6 @@ export default function ExpenseEditor() {
       },
     ]);
 
-  const yesterday = yesterdayIso();
   // Repeat applies to new entries only; an entry from a recurring reminder already has its rule.
   const canRepeat = !isEdit && !fromRecurringDraft && !s.discount;
   // Comments belong to the group the expense is saved in (not an unsaved change in the form).
@@ -504,11 +518,14 @@ export default function ExpenseEditor() {
         ))}
       </ScrollView>
 
-      {/* Date */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm }}>
-        <Chip label="Today" active={s.spentOn === todayIso()} onPress={() => set({ spentOn: todayIso() })} />
-        <Chip label="Yesterday" active={s.spentOn === yesterday} onPress={() => set({ spentOn: yesterday })} />
-        {s.spentOn !== todayIso() && s.spentOn !== yesterday && <Chip label={s.spentOn} active />}
+      {/* Date and time */}
+      <View style={{ marginTop: space.sm }}>
+        <WhenPicker
+          date={s.spentOn}
+          time={s.spentTime}
+          onDate={(spentOn) => set({ spentOn, ...(s.timeIsNow ? { spentTime: spentOn === todayIso() ? clockAt() : null } : {}) })}
+          onTime={(spentTime) => set({ spentTime, timeIsNow: false })}
+        />
       </View>
 
       {/* Repeat */}

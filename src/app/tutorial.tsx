@@ -116,7 +116,7 @@ export default function Tutorial() {
                 }),
               )}
             />
-            <Tip>In a real group, tap a bill to change or delete it. If the shop gave money back, use the Discount button.</Tip>
+            <Tip>In a real group, tap a bill to change it, its date and time included, or to delete it. If the shop gave money back, use the Discount button.</Tip>
           </Page>
         )}
 

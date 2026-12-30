@@ -142,7 +142,17 @@ Not yet tested against a hosted Supabase project (only real Postgres with the sa
 | Group link | One link for the whole group: each friend picks their own name. 7 days, switched off by any member |
 | Never merge two people | The server refuses a claim by someone who is already in the group, or who shares another group or a bill with the invited person. Protects older builds too |
 
-## ✅ M11 — Sorting, and an order of your own
+## ✅ M11 — Any date, and a time
+
+| Area | Delivered |
+|---|---|
+| Date | A calendar in the expense editor, for new and saved expenses: any day, months and years one tap away. No new package |
+| Time | `expenses.spent_time`: wall-clock `HH:MM` without a zone, or none. A new expense gets the current time; pick another day and it goes, unless you set it. A payment found in a bank SMS or notification brings its own. Nothing is invented for older or imported expenses or repeating bills |
+| Order | Within a day: latest time first, then expenses without a time in the order they were added. The same in the trip's list, search, statement and exports. Totals per day, budgets, insights and exchange rates use the day alone |
+| Sync | A phone that doesn't know a time can't erase it: older builds' edits keep it ([07-sync-protocol.md](07-sync-protocol.md)) |
+| CSV | A *Time* column in the exports, an optional `time` column in the import (not part of duplicate detection) |
+
+## ✅ M12 — Sorting, and an order of your own
 
 | Area | Delivered |
 |---|---|
