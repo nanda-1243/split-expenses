@@ -2674,7 +2674,7 @@ begin
   end if;
 end $$;
 
--- ===== 20261231000100_expense_time.sql =====
+-- ===== 20261230192539_expense_time.sql =====
 -- Time of day on an expense: wall-clock 'HH:MM', no time zone, like spent_on. Null = no time given, which
 -- is every expense saved before this. Pulls pick the column up by themselves (to_jsonb of the row).
 alter table public.expenses add column if not exists spent_time text
@@ -2771,7 +2771,7 @@ begin
   return jsonb_build_object('table', 'expenses', 'id', eid, 'status', 'applied', 'server_seq', seq);
 end $$;
 
--- ===== 20261231020000_expense_orders.sql =====
+-- ===== 20261230192627_expense_orders.sql =====
 -- The order a group's members drag its expenses and payments into (Expenses tab -> Sort).
 --
 -- expense_orders: one row per group (id = the group's id), entry_ids = expense and settlement ids from top
@@ -2942,8 +2942,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261230000000', 'push'),
   ('20261230165139', 'sync_pull_speed'),
   ('20261230190211', 'group_invites'),
-  ('20261231000100', 'expense_time'),
-  ('20261231020000', 'expense_orders')
+  ('20261230192539', 'expense_time'),
+  ('20261230192627', 'expense_orders')
 on conflict (version) do nothing;
 commit;
 select 'Hisaab is ready' as result, count(*) as tables from information_schema.tables where table_schema = 'public';
