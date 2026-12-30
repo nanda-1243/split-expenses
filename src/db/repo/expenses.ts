@@ -10,6 +10,7 @@ import {
   type SplitInput,
   type SplitType,
 } from '../../domain/splits';
+import { isClock } from '../../domain/clock';
 import { nowIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
 import { emitChange } from '../events';
@@ -36,6 +37,8 @@ export interface ExpenseDraft {
   /** A discount or refund: `payers` got the money back, and the split lowers each person's cost. */
   discount?: boolean;
   spentOn: string; // YYYY-MM-DD
+  /** Time of day 'HH:MM'; null = none. Omit on edit to keep the current one. */
+  spentTime?: string | null;
   payers: PayerInput[];
   splitType: SplitType;
   splitInputs: SplitInput[];
@@ -62,6 +65,7 @@ export type SaveError =
   | { code: 'NOT_FOUND' }
   | { code: 'EMPTY_DESCRIPTION' }
   | { code: 'PERSONAL_WITH_OTHERS' }
+  | { code: 'BAD_TIME' }
   /** Foreign currency with no rate supplied and none ever known: the editor asks for one. */
   | { code: 'NO_FX_RATE' };
 
@@ -88,6 +92,8 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
   const splits = computeSplits(draft.amountMinor, draft.splitType, draft.splitInputs);
   if (!splits.ok) return splits;
   const inputById = new Map(draft.splitInputs.map((s) => [s.personId, s.value ?? null]));
+
+  if (draft.spentTime && !isClock(draft.spentTime)) return { ok: false, error: { code: 'BAD_TIME' } };
 
   const sign = draft.discount ? -1 : 1;
   const signed = (v: number) => (v === 0 ? 0 : v * sign);
@@ -119,6 +125,8 @@ export function saveExpense(db: AppDB, draft: ExpenseDraft): Result<{ id: string
     amountMinor: signed(draft.amountMinor),
     currency: draft.currency,
     spentOn: draft.spentOn,
+    // On an edit, '' tells the server to drop the time it has (see schema.ts).
+    ...(draft.spentTime !== undefined ? { spentTime: draft.spentTime ?? (isEdit ? '' : null) } : {}),
     splitType: draft.splitType,
     ...(draft.recurringRuleId !== undefined ? { recurringRuleId: draft.recurringRuleId } : {}),
     ...(draft.receiptUri !== undefined ? { receiptUri: draft.receiptUri } : {}),
@@ -201,7 +209,7 @@ export function getExpense(db: DbOrTx, id: string): ExpenseDetail | undefined {
     .from(expenseSplits)
     .where(eq(expenseSplits.expenseId, id))
     .all();
-  return { ...e, payers, splits };
+  return { ...e, spentTime: e.spentTime || null, payers, splits };
 }
 
 export interface ExpenseListItem {
@@ -214,6 +222,7 @@ export interface ExpenseListItem {
   spentOn: string;
   createdAt: string;
   fxRateToBase: number;
+  spentTime: string | null;
   categoryIcon: string;
   categoryColor: string;
   /** What I paid minus my share: + I lent, - I borrowed. */
@@ -221,6 +230,12 @@ export interface ExpenseListItem {
   myShareMinor: number;
   payerIds: string[];
 }
+
+/**
+ * Newest first. Within a day: expenses with a time, latest first, then the ones without a time in the
+ * order they were added (newest first).
+ */
+const NEWEST_FIRST = [desc(expenses.spentOn), desc(sql`COALESCE(${expenses.spentTime}, '')`), desc(expenses.createdAt)];
 
 /** Expense list for a group (or personal = null, or all = undefined), newest first. */
 export function listExpenses(
@@ -243,6 +258,7 @@ export function listExpenses(
       spentOn: expenses.spentOn,
       createdAt: expenses.createdAt,
       fxRateToBase: expenses.fxRateToBase,
+      spentTime: expenses.spentTime,
       categoryIcon: categories.icon,
       categoryColor: categories.color,
     })
@@ -250,7 +266,7 @@ export function listExpenses(
     .innerJoin(categories, eq(categories.id, expenses.categoryId))
     .leftJoin(groups, eq(groups.id, expenses.groupId))
     .where(and(...conds))
-    .orderBy(desc(expenses.spentOn), desc(expenses.createdAt))
+    .orderBy(...NEWEST_FIRST)
     .limit(opts.limit ?? 500)
     .all();
   if (rows.length === 0) return [];
@@ -272,6 +288,7 @@ export function listExpenses(
   }
   return rows.map((r) => ({
     ...r,
+    spentTime: r.spentTime || null,
     myShareMinor: share.get(r.id) ?? 0,
     myNetMinor: (paid.get(r.id) ?? 0) - (share.get(r.id) ?? 0),
     payerIds: payerIds.get(r.id) ?? [],

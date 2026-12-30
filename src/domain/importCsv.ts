@@ -6,6 +6,8 @@
  *
  * - group: group name ("" = a personal expense). Matched by name, created if missing.
  * - date: YYYY-MM-DD, DD/MM/YYYY or DD-MM-YYYY.
+ * - time: optional; 21:30 or 9:30 PM. Not part of duplicate detection: the same row with and without a
+ *   time is the same expense.
  * - category: optional; a category name or id. Unknown → guessed from the description.
  * - currency: optional, defaults to the caller's base currency.
  * - paid_by: "Name=amount" pairs separated by ";" (a lone "Name" pays the whole amount).
@@ -15,6 +17,7 @@
  *
  * Amounts must add up exactly (to the paisa) or the row is reported, never guessed.
  */
+import { parseClock } from './clock';
 import { parseAmountToMinor, type CurrencyCode } from './money';
 
 /** RFC 4180 reader: quoted fields, "" escapes, CRLF/LF, a leading BOM. */
@@ -65,6 +68,7 @@ export interface ImportRow {
   line: number; // 1-based line in the file, for messages
   group: string; // '' = personal
   date: string; // YYYY-MM-DD
+  time: string | null; // HH:MM
   description: string;
   category: string; // as written ('' when absent)
   amountMinor: number;
@@ -159,6 +163,8 @@ export function parseImport(text: string, baseCurrency: CurrencyCode): ImportPar
 
     const date = parseImportDate(get('date'));
     if (!date) return fail(`date “${get('date')}” isn't a valid date (use YYYY-MM-DD or DD/MM/YYYY)`);
+    const time = get('time') ? parseClock(get('time')) : null;
+    if (get('time') && !time) return fail(`time “${get('time')}” isn't a time (use 21:30 or 9:30 PM)`);
     const description = get('description');
     if (!description) return fail('description is empty');
     const currency = (get('currency') || baseCurrency).toUpperCase() as CurrencyCode;
@@ -197,6 +203,7 @@ export function parseImport(text: string, baseCurrency: CurrencyCode): ImportPar
       line,
       group,
       date,
+      time,
       description,
       category: get('category'),
       amountMinor,

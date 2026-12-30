@@ -34,7 +34,7 @@ import { saveIncome, type IncomeInput } from './incomes';
 export type RecurringFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export type RecurringTemplate =
-  | { kind: 'expense'; draft: Omit<ExpenseDraft, 'id' | 'spentOn'> }
+  | { kind: 'expense'; draft: Omit<ExpenseDraft, 'id' | 'spentOn' | 'spentTime'> }
   | { kind: 'income'; income: Omit<IncomeInput, 'id' | 'receivedOn' | 'recurringRuleId'> };
 
 export interface NewRecurringInput {
@@ -63,7 +63,7 @@ function templateAmount(t: RecurringTemplate) {
 /** Defensive copy that drops per-occurrence fields even if a caller passed them at runtime. */
 function cleanTemplate(t: RecurringTemplate): RecurringTemplate {
   if (t.kind === 'expense') {
-    const { id: _id, spentOn: _d, recurringRuleId: _r, ...draft } = t.draft as ExpenseDraft;
+    const { id: _id, spentOn: _d, spentTime: _t, recurringRuleId: _r, ...draft } = t.draft as ExpenseDraft;
     return { kind: 'expense', draft };
   }
   const { id: _id, receivedOn: _d, recurringRuleId: _r, ...income } = t.income as IncomeInput;

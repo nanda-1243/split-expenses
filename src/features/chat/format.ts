@@ -1,14 +1,12 @@
 /** Time labels for chat bubbles and day separators (local time of the phone). */
+import { clockAt, formatClock } from '../../domain/clock';
 
-const pad = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "9:05 pm" in the phone's local time. */
 export function clockTime(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const h = d.getHours();
-  return `${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'am' : 'pm'}`;
+  return Number.isNaN(d.getTime()) ? '' : formatClock(clockAt(d));
 }
 
 /** "Today" / "Yesterday" / "27 Dec" / "27 Dec 2025" for the day separators. */

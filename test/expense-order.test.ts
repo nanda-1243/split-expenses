@@ -41,6 +41,24 @@ describe('sorting', () => {
     expect(ids(sortEntries([item('25a'), late, item('21a')], 'newest', null))).toEqual(['25a', '22z', '21a']);
   });
 
+  it('within a day the time decides, the ones without a time come before it, and the list agrees with listExpenses', () => {
+    const at = (id: string, time: string | null) => ({ ...item(id), time });
+    const list = [at('25a', '21:30'), at('25b', null), at('25c', '08:05'), at('25d', null), at('26a', null)];
+    expect(ids(sortEntries(list, 'newest', null))).toEqual(['26a', '25a', '25c', '25d', '25b']);
+    expect(ids(sortEntries(list, 'oldest', null))).toEqual(['25b', '25d', '25c', '25a', '26a']);
+    // A bill from 9 am joins a dragged order between the ones from 8 and half past 9 at night.
+    expect(ids(applyOrder([...list, at('25z', '09:00')], ['26a', '25a', '25c', '25d', '25b']))).toEqual(['26a', '25a', '25z', '25c', '25d', '25b']);
+
+    const { db, me } = makeDb();
+    const g = createGroup(db, { name: 'Trek', type: 'trip', newMembers: [] });
+    for (const [description, spentOn, spentTime] of [['Tea', '2026-12-25', '08:05'], ['Cab', '2026-12-25', null], ['Dinner', '2026-12-25', '21:30'], ['Snacks', '2026-12-24', '23:59']] as const)
+      expect(saveExpense(db, { groupId: g, description, categoryId: 'cat_food', currency: 'INR', amountMinor: 100, spentOn, spentTime, payers: [{ personId: me, amountMinor: 100 }], splitType: 'equal', splitInputs: [{ personId: me }] }).ok).toBe(true);
+    const rows = listExpenses(db, me, { groupId: g });
+    const lines = sortEntries(groupEntries(rows, [], () => 'You'), 'newest', null);
+    expect(lines.map((x) => x.title)).toEqual(['Dinner', 'Tea', 'Cab', 'Snacks']);
+    expect(ids(lines)).toEqual(ids(rows));
+  });
+
   it('by amount: biggest first, equal ones newest first, discounts last', () => {
     const list = [item('24a', 500), item('25a', 900), item('26a', 500), item('23a', -900), item('22a', 1)];
     expect(ids(sortEntries(list, 'amount', null))).toEqual(['25a', '26a', '24a', '22a', '23a']);

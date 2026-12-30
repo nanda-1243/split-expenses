@@ -25,7 +25,8 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
    - **stale:** the server copy is newer. It is kept, and the losing version is written to `activity_log`, so nothing is silently lost and the UI can show "edited by someone else at the same time".
    - **rejected:** RLS, a constraint or a foreign key failed.
 3. The client clears `dirty` **only when the local `rev` is still the one it sent**. An edit made while the push was in flight stays dirty.
-4. Rejected rows stay dirty and are counted in `SyncStatus.rejected`. Every later sync retries them.
+4. **Time of day** (`expenses.spent_time`, `HH:MM` or null, added on Dec 31): the one field a push may leave out, and the server then keeps the time it has. Builds up to 30 never send it, so their edits don't erase a friend's time. Newer builds leave it out when they know of no time, and send null when someone removes it. Locally that is null (nothing known) and `''` (removed here, not sent yet).
+5. Rejected rows stay dirty and are counted in `SyncStatus.rejected`. Every later sync retries them.
 
 ## Pull
 - `sync_pull(cursor, max_rows, tables)` returns rows with `server_seq > cursor`, ordered by `server_seq`.
@@ -36,6 +37,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
   2. Upsert rows with `dirty = 0`. A dirty local row that is newer by (rev, updated_at) is kept and pushed later.
   3. Store `next_cursor`.
   4. Emit one change event.
+- **A new column on an old row:** a phone never receives the same row twice, so after an update it wouldn't learn values it had ignored. The local migration that adds the column (`0008_m8_expense_time.sql`) deletes the cursor, and the next sync reads everything once more.
 - A category another user created (`owner_user_id ≠ me`, not system) is stored with `external = 1`. It is shown on the expenses that use it, never offered in pickers, and never pushed.
 
 ## The dragged order of a group's bills

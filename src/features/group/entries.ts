@@ -30,6 +30,7 @@ export function groupEntries(expenses: readonly ExpenseListItem[], settlements: 
         id: e.id,
         kind: 'expense',
         date: e.spentOn,
+        time: e.spentTime,
         createdAt: e.createdAt,
         value: e.amountMinor * e.fxRateToBase,
         title: e.description,

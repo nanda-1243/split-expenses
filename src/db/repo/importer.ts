@@ -262,6 +262,7 @@ export function applyImport(db: AppDB, parsed: ImportParse, meName: string | nul
       amountMinor: row.amountMinor,
       discount: row.type === 'discount',
       spentOn: row.date,
+      spentTime: row.time,
       payers: row.payers.map((x) => ({ personId: groupId ? idFor(row.group, x.name) : meId, amountMinor: x.amountMinor })),
       splitType: groupId ? row.splitMode : 'equal',
       splitInputs: groupId

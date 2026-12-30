@@ -3,9 +3,11 @@
  * "remind me" recurring bills). Device-local by design: raw SMS text never
  * syncs. The unique dedupe_key makes every import idempotent.
  */
+import { format } from 'date-fns';
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
 import { suggestCategory } from '../queries/merchantLearning';
+import { clockAt } from '../../domain/clock';
 import { parseSmsBatch, type ParsedTxn } from '../../domain/sms';
 import { nowIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
@@ -156,6 +158,20 @@ export function countPendingDrafts(db: AppDB): number {
 
 export function getDraft(db: AppDB, id: string): Draft | undefined {
   return db.select().from(drafts).where(eq(drafts.id, id)).get();
+}
+
+/**
+ * When the payment happened, if the phone knows: a captured bank SMS or payment-app notification arrives
+ * with the payment. null for pasted, shared and recurring drafts, and when the text names another day.
+ */
+export function draftTime(d: Pick<Draft, 'occurredOn' | 'payloadJson'>): string | null {
+  try {
+    const p = JSON.parse(d.payloadJson ?? 'null') as { via?: string; postedAt?: number } | null;
+    if ((p?.via !== 'sms' && p?.via !== 'notification') || typeof p.postedAt !== 'number') return null;
+    return format(p.postedAt, 'yyyy-MM-dd') === d.occurredOn ? clockAt(p.postedAt) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function dismissDraft(db: AppDB, id: string) {

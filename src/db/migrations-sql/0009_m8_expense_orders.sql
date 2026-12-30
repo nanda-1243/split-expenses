@@ -9,4 +9,5 @@ CREATE TABLE `expense_orders` (
 	`server_seq` integer
 );
 --> statement-breakpoint
-UPDATE `settings` SET `value` = '0' WHERE `key` = 'sync_cursor';
+-- Orders friends saved before this phone was updated lie behind its cursor: read everything once more.
+DELETE FROM `settings` WHERE `key` = 'sync_cursor';

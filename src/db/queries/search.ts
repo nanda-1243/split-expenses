@@ -54,6 +54,7 @@ export function searchExpenses(db: AppDB, q: SearchFilters, opts: { groupId?: st
     amountMinor: number;
     currency: string;
     spentOn: string;
+    spentTime: string | null;
     categoryId: string;
     categoryName: string;
     categoryIcon: string;
@@ -63,7 +64,7 @@ export function searchExpenses(db: AppDB, q: SearchFilters, opts: { groupId?: st
     payerIds: string | null;
   }>(sql`
     SELECT e.id, e.group_id AS groupId, g.name AS groupName, e.description, e.merchant,
-           e.amount_minor AS amountMinor, e.currency, e.spent_on AS spentOn,
+           e.amount_minor AS amountMinor, e.currency, e.spent_on AS spentOn, NULLIF(e.spent_time, '') AS spentTime,
            c.id AS categoryId, c.name AS categoryName, c.icon AS categoryIcon, c.color AS categoryColor,
            COALESCE((SELECT SUM(amount_minor) FROM expense_payers WHERE expense_id = e.id AND person_id = ${me}), 0) AS myPaid,
            COALESCE((SELECT SUM(amount_minor) FROM expense_splits WHERE expense_id = e.id AND person_id = ${me}), 0) AS myShare,
@@ -72,7 +73,7 @@ export function searchExpenses(db: AppDB, q: SearchFilters, opts: { groupId?: st
     JOIN categories c ON c.id = e.category_id
     LEFT JOIN groups g ON g.id = e.group_id
     WHERE ${sql.join(conds, sql` AND `)}
-    ORDER BY e.spent_on DESC, e.created_at DESC
+    ORDER BY e.spent_on DESC, COALESCE(e.spent_time, '') DESC, e.created_at DESC
     LIMIT ${opts.limit ?? 200}
   `);
   return rows.map(({ myPaid, myShare, payerIds, ...r }) => ({

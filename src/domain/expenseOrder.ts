@@ -8,14 +8,19 @@ export interface Sortable {
   id: string;
   /** YYYY-MM-DD */
   date: string;
+  /** HH:MM, when someone gave it one. */
+  time?: string | null;
   createdAt: string;
   /** In one currency for all items, signed: a discount sorts below every bill. */
   value: number;
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-/** When it happened, then when it was entered. The id makes it the same on every phone. */
-const byTime = (a: Sortable, b: Sortable) => cmp(a.date, b.date) || cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id);
+/**
+ * When it happened, then when it was entered. Without a time it counts as before the timed ones of its
+ * day, as in listExpenses. The id makes it the same on every phone.
+ */
+const byTime = (a: Sortable, b: Sortable) => cmp(a.date, b.date) || cmp(a.time ?? '', b.time ?? '') || cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id);
 
 export function sortEntries<T extends Sortable>(items: readonly T[], by: SortBy, saved: readonly string[] | null): T[] {
   if (by === 'custom' && saved) return applyOrder(items, saved);

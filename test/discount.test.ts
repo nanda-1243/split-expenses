@@ -50,7 +50,7 @@ describe('discounts', () => {
     expect(periodSummary(a.db, a.me, RANGE).my_share).toBeGreaterThanOrEqual(99999);
     expect(categoryBreakdown(a.db, a.me, RANGE)[0].total).toBe(periodSummary(a.db, a.me, RANGE).my_share);
     expect(topMerchants(a.db, a.me, RANGE).map((m) => m.merchant)).toEqual(['Rentals']);
-    expect(groupCsv(a.db, a.g)).toContain('2026-12-25,discount,Discount,Shopping,-800.00');
+    expect(groupCsv(a.db, a.g)).toContain('2026-12-25,,discount,Discount,Shopping,-800.00');
     // Unsimplified debts agree with the net balances too.
     const l = loadLedger(a.db, a.g);
     const owed = new Map<string, number>();

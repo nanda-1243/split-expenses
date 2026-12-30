@@ -201,6 +201,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
       currency: expenses.currency,
       notes: expenses.notes,
       createdAt: expenses.createdAt,
+      time: sql<string>`COALESCE(${expenses.spentTime}, '')`,
     })
     .from(expenses)
     .innerJoin(categories, eq(categories.id, expenses.categoryId))
@@ -247,6 +248,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
 
   type Line = {
     date: string;
+    time: string;
     type: 'expense' | 'discount' | 'settlement' | 'deposit';
     description: string;
     category: string;
@@ -263,6 +265,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
       const ps = [...(payers.get(e.id) ?? [])].sort((a, b) => (name.get(a.personId) ?? '').localeCompare(name.get(b.personId) ?? ''));
       return {
         date: e.date,
+        time: e.time,
         type: e.amountMinor < 0 ? ('discount' as const) : ('expense' as const),
         description: e.description,
         category: e.category,
@@ -274,11 +277,12 @@ export function groupCsv(db: AppDB, groupId: string): string {
             : ps.map((p) => `${name.get(p.personId) ?? '?'} ${dec(p.amountMinor, e.currency)}`).join('; '),
         shares: shares.get(e.id) ?? new Map(),
         notes: e.notes,
-        sortKey: `${e.date}|${e.createdAt}`,
+        sortKey: `${e.date} ${e.time} ${e.createdAt}`,
       };
     }),
     ...setRows.map((s) => ({
       date: s.settledOn,
+      time: '',
       type: s.kind === 'deposit' ? ('deposit' as const) : ('settlement' as const),
       description: `${name.get(s.fromPersonId) ?? '?'} paid ${name.get(s.toPersonId) ?? '?'}`,
       category: s.kind === 'deposit' ? 'Deposit' : 'Settle up',
@@ -287,12 +291,13 @@ export function groupCsv(db: AppDB, groupId: string): string {
       paidBy: name.get(s.fromPersonId) ?? '?',
       shares: null,
       notes: [s.method.toUpperCase(), s.externalRef ? `ref ${s.externalRef}` : null, s.note].filter(Boolean).join(' · ') || null,
-      sortKey: `${s.settledOn}|${s.createdAt}`,
+      sortKey: `${s.settledOn}  ${s.createdAt}`,
     })),
   ].sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
 
   return toCsv(lines, [
     { header: 'Date', value: (l) => l.date },
+    { header: 'Time', value: (l) => l.time },
     { header: 'Type', value: (l) => l.type },
     { header: 'Description', value: (l) => l.description },
     { header: 'Category', value: (l) => l.category },

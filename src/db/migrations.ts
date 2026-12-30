@@ -82,8 +82,12 @@ export const migrations: Migration[] = [
       "ALTER TABLE `settlements` ADD `kind` text DEFAULT 'settle_up' NOT NULL;",
       "ALTER TABLE `settlements` ADD `source_expense_id` text;"
   ] },
-  { version: 9, name: "0008_m8_expense_orders.sql", statements: [
+  { version: 9, name: "0008_m8_expense_time.sql", statements: [
+      "ALTER TABLE `expenses` ADD `spent_time` text;",
+      "-- The older version ignored the times friends had set, and sync never sends a row twice: read\n-- everything from the server once more, so they arrive.\nDELETE FROM `settings` WHERE `key` = 'sync_cursor';"
+  ] },
+  { version: 10, name: "0009_m8_expense_orders.sql", statements: [
       "CREATE TABLE `expense_orders` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`entry_ids` text NOT NULL,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n\t`deleted_at` text,\n\t`rev` integer DEFAULT 1 NOT NULL,\n\t`dirty` integer DEFAULT 1 NOT NULL,\n\t`server_seq` integer\n);",
-      "UPDATE `settings` SET `value` = '0' WHERE `key` = 'sync_cursor';"
+      "-- Orders friends saved before this phone was updated lie behind its cursor: read everything once more.\nDELETE FROM `settings` WHERE `key` = 'sync_cursor';"
   ] },
 ];

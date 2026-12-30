@@ -57,7 +57,7 @@ it('updating the app: the order table arrives, the data stays, and the next sync
   setSetting(db, SYNC_KEYS.cursor, '4711');
   setSetting(db, SYNC_KEYS.userId, 'u1');
   runMigrations(db);
-  expect([getSetting(db, SYNC_KEYS.cursor), getSetting(db, SYNC_KEYS.userId)]).toEqual(['0', 'u1']);
+  expect([getSetting(db, SYNC_KEYS.cursor), getSetting(db, SYNC_KEYS.userId)]).toEqual([undefined, 'u1']);
   expect(getGroup(db, g)!.name).toBe('Old trip');
   expect(getExpenseOrder(db, g)).toBeNull();
   saveExpenseOrder(db, g, ['x']);

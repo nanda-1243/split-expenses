@@ -2,17 +2,18 @@
  * Sync scenarios shared by the FakeTransport suite (test/sync-engine.test.ts) and the real-Postgres
  * suite (test/sync-pg.test.ts): the same expectations must hold against both servers.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { listCategories, createCategory } from '../../src/db/repo/categories';
 import { getSelfPersonId } from '../../src/db/repo/common';
 import { changeDepositBackToExpense, markExpenseAsDeposit } from '../../src/db/repo/deposits';
 import { listSettlements } from '../../src/db/repo/settlements';
 import { groupSummary } from '../../src/db/queries/groupReports';
-import { deleteExpense, getExpense, saveExpense } from '../../src/db/repo/expenses';
+import { deleteExpense, getExpense, restoreExpense, saveExpense, type ExpenseDraft } from '../../src/db/repo/expenses';
 import { createGroup, getGroup, listGroupMembers, listGroups } from '../../src/db/repo/groups';
 import { groupBalanceView } from '../../src/db/repo/ledger';
 import { updatePerson } from '../../src/db/repo/people';
+import { migrations } from '../../src/db/migrations';
 import { expenses, groups, people } from '../../src/db/schema';
 import type { AppDB } from '../../src/db/types';
 import { createSyncEngine, pendingCount, type SyncEngineOptions } from '../../src/sync/engine';
@@ -107,7 +108,112 @@ export function equalExpense(d: Device, groupId: string, payer: string, people3:
   return r.value.id;
 }
 
+/** Build 30 and older: never sends an expense's time, and drops the one it receives. */
+export function oldBuild(t: SyncTransport): SyncTransport {
+  const strip = <X extends { expense: object }>(doc: X): X => {
+    const { spent_time: _t, ...expense } = doc.expense as Record<string, unknown>;
+    return { ...doc, expense };
+  };
+  return {
+    ...t,
+    push: (c) => t.push({ ...c, expenses: c.expenses.map(strip) }),
+    pull: async (cursor, max) => {
+      const page = await t.pull(cursor, max);
+      return { ...page, changes: page.changes.map((c) => (c.table === 'expenses' ? { ...c, doc: strip(c.doc) } : c)) };
+    },
+  };
+}
+
+/** Save an expense again as the editor does, changing only `patch`. */
+export function editExpense(d: Device, id: string, patch: Partial<ExpenseDraft>) {
+  const e = getExpense(d.db, id)!;
+  const r = saveExpense(d.db, {
+    id, groupId: e.groupId, description: e.description, categoryId: e.categoryId, currency: e.currency, amountMinor: e.amountMinor, spentOn: e.spentOn,
+    payers: e.payers, splitType: 'exact', splitInputs: e.splits.map((s) => ({ personId: s.personId, value: s.amountMinor })), ...patch,
+  });
+  if (!r.ok) throw new Error(JSON.stringify(r.error));
+}
+
 export function defineSyncScenarios(getBackend: () => Backend) {
+  const when = (d: Device, id: string) => {
+    const e = getExpense(d.db, id)!;
+    return `${e.spentOn} ${e.spentTime ?? '-'}`;
+  };
+
+  it('date and time: set, moved to another day, and removed, on either phone', async () => {
+    const { a, b, groupId, bob } = await sharedTrip(getBackend());
+    const id = equalExpense(a, groupId, a.me(), [a.me(), bob], 90000, 'Dinner');
+    await a.sync();
+    await b.sync();
+    expect(when(b, id)).toBe('2026-12-10 -'); // saved without a time: nothing invented
+    editExpense(b, id, { spentOn: '2026-11-28', spentTime: '21:30' });
+    await b.sync();
+    await a.sync();
+    expect(when(a, id)).toBe('2026-11-28 21:30');
+    editExpense(a, id, { spentTime: null });
+    expect(when(a, id)).toBe('2026-11-28 -');
+    await a.sync();
+    await b.sync();
+    for (const d of [a, b]) {
+      expect(when(d, id)).toBe('2026-11-28 -');
+      expect(d.db.select().from(expenses).where(eq(expenses.id, id)).get()).toMatchObject({ spentTime: null, dirty: 0 });
+    }
+    expect(balances(b, groupId)).toEqual(balances(a, groupId));
+  });
+
+  it('a phone on build 30 edits, moves, deletes and restores an expense that has a time: the time stays', async () => {
+    const backend = getBackend();
+    const { a, b: joined, groupId, bob } = await sharedTrip(backend);
+    const old = device(backend, joined.uid, { transport: oldBuild(backend.transport(joined.uid)) });
+    const id = equalExpense(a, groupId, a.me(), [a.me(), bob], 90000, 'Dinner');
+    editExpense(a, id, { spentTime: '21:30' });
+    await a.sync();
+    await old.sync();
+    expect(when(old, id)).toBe('2026-12-10 -');
+    const change = async (f: () => void, expected: object) => {
+      f();
+      const r = await old.sync();
+      expect(r.rejected + r.stale).toBe(0);
+      await a.sync();
+      expect(getExpense(a.db, id)).toMatchObject({ spentTime: '21:30', ...expected });
+    };
+    await change(() => editExpense(old, id, { description: 'Dinner at the shack' }), { description: 'Dinner at the shack', spentOn: '2026-12-10' });
+    await change(() => editExpense(old, id, { spentOn: '2026-12-09' }), { spentOn: '2026-12-09' });
+    await change(() => deleteExpense(old.db, id), {});
+    expect(getExpense(a.db, id)!.deletedAt).not.toBeNull();
+    await change(() => restoreExpense(old.db, id), { deletedAt: null });
+    // An expense added on the old phone simply has none.
+    const lunch = equalExpense(old, groupId, bob, [a.me(), bob], 20000, 'Lunch');
+    await old.sync();
+    await a.sync();
+    expect(when(a, lunch)).toBe('2026-12-10 -');
+  });
+
+  it('after the update a phone learns the times it had ignored, and can’t erase one before it has', async () => {
+    const backend = getBackend();
+    const { a, b: joined, groupId, bob } = await sharedTrip(backend);
+    const real = backend.transport(joined.uid);
+    let build: SyncTransport = oldBuild(real);
+    const b = device(backend, joined.uid, { transport: { ...real, push: (c) => build.push(c), pull: (c, n) => build.pull(c, n) } });
+    const dinner = equalExpense(a, groupId, a.me(), [a.me(), bob], 90000, 'Dinner');
+    const taxi = equalExpense(a, groupId, a.me(), [a.me(), bob], 30000, 'Taxi');
+    editExpense(a, dinner, { spentTime: '21:30' });
+    editExpense(a, taxi, { spentTime: '08:05' });
+    await a.sync();
+    await b.sync();
+    expect([when(b, dinner), when(b, taxi)]).toEqual(['2026-12-10 -', '2026-12-10 -']);
+    // The app updates: its migration runs, and Bob edits before the first sync.
+    build = real;
+    b.db.run(sql.raw(migrations.find((m) => m.name.includes('expense_time'))!.statements[1]));
+    editExpense(b, taxi, { description: 'Taxi to the airport' });
+    await b.sync();
+    await a.sync();
+    for (const d of [a, b]) {
+      expect([when(d, dinner), when(d, taxi)]).toEqual(['2026-12-10 21:30', '2026-12-10 08:05']);
+      expect(getExpense(d.db, taxi)!.description).toBe('Taxi to the airport');
+    }
+  });
+
   it('invite + claim: the placeholder becomes B, both phones see one Bob and identical balances', async () => {
     const { a, b, groupId, bob, claim } = await sharedTrip(getBackend());
     expect(claim.person_id).toBe(bob);

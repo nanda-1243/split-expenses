@@ -211,10 +211,10 @@ describe('backup & CSV export', () => {
     deleteExpense(db, dinner);
     const csv = expensesCsv(db);
     const lines = csv.trimEnd().split('\r\n');
-    expect(lines[0]).toBe('Date,Group,Description,Merchant,Category,Total,Currency,My share,Paid by,Notes');
+    expect(lines[0]).toBe('Date,Time,Group,Description,Merchant,Category,Total,Currency,My share,Paid by,Notes');
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toBe('2026-11-20,Personal,Coffee,,Food & Dining,250.00,INR,250.00,Me,');
-    expect(lines[2]).toBe('2026-12-01,Goa Trip,Villa stay,Casa 100%_Goa,Travel & Stay,9000.00,INR,3000.00,Me,');
+    expect(lines[1]).toBe('2026-11-20,,Personal,Coffee,,Food & Dining,250.00,INR,250.00,Me,');
+    expect(lines[2]).toBe('2026-12-01,,Goa Trip,Villa stay,Casa 100%_Goa,Travel & Stay,9000.00,INR,3000.00,Me,');
   });
 
   it('incomes CSV guards against formula injection', () => {

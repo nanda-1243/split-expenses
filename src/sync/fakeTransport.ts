@@ -247,7 +247,9 @@ export class FakeServer {
         } as SRow);
         return { table: 'expenses', id, status: 'stale', server_seq: cur.expense.server_seq };
       }
-      const expense = { ...ex, owner_user_id: owner, server_seq: ++this.seq } as SRow;
+      // Not in the push: the phone doesn't know about times, or knows none. Keep ours.
+      const spent_time = ('spent_time' in ex ? ex.spent_time : cur?.expense.spent_time) || null;
+      const expense = { ...ex, spent_time, owner_user_id: owner, server_seq: ++this.seq } as SRow;
       this.expenses.set(id, { expense, payers, splits });
       return { table: 'expenses', id, status: 'applied', server_seq: expense.server_seq };
     } catch (e) {

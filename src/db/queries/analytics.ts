@@ -400,7 +400,7 @@ export function statementExpenses(db: AppDB, me: string, r: DateRange): Statemen
   return db.all<StatementExpense>(sql`
     SELECT * FROM (
       SELECT e.id, e.spent_on, e.description, g.name AS group_name, c.name AS category, c.icon AS category_icon,
-             e.amount_minor, e.currency, e.created_at,
+             e.amount_minor, e.currency, e.created_at, COALESCE(e.spent_time, '') AS spent_time,
              ROUND(COALESCE((SELECT SUM(s.amount_minor) FROM expense_splits s WHERE s.expense_id = e.id AND s.person_id = ${me}), 0) * e.fx_rate_to_base) AS my_share,
              ROUND(COALESCE((SELECT SUM(p.amount_minor) FROM expense_payers p WHERE p.expense_id = e.id AND p.person_id = ${me}), 0) * e.fx_rate_to_base) AS i_paid,
              EXISTS (SELECT 1 FROM expense_splits s WHERE s.expense_id = e.id AND s.person_id = ${me})
@@ -411,7 +411,7 @@ export function statementExpenses(db: AppDB, me: string, r: DateRange): Statemen
       WHERE e.deleted_at IS NULL AND e.spent_on BETWEEN ${r.from} AND ${r.to}
     )
     WHERE involved
-    ORDER BY spent_on, created_at
+    ORDER BY spent_on, spent_time, created_at
   `);
 }
 

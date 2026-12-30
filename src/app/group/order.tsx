@@ -10,6 +10,7 @@ import { getGroup, listGroupMembers } from '../../db/repo/groups';
 import { peopleById } from '../../db/repo/people';
 import { listSettlements } from '../../db/repo/settlements';
 import { applyOrder, sortEntries, type SortBy } from '../../domain/expenseOrder';
+import { formatClock } from '../../domain/clock';
 import { formatMoney } from '../../domain/money';
 import { groupEntries, type Entry } from '../../features/group/entries';
 import { useDbQuery } from '../../hooks/useDbQuery';
@@ -26,15 +27,16 @@ const SORTS: readonly string[] = ['newest', 'oldest', 'amount', 'custom'] satisf
 
 interface Line extends DragItem {
   title: string;
-  /** "26 Dec · Asha paid ₹1,500" */
+  /** "26 Dec, 9:05 pm · Asha paid ₹1,500" */
   below: string;
 }
 
 function toLine(e: Entry): Line {
   const day = parseISO(e.date);
   const year = day.getFullYear() === new Date().getFullYear() ? '' : ' yyyy';
+  const at = e.time ? `, ${formatClock(e.time)}` : '';
   const paid = `${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency).replace(/\.00$/, '')}`;
-  return { id: e.id, name: e.title, title: e.title, below: `${format(day, `d MMM${year}`)} · ${paid}`, label: `${e.title}, ${format(day, `d MMMM${year}`)}, ${paid}` };
+  return { id: e.id, name: e.title, title: e.title, below: `${format(day, `d MMM${year}`)}${at} · ${paid}`, label: `${e.title}, ${format(day, `d MMMM${year}`)}${at}, ${paid}` };
 }
 
 export default function OrderExpenses() {

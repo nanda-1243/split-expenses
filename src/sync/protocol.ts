@@ -29,7 +29,11 @@ export type SyncTable = RowTable | 'expenses';
 
 export type Row = Record<string, unknown> & { id: string };
 
-/** An expense aggregate: the expense row plus ALL its payers and splits (children replaced wholesale). */
+/**
+ * An expense aggregate: the expense row plus ALL its payers and splits (children replaced wholesale).
+ * `expense.spent_time` ('HH:MM') may be missing from a push: the server then keeps the time it has.
+ * Builds up to 30 never send it, and newer ones leave it out when they know of no time. null removes it.
+ */
 export interface ExpenseDoc {
   expense: Row & { rev: number; updated_at: string };
   payers: { id: string; person_id: string; amount_minor: number }[];

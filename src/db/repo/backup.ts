@@ -59,6 +59,7 @@ export function expensesCsv(db: AppDB): string {
   const name = (id: string) => (id === me ? 'Me' : (people.get(id)?.displayName ?? 'Unknown'));
   return toCsv(rows, [
     { header: 'Date', value: (r) => r.spentOn },
+    { header: 'Time', value: (r) => r.spentTime ?? '' },
     { header: 'Group', value: (r) => r.groupName ?? 'Personal' },
     { header: 'Description', value: (r) => r.description },
     { header: 'Merchant', value: (r) => meta.get(r.id)?.merchant ?? '' },
