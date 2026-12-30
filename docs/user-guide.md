@@ -119,31 +119,34 @@ The **Expenses** tab lists every bill, newest first unless you sort it another w
 <p><img src="guide/05-bills.webp" width="240" alt="All bills of the trip"></p>
 
 - **Tap a bill** to change it, comment on it, or delete it. Its date and time can be changed too, however old it is.
-- **Within a day,** bills with a time come first, the latest on top. Bills without one follow: that's everything added before times existed, or imported without them. Open one and tap **Add time** if you'd like to set it.
+- **Within a day,** bills with a time come first, the latest on top. Bills without one follow: that's everything added before times existed, or imported without them. Open one and tap **Add time** if you'd like to set it, or see [Fix the timeline](#fix-the-timeline). Payments go by the same rule.
 - Use **You lent**, **You borrowed** or **Not involved** to filter.
 - Tap the magnifying glass to search. Write it the way you'd say it: *paid by Arjun*, *food over 500*, *last month*.
 
 <p><img src="guide/22-search.webp" width="240" alt="Search: paid by Arjun"></p>
 
-### Sort the list, or drag it into your own order
+### Sort the list
 
 Tap **Sort** above the list and pick **Newest first**, **Oldest first** or **Biggest amount first**. Your phone remembers it for that group, and your friends' phones don't change.
 
-To put the bills in an order of your own:
+### Fix the timeline
 
-1. Tap **Sort → Drag into your own order**.
-2. Hold the three lines at the right of a bill and drag it up or down. Near the edge of the screen the list scrolls along.
-3. Tap **Save**. **Cancel** leaves everything as it was.
+Were the bills entered late, or on the wrong day? Put them in the order they happened, and Hisaab sets their dates and times to match.
+
+1. Tap **Sort → Fix timeline**. The list shows every day with what happened on it.
+2. Hold the three lines at the right of a bill or payment and drag it up or down. Near the edge of the screen the list scrolls along. Drop it under another day, and it takes that day's date.
+3. Look at what changes: each new date or time stands under its bill, with the old one beside it.
+4. Tap **Fix**. **Cancel** leaves everything as it was.
 
 **Rather not drag?** Tap a bill there to get buttons that move it up, down, to the top or to the bottom. They also work with a screen reader.
 
 Good to know:
 
-- **Everyone in the group sees the saved order**, unless they picked another sort on their own phone. If two people save different orders, one of them counts for everybody; the two never mix.
-- **Only the order changes.** Amounts, shares, balances and dates stay as they are, so each bill shows its own date.
-- **A new bill** takes its place by date: today's goes on top, or at the end if your list runs from old to new. A late one goes next to the bills of its day.
-- **Back to sorting by date:** tap **Sort → Newest first**. That's for your phone only. **Remove the custom order** does it for the whole group.
-- Friends need the newest version of Hisaab to see the order. Older ones keep showing the list by date.
+- **The new time lies between the bills above and below it.** Moved between 9:00 am and 11:00 am, a bill gets 10:00 am. If you know the exact time, open the bill and set it there.
+- **What you didn't move stays.** A time someone typed in is only touched when there isn't a single minute left between two bills. A bill without a time gets one if it now comes after a bill that has one, because within a day the ones without a time count as the earliest.
+- **Amounts, shares, balances and saved exchange rates never change.**
+- **Everyone in the group sees the new dates and times.** Your friends get one notification for the whole fix, not one for each bill.
+- **A day that isn't in the list?** Open the bill and pick it in the calendar. For a trip with a start and an end date, all its days are there.
 
 ## Who owes whom, and settling up
 
@@ -156,7 +159,7 @@ The **Balances** tab adds up all the bills and suggests the fewest payments that
 
 - **Remind** sends a message with the amount through WhatsApp or any app. With your UPI ID in it, the friend can pay from the message.
 - **Settle** records a payment. Pay by UPI from there, or tap **Record cash payment**. You can change the amount if only part was paid.
-- **To correct a payment later,** tap it in the **Expenses** tab. Change the amount or the date and tap **Save**, or delete it there. Everyone in the group sees the change.
+- **To correct a payment later,** tap it in the **Expenses** tab. Change the amount, the date or the time and tap **Save**, or delete it there. Everyone in the group sees the change.
 - **Simplify debts** can be turned off to see debts exactly as they arose.
 
 Hisaab never moves money itself. UPI payments happen in your own UPI app.
@@ -280,7 +283,7 @@ More: [privacy policy](privacy-policy.md) · [chat rules](chat-rules.md)
 | **"This invite link isn't valid"** | Update Hisaab: versions from before the group link can't open one. If the app is up to date, ask for a new link. |
 | **Two copies of the group** | Someone created or imported it a second time. In the copy nobody joined, tap **Settle** on each payment (this changes only that copy), then group → Settings → **Delete group**. |
 | **A change hasn't arrived** | Open the app and wait a minute, or tap Settings → Account & sync → **Sync now**. Both phones need internet. |
-| **A friend doesn't see a bill's time** | They need the newest Hisaab. Until they update they see the date only, and their changes don't erase the time. |
+| **A friend doesn't see the time of a bill or payment** | They need the newest Hisaab. Until they update they see the date only, and their changes don't erase the time. |
 | **No sign-in code** | Check spam and wait a minute. Then tap *Send a new code*. |
 | **No notifications** | Settings → Notifications: allowed, *Group changes* on, and not in quiet hours? On Xiaomi, Oppo, Vivo, Realme and OnePlus also turn on *Autostart* for Hisaab and set battery to *No restrictions* in the phone's settings. |
 | **Someone "paid" much more than others** | See *Cost per member*. Paid can include money friends gave as deposits; *own pocket* shows the rest. |

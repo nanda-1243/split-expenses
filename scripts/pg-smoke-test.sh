@@ -537,10 +537,24 @@ select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d1', -700, 
 select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d2', -700, -700, -800, 100) = 'rejected', 'mixed signs in a discount are rejected');
 select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d3', 700, 700, 800, -100) = 'rejected', 'a negative share in an expense is rejected');
 select pg_temp.check(pg_temp.disc('dddddddd-0000-7000-8000-0000000000d4', 0, 0, 0, 0) = 'rejected', 'zero is rejected');
+-- A payment's time: kept when an app that doesn't know it pushes, removed by null, checked.
+create function pg_temp.at(rev int, p_extra jsonb) returns text language sql as \$\$
+  select public.sync_push(jsonb_build_object('expenses', '[]'::jsonb, 'rows', jsonb_build_object('settlements', jsonb_build_array(
+    jsonb_build_object('id', 'dddddddd-0000-8000-8000-000000000002', 'amount_minor', 500000 + rev, 'rev', rev, 'updated_at', '2026-12-31T10:00:00Z') || p_extra)))) -> 'results' -> 0 ->> 'status'
+\$\$;
+create function pg_temp.time_is(t text) returns boolean language sql as \$\$
+  select settled_time is not distinct from t from settlements where id = 'dddddddd-0000-8000-8000-000000000002'
+\$\$;
+select pg_temp.check(pg_temp.time_is(null), 'a payment has no time until someone gives it one');
+select pg_temp.check(pg_temp.at(2, '{"settled_time":"21:30"}') = 'applied' and pg_temp.time_is('21:30'), 'a payment time syncs');
+select pg_temp.check(pg_temp.at(3, '{}') = 'applied' and pg_temp.time_is('21:30'), 'an app up to build 31 keeps it');
+select pg_temp.check(pg_temp.at(4, '{"settled_time":"25:00"}') = 'rejected' and pg_temp.time_is('21:30'), 'only a time of day');
+select pg_temp.check(public.sync_pull(0, 5000, public.sync_row_tables())->'changes' @> '[{"table":"settlements","row":{"settled_time":"21:30","amount_minor":500003}}]', 'a pull brings it');
+select pg_temp.check(pg_temp.at(5, '{"settled_time":null}') = 'applied' and pg_temp.time_is(null), 'a payment time can be removed');
 reset role;
 select 'M7 CHECKS PASSED' as result;
 
--- ---------- M8: the dragged order of a group's expenses ----------
+-- ---------- M8: build 31's custom order of a group's expenses ----------
 set role authenticated;
 set request.jwt.claim.sub = '$A';
 create function pg_temp.ord(gid text, ids jsonb, rev int) returns text language sql as \$\$

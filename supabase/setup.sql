@@ -2922,6 +2922,14 @@ end $$;
 -- The API server caches function signatures; tell it that sync_pull changed.
 notify pgrst, 'reload schema';
 
+-- ===== 20261230203000_settlement_time.sql =====
+-- Time of day on a payment, like expenses.spent_time: wall-clock 'HH:MM', null = no time given, which is
+-- every payment saved before this. No function changes: pulls send the whole row, and a push writes only
+-- the columns it holds (sync_apply_row), so apps up to build 31, which don't know the column, keep the
+-- time that is stored when they change a payment.
+alter table public.settlements add column if not exists settled_time text
+  constraint settlements_settled_time_check check (settled_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
+
 -- ===== migration history (as the Supabase CLI records it) =====
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text not null primary key);
@@ -2943,7 +2951,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261230165139', 'sync_pull_speed'),
   ('20261230190211', 'group_invites'),
   ('20261230192539', 'expense_time'),
-  ('20261230192627', 'expense_orders')
+  ('20261230192627', 'expense_orders'),
+  ('20261230203000', 'settlement_time')
 on conflict (version) do nothing;
 commit;
 select 'Hisaab is ready' as result, count(*) as tables from information_schema.tables where table_schema = 'public';

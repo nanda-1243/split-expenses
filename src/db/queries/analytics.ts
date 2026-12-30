@@ -438,7 +438,7 @@ export function statementSettlements(db: AppDB, me: string, r: DateRange): State
     LEFT JOIN groups g ON g.id = st.group_id
     WHERE st.deleted_at IS NULL AND st.settled_on BETWEEN ${r.from} AND ${r.to}
       AND (st.from_person_id = ${me} OR st.to_person_id = ${me})
-    ORDER BY st.settled_on, st.created_at
+    ORDER BY st.settled_on, COALESCE(st.settled_time, ''), st.created_at
   `);
 }
 

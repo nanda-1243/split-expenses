@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { getExpenseOrder, getSortChoice } from '../../db/repo/expenseOrder';
 import { listExpenses } from '../../db/repo/expenses';
 import { getGroup } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
 import { listSettlements } from '../../db/repo/settlements';
+import { getSortChoice } from '../../db/repo/sortChoice';
 import { sortEntries } from '../../domain/expenseOrder';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
@@ -45,14 +45,13 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
         expenses: listExpenses(db, self, { groupId, limit: 5000 }),
         settlements: listSettlements(db, groupId),
         sort: getSortChoice(db, groupId),
-        saved: getExpenseOrder(db, groupId),
       };
     },
     [groupId],
   );
 
   // Sort first, then filter: a filter hides lines and never moves one.
-  const timeline = sortEntries(groupEntries(data.expenses, data.settlements, name), data.sort, data.saved)
+  const timeline = sortEntries(groupEntries(data.expenses, data.settlements, name), data.sort)
     .filter((e) => {
       if (filter === 'all') return true;
       // Payments only make sense in the unfiltered timeline.
@@ -113,7 +112,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
           </View>
         }
       />
-      {data.expenses.length + data.settlements.length > 1 ? <SortMenu groupId={groupId} sort={data.sort} saved={!!data.saved} shared={ctx.members.length > 1} /> : null}
+      {data.expenses.length + data.settlements.length > 1 ? <SortMenu groupId={groupId} sort={data.sort} /> : null}
       {data.expenses.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg }}>
           {FILTERS.map((f) => (
@@ -128,7 +127,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
           <Empty emoji="🔍" title="Nothing matches this filter" body="Switch back to All to see every expense and payment." />
         )
       ) : (
-        <Timeline entries={timeline} byDate={data.sort === 'newest' || data.sort === 'oldest'} />
+        <Timeline entries={timeline} byDate={data.sort !== 'amount'} />
       )}
     </View>
   );

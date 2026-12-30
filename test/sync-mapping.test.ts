@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getTableColumns } from 'drizzle-orm';
 import { createCategory } from '../src/db/repo/categories';
-import { saveExpenseOrder } from '../src/db/repo/expenseOrder';
+import { saveOrder } from './support/savedOrder';
 import { saveExpense } from '../src/db/repo/expenses';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { saveIncome } from '../src/db/repo/incomes';
@@ -10,7 +10,7 @@ import { saveRule } from '../src/db/repo/rules';
 import { saveBudget } from '../src/db/repo/budgets';
 import { editMessage, sendMessage } from '../src/db/repo/messages';
 import { recordSettlement } from '../src/db/repo/settlements';
-import { expenses } from '../src/db/schema';
+import { expenses, settlements } from '../src/db/schema';
 import { RECEIPT_PREFIX, TABLES, fromWire, normalizeTs, toWire } from '../src/sync/mapping';
 import { ROW_TABLES, type SyncTable } from '../src/sync/protocol';
 import { makeDb } from './helpers';
@@ -25,7 +25,7 @@ function populated() {
     payers: [{ personId: me, amountMinor: 1001 }], splitType: 'percent', splitInputs: [{ personId: me, value: 3333 }, { personId: asha, value: 6667 }],
   });
   const paid = recordSettlement(db, { groupId: g, fromPersonId: asha, toPersonId: me, amountMinor: 500, currency: 'INR', method: 'upi', externalRef: '4345' });
-  if (lunch.ok) saveExpenseOrder(db, g, [paid, lunch.value.id]);
+  if (lunch.ok) saveOrder(db, g, [paid, lunch.value.id]);
   saveIncome(db, { description: 'Salary', categoryId: 'inc_salary', amountMinor: 8_500_000, currency: 'INR', receivedOn: '2026-12-01' });
   saveRule(db, { pattern: 'swiggy|zomato', categoryId: 'cat_food', groupId: null, enabled: true } as never);
   saveBudget(db, { categoryId: 'cat_food', amountMinor: 500000 });
@@ -55,7 +55,7 @@ describe('sync mapping', () => {
         // Through JSON, exactly like the network.
         const back = fromWire(t, JSON.parse(JSON.stringify(wire)));
         for (const key of Object.keys(getTableColumns(table))) {
-          if (LOCAL_ONLY.has(key) || key === 'spentTime') continue; // left out when unknown: next test
+          if (LOCAL_ONLY.has(key) || key === 'spentTime' || key === 'settledTime') continue; // left out when unknown: next test
           expect(back[key], `${t}.${key}`).toEqual(r[key] ?? null);
         }
       }
@@ -85,6 +85,10 @@ describe('sync mapping', () => {
     expect(fromWire('expenses', { spent_time: '21:30' }).spentTime).toBe('21:30');
     expect(fromWire('expenses', { spent_time: null }).spentTime).toBeNull();
     expect(fromWire('expenses', { id: 'x' })).not.toHaveProperty('spentTime'); // an older server
+    const s = db.select().from(settlements).all()[0];
+    expect(toWire('settlements', { ...s, settledTime: '21:30' }).settled_time).toBe('21:30');
+    expect(toWire('settlements', { ...s, settledTime: null })).not.toHaveProperty('settled_time');
+    expect(toWire('settlements', { ...s, settledTime: '' }).settled_time).toBeNull();
   });
 
   it('only uploaded receipts travel; a local file stays local', () => {

@@ -1,6 +1,6 @@
 /**
- * A payment or deposit that was already recorded, opened from the group's list: correct the amount or
- * the day, or delete it. Recording a new one is settle.tsx.
+ * A payment or deposit that was already recorded, opened from the group's list: correct the amount,
+ * the day or the time, or delete it. Recording a new one is settle.tsx.
  */
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -46,6 +46,7 @@ function Editor({ s }: { s: Settlement }) {
   );
   const [amountText, setAmountText] = useState(minorToDecimalString(s.amountMinor, s.currency));
   const [settledOn, setSettledOn] = useState(s.settledOn);
+  const [settledTime, setSettledTime] = useState(s.settledTime || null);
   const amountMinor = parseAmountToMinor(amountText, s.currency) ?? 0;
   const deposit = s.kind === 'deposit';
   const fromName = from.id === me ? 'You' : from.displayName;
@@ -53,7 +54,7 @@ function Editor({ s }: { s: Settlement }) {
   const facts = [deposit ? 'Deposit' : METHOD[s.method], s.note].filter(Boolean).join(' · ');
 
   const save = () => {
-    updateSettlement(getDb().db, s.id, { amountMinor, settledOn });
+    updateSettlement(getDb().db, s.id, { amountMinor, settledOn, settledTime });
     hapticSuccess();
     goBack();
   };
@@ -97,8 +98,8 @@ function Editor({ s }: { s: Settlement }) {
         </T>
       </Card>
 
-      <SectionHeader title="Date" />
-      <WhenPicker date={settledOn} onDate={setSettledOn} />
+      <SectionHeader title="Date and time" />
+      <WhenPicker date={settledOn} time={settledTime} onDate={setSettledOn} onTime={setSettledTime} />
 
       <Button title="Save" disabled={amountMinor <= 0} onPress={save} style={{ marginTop: space.lg }} />
       {source ? (

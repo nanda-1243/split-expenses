@@ -5,7 +5,7 @@
  *   expenses.receipt_uri        <-> receipt_path   (only uploaded `sb://receipts/<path>` values travel)
  *   recurring_rules.template_json (text) <-> template (jsonb)
  * expense_orders.entry_ids is JSON text here and uuid[] there; on the wire both are a list.
- * expenses.spent_time travels only when this phone knows something: null locally (no time known) is left
+ * expenses.spent_time and settlements.settled_time travel only when this phone knows something: null locally (no time known) is left
  * out, and the server keeps what it has; '' locally (time removed here) goes out as null.
  * Conversions: booleans 0/1 <-> true/false, JSON text <-> objects, timestamps normalised to ISO-8601 'Z'
  * with millisecond precision (Postgres returns "+00:00" and may hold microseconds).
@@ -42,6 +42,9 @@ export const TABLES: Record<SyncTable, TableSpec> = {
   messages: { table: messages },
   expense_orders: { table: expenseOrders, json: ['entry_ids'] },
 };
+
+/** Times of day, wire keys: see the top of this file. */
+const TIMES = new Set(['spent_time', 'settled_time']);
 
 /** Columns that exist only on this device. */
 const LOCAL_ONLY = new Set(['dirty', 'server_seq', 'external']);
@@ -89,7 +92,7 @@ export function toWire(t: SyncTable, local: AnyRow): Row {
     const wireKey = spec.rename?.[col.name] ?? col.name;
     let v = local[key];
     if (v === undefined) continue;
-    if (t === 'expenses' && wireKey === 'spent_time') {
+    if (TIMES.has(wireKey)) {
       if (v === null) continue;
       v = v || null;
     }

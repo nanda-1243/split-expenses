@@ -3,13 +3,14 @@
  * Native's own touch handling. For anyone who can't drag, a tap on a row opens Up / Down / To top /
  * To bottom, and screen readers get the same four as actions.
  *
+ * Fixed rows, like the heading of a day, can't be moved themselves; others are dragged past them.
+ *
  * Movement is plain state, not Animated: a drop shows the new order and puts every row back to its
  * normal place in ONE render, so nothing flickers and no row can get stuck where an animation left it.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react';
 import { AccessibilityInfo, PanResponder, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
-import { autoScrollSpeed, clampDrag, landing, rowTop, shiftOf, targetIndex } from '../domain/dragList';
-import { moveItem } from '../domain/expenseOrder';
+import { autoScrollSpeed, clampDrag, landing, moveItem, rowTop, shiftOf, targetIndex } from '../domain/dragList';
 import { hapticSelection, hapticTap } from '../lib/haptics';
 import { useReducedMotion } from '../lib/motion';
 import { Button, T } from './components';
@@ -21,6 +22,8 @@ export interface DragItem {
   name: string;
   /** The whole row in words, for screen readers. Its place in the list is added. */
   label: string;
+  /** A heading: it stays where it is, and nothing goes above the one that opens the list. */
+  fixed?: boolean;
 }
 
 const SLIDE_MS = 130;
@@ -36,6 +39,8 @@ interface Session {
   heights: number[];
   from: number;
   to: number;
+  /** The highest place there is: 1 below a heading. */
+  first: number;
   /** How far the finger went, and where in the visible part of the list it started. */
   finger: number;
   pointer: number;
@@ -69,8 +74,8 @@ export function DragList<I extends DragItem>({
   items: readonly I[];
   /** Keep it stable (useCallback): rows only render again when it or their item changes. */
   renderItem: (item: I) => ReactNode;
-  /** All ids of `items`, in the new order. */
-  onReorder: (ids: string[]) => void;
+  /** All ids of `items`, in the new order, and the one that was moved. */
+  onReorder: (ids: string[], moved: string) => void;
   header?: ReactNode;
   footer?: ReactNode;
 }): ReactElement {
@@ -90,12 +95,13 @@ export function DragList<I extends DragItem>({
     scroller.current?.scrollTo({ y: to, animated });
   };
   const measured = () => items.map((x) => live.current.heights.get(x.id) ?? GUESS);
+  const top = items[0]?.fixed ? 1 : 0;
 
   const follow = () => {
     const l = live.current;
     const s = l.session;
     if (!s) return;
-    const y = clampDrag(s.heights, s.from, s.finger + l.scroll - s.startScroll);
+    const y = clampDrag(s.heights, s.from, s.finger + l.scroll - s.startScroll, s.first);
     l.follow?.(y);
     const to = targetIndex(s.heights, s.from, y);
     if (to !== s.to) {
@@ -128,12 +134,12 @@ export function DragList<I extends DragItem>({
     l.session = null;
     cancelAnimationFrame(l.frame);
     l.frame = 0;
-    const y = clampDrag(s.heights, s.from, s.finger + l.scroll - s.startScroll);
+    const y = clampDrag(s.heights, s.from, s.finger + l.scroll - s.startScroll, s.first);
     const to = keep ? targetIndex(s.heights, s.from, y) : s.from;
     setDrop((d) => ({ epoch: d.epoch + 1, id: s.ids[s.from], start: y - landing(s.heights, s.from, to) }));
     setDrag(null);
     hapticSelection();
-    if (to !== s.from) onReorder(moveItem(s.ids, s.from, to));
+    if (to !== s.from) onReorder(moveItem(s.ids, s.from, to), s.ids[s.from]);
   };
 
   const actions = {
@@ -143,7 +149,7 @@ export function DragList<I extends DragItem>({
       if (l.session || from < 0) return;
       const heights = measured();
       l.at = 0;
-      l.session = { ids: items.map((x) => x.id), heights, from, to: from, finger: 0, pointer: l.head + rowTop(heights, from) + GUESS / 2 - l.scroll, startScroll: l.scroll };
+      l.session = { ids: items.map((x) => x.id), heights, from, to: from, first: top, finger: 0, pointer: l.head + rowTop(heights, from) + GUESS / 2 - l.scroll, startScroll: l.scroll };
       setDrag({ items, heights, from, to: from });
       hapticTap();
     },
@@ -164,12 +170,14 @@ export function DragList<I extends DragItem>({
     },
     moveTo(id: string, where: number) {
       const from = items.findIndex((x) => x.id === id);
-      const to = Math.max(0, Math.min(where, items.length - 1));
+      const to = Math.max(top, Math.min(where, items.length - 1));
       if (live.current.session || from < 0 || to === from) return;
       live.current.afterMove = landing(measured(), from, to);
       hapticSelection();
-      onReorder(moveItem(items.map((x) => x.id), from, to));
-      AccessibilityInfo.announceForAccessibility(`Moved to ${to + 1} of ${items.length}`);
+      onReorder(moveItem(items.map((x) => x.id), from, to), id);
+      const next = moveItem(items, from, to);
+      const head = next.slice(0, to).findLast((x) => x.fixed);
+      AccessibilityInfo.announceForAccessibility(`Moved to ${head ? `${head.label}, ` : ''}${next.slice(0, to + 1).filter((x) => !x.fixed).length} of ${next.filter((x) => !x.fixed).length}`);
     },
     toggle(id: string) {
       if (live.current.session) return;
@@ -224,6 +232,8 @@ export function DragList<I extends DragItem>({
   }, []);
 
   const shown = drag?.items ?? items;
+  const count = shown.filter((x) => !x.fixed).length;
+  let place = 0;
   return (
     <ScrollView
       ref={scroller}
@@ -253,7 +263,10 @@ export function DragList<I extends DragItem>({
           key={item.id}
           item={item}
           index={i}
-          count={shown.length}
+          first={i <= top}
+          last={i === shown.length - 1}
+          place={item.fixed ? 0 : ++place}
+          count={count}
           renderItem={renderItem as (item: DragItem) => ReactNode}
           held={drag?.from === i}
           shift={drag ? shiftOf(drag.heights, i, drag.from, drag.to) : 0}
@@ -301,6 +314,9 @@ function useSlide(target: number, epoch: number, start: number, instant: boolean
 const Row = memo(function Row({
   item,
   index,
+  first,
+  last,
+  place,
   count,
   renderItem,
   held,
@@ -319,6 +335,10 @@ const Row = memo(function Row({
 }: {
   item: DragItem;
   index: number;
+  first: boolean;
+  last: boolean;
+  /** 1 for the first row that can be moved. */
+  place: number;
   count: number;
   renderItem: (item: DragItem) => ReactNode;
   held: boolean;
@@ -358,13 +378,17 @@ const Row = memo(function Row({
     }),
   );
 
-  const first = index === 0;
-  const last = index === count - 1;
-  const act = (name: string) => moveTo(id, name === 'up' ? index - 1 : name === 'down' ? index + 1 : name === 'top' ? 0 : count - 1);
+  const act = (name: string) => moveTo(id, name === 'up' ? index - 1 : name === 'down' ? index + 1 : name === 'top' ? 0 : Infinity);
   const button = (name: string, title: string, words: string, disabled: boolean) => (
     <Button title={title} accessibilityLabel={`Move ${item.name} ${words}`} variant="secondary" disabled={disabled} onPress={() => act(name)} style={{ minHeight: 46, paddingVertical: 8, paddingHorizontal: space.md, flexGrow: 1 }} />
   );
 
+  if (item.fixed)
+    return (
+      <View onLayout={(e) => measure(id, e.nativeEvent.layout.height)} accessible accessibilityRole="header" accessibilityLabel={item.label} style={{ paddingHorizontal: space.lg, transform: [{ translateY: y }] }}>
+        {renderItem(item)}
+      </View>
+    );
   return (
     <View
       onLayout={(e) => measure(id, e.nativeEvent.layout.height)}
@@ -381,7 +405,7 @@ const Row = memo(function Row({
         <Pressable
           onPress={() => toggle(id)}
           accessibilityRole="button"
-          accessibilityLabel={`${item.label}, ${index + 1} of ${count}`}
+          accessibilityLabel={`${item.label}, ${place} of ${count}`}
           accessibilityHint="Shows buttons to move it"
           accessibilityState={{ expanded: open }}
           accessibilityActions={[
@@ -416,7 +440,7 @@ const Row = memo(function Row({
             {button('bottom', 'To bottom', 'to the bottom', last)}
           </View>
           <T variant="small" muted accessibilityLiveRegion={web ? 'polite' : undefined} style={{ marginTop: space.xs }}>
-            {`${index + 1} of ${count}`}
+            {`${place} of ${count}`}
           </T>
         </View>
       ) : null}

@@ -248,6 +248,7 @@ export function applyImport(db: AppDB, parsed: ImportParse, meName: string | nul
         currency: row.currency,
         method: 'other',
         settledOn: row.date,
+        settledTime: row.time,
         note: row.description,
         kind: 'deposit',
       });

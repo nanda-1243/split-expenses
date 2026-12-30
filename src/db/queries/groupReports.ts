@@ -250,7 +250,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
     .select()
     .from(settlements)
     .where(and(eq(settlements.groupId, groupId), isNull(settlements.deletedAt)))
-    .orderBy(asc(settlements.settledOn), asc(settlements.createdAt))
+    .orderBy(asc(settlements.settledOn), asc(settlements.createdAt)) // sorted with the expenses below
     .all();
 
   const ids = expRows.map((e) => e.id);
@@ -320,7 +320,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
     }),
     ...setRows.map((s) => ({
       date: s.settledOn,
-      time: '',
+      time: s.settledTime ?? '',
       type: s.kind === 'deposit' ? ('deposit' as const) : ('settlement' as const),
       description: `${name.get(s.fromPersonId) ?? '?'} paid ${name.get(s.toPersonId) ?? '?'}`,
       category: s.kind === 'deposit' ? 'Deposit' : 'Settle up',
@@ -329,7 +329,7 @@ export function groupCsv(db: AppDB, groupId: string): string {
       paidBy: name.get(s.fromPersonId) ?? '?',
       shares: null,
       notes: [s.method.toUpperCase(), s.externalRef ? `ref ${s.externalRef}` : null, s.note].filter(Boolean).join(' · ') || null,
-      sortKey: `${s.settledOn}  ${s.createdAt}`,
+      sortKey: `${s.settledOn} ${s.settledTime ?? ''} ${s.createdAt}`,
     })),
   ].sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
 

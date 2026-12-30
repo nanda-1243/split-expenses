@@ -1,5 +1,6 @@
 import { format, parseISO } from 'date-fns';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { clockAt, formatClock, isClock } from '../../domain/clock';
 import { formatMoney } from '../../domain/money';
 import { isIsoDate } from '../../domain/trip';
 import { nowIso, todayIso } from '../../lib/dates';
@@ -18,6 +19,8 @@ export interface SettlementInput {
   currency: string;
   method: (typeof SETTLEMENT_METHODS)[number];
   settledOn?: string;
+  /** 'HH:MM'. Left out: no time, or the time it is now if settledOn is left out too. */
+  settledTime?: string | null;
   externalRef?: string | null;
   note?: string | null;
   /** Default 'settle_up'. A 'deposit' is money handed over up front; neither is ever spending. */
@@ -41,6 +44,8 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
   const me = getSelfPersonId(db);
   const id = uuidv7();
   const settledOn = input.settledOn ?? todayIso();
+  const settledTime = input.settledTime ?? (input.settledOn ? null : clockAt());
+  if (settledTime && !isClock(settledTime)) throw new Error('Invalid time');
   if (input.fxRateToBase !== undefined && !(input.fxRateToBase > 0 && Number.isFinite(input.fxRateToBase))) throw new Error('Invalid exchange rate');
   // A settlement never blocks on a missing rate: it only feeds the "settled up" analytics figures.
   const fxRateToBase = input.fxRateToBase ?? resolveFxFactor(db, input.currency, settledOn) ?? 1;
@@ -56,6 +61,7 @@ export function recordSettlement(db: AppDB, input: SettlementInput): string {
         currency: input.currency,
         method: input.method,
         settledOn,
+        settledTime,
         fxRateToBase,
         externalRef: input.externalRef ?? null,
         note: input.note ?? null,
@@ -82,26 +88,29 @@ export function getSettlement(db: AppDB, id: string) {
 }
 
 /**
- * Correct the amount or the day of a payment or deposit. Who paid whom, the currency and the saved
+ * Correct the amount, the day or the time of a payment or deposit. Who paid whom, the currency and the saved
  * exchange rate stay: a payment between other people is another payment. Saving it unchanged writes
  * nothing, so nobody hears about it.
  */
-export function updateSettlement(db: AppDB, id: string, patch: { amountMinor: number; settledOn: string }) {
+export function updateSettlement(db: AppDB, id: string, patch: { amountMinor: number; settledOn: string; settledTime?: string | null }) {
   if (!Number.isSafeInteger(patch.amountMinor) || patch.amountMinor <= 0) throw new Error('Invalid amount');
   if (!isIsoDate(patch.settledOn)) throw new Error('Invalid date');
+  if (patch.settledTime && !isClock(patch.settledTime)) throw new Error('Invalid time');
   const { amountMinor, settledOn } = patch;
   const me = getSelfPersonId(db);
   const before = getSettlement(db, id);
   if (!before || before.deletedAt) throw new Error('Settlement not found');
-  const moved = before.settledOn !== settledOn;
+  // '' = removed here, so that it's removed for the others too.
+  const settledTime = patch.settledTime === undefined || patch.settledTime === (before.settledTime || null) ? before.settledTime : (patch.settledTime ?? '');
+  const moved = before.settledOn !== settledOn || before.settledTime !== settledTime;
   if (before.amountMinor === amountMinor && !moved) return;
   const name = (pid: string) => db.select().from(people).where(eq(people.id, pid)).get()?.displayName ?? '?';
   const what = `“${name(before.fromPersonId)} ${before.kind === 'deposit' ? `gave ${name(before.toPersonId)} a deposit` : `paid ${name(before.toPersonId)}`}”`;
   const [was, now] = [before.amountMinor, amountMinor].map((v) => formatMoney(v, before.currency));
-  const day = format(parseISO(settledOn), 'd MMM yyyy');
+  const day = `${format(parseISO(settledOn), 'd MMM yyyy')}${settledTime ? `, ${formatClock(settledTime)}` : ''}`;
   db.transaction((tx) => {
     tx.update(settlements)
-      .set({ amountMinor, settledOn, updatedAt: nowIso(), dirty: 1, rev: sql`${settlements.rev} + 1` })
+      .set({ amountMinor, settledOn, settledTime, updatedAt: nowIso(), dirty: 1, rev: sql`${settlements.rev} + 1` })
       .where(eq(settlements.id, id))
       .run();
     logActivity(tx, {
@@ -112,7 +121,7 @@ export function updateSettlement(db: AppDB, id: string, patch: { amountMinor: nu
       actorPersonId: me,
       summary: was === now ? `Moved ${what} · ${now} to ${day}` : `Changed ${what} from ${was} to ${now}${moved ? `, on ${day}` : ''}`,
       before,
-      after: { ...before, amountMinor, settledOn },
+      after: { ...before, amountMinor, settledOn, settledTime },
     });
   });
   emitChange('settlements');
@@ -145,6 +154,6 @@ export function listSettlements(db: AppDB, groupId: string) {
     .select()
     .from(settlements)
     .where(and(eq(settlements.groupId, groupId), isNull(settlements.deletedAt)))
-    .orderBy(desc(settlements.settledOn), desc(settlements.createdAt))
+    .orderBy(desc(settlements.settledOn), desc(sql`COALESCE(${settlements.settledTime}, '')`), desc(settlements.createdAt))
     .all();
 }

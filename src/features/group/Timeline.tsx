@@ -1,8 +1,8 @@
 /**
  * The group's bills and payments: a ruled ledger (Bahi), a route with a stop per day (Station), or
  * who-paid faces under day headings (Faces). Which entries, their order, and what a tap does, is decided
- * by ExpensesTab. In an order that isn't by date (by amount, or dragged into place) the same day can come
- * up again further down, so every line then carries its own date.
+ * by ExpensesTab. Sorted by amount, the same day can come up again further down, so every line then carries
+ * its own date.
  */
 import { format, parseISO } from 'date-fns';
 import { Pressable, View } from 'react-native';

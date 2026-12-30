@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getExpense, saveExpense } from '../src/db/repo/expenses';
 import { createGroup, getGroup, listGroupMembers } from '../src/db/repo/groups';
 import { getSetting, setSetting } from '../src/db/repo/common';
-import { getExpenseOrder, saveExpenseOrder } from '../src/db/repo/expenseOrder';
+import { savedOrder, saveOrder } from './support/savedOrder';
 import { runMigrations } from '../src/db/migrate';
 import { migrations } from '../src/db/migrations';
 import * as schema from '../src/db/schema';
@@ -19,6 +19,7 @@ import { remapPerson } from '../src/sync/remap';
 import { recordSettlement } from '../src/db/repo/settlements';
 import { defineInviteScenarios } from './support/inviteScenarios';
 import { defineOrderScenarios, type OrderBackend } from './support/orderScenarios';
+import { defineTimelineScenarios } from './support/timelineScenarios';
 import { defineSyncScenarios, device, equalExpense, sharedTrip } from './support/syncScenarios';
 import { makeDb } from './helpers';
 
@@ -47,6 +48,10 @@ describe('saved order × FakeTransport: shared scenarios', () => {
   defineOrderScenarios(fakeBackend);
 });
 
+describe('fix timeline × FakeTransport: shared scenarios', () => {
+  defineTimelineScenarios(fakeBackend);
+});
+
 it('updating the app: the order table arrives, the data stays, and the next sync downloads everything once', () => {
   const at = migrations.findIndex((m) => m.name.includes('expense_orders'));
   const db = drizzle(new Database(':memory:'), { schema }) as unknown as AppDB;
@@ -59,9 +64,9 @@ it('updating the app: the order table arrives, the data stays, and the next sync
   runMigrations(db);
   expect([getSetting(db, SYNC_KEYS.cursor), getSetting(db, SYNC_KEYS.userId)]).toEqual([undefined, 'u1']);
   expect(getGroup(db, g)!.name).toBe('Old trip');
-  expect(getExpenseOrder(db, g)).toBeNull();
-  saveExpenseOrder(db, g, ['x']);
-  expect(getExpenseOrder(db, g)).toEqual(['x']);
+  expect(savedOrder(db, g)).toBeNull();
+  saveOrder(db, g, ['x']);
+  expect(savedOrder(db, g)).toEqual(['x']);
 });
 
 describe('sync engine: edge cases', () => {

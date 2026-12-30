@@ -4,7 +4,8 @@ import { createCategory } from '../src/db/repo/categories';
 import { getSetting, setSetting } from '../src/db/repo/common';
 import { ingestSmsText } from '../src/db/repo/drafts';
 import { saveExpense } from '../src/db/repo/expenses';
-import { saveExpenseOrder, setSortChoice } from '../src/db/repo/expenseOrder';
+import { setSortChoice } from '../src/db/repo/sortChoice';
+import { saveOrder } from './support/savedOrder';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { saveIncome } from '../src/db/repo/incomes';
 import { saveRule } from '../src/db/repo/rules';
@@ -57,7 +58,7 @@ describe('eraseLocalDataAndReset', () => {
     ingestSmsText(db, 'Rs.250.00 debited from A/c XX1234 to swiggy@icici on 12-12-24. UPI Ref 434512345678', '2026-12-17');
     expect(count(db, 'drafts')).toBe(1);
 
-    saveExpenseOrder(db, gid, res.ok ? [res.value.id] : []);
+    saveOrder(db, gid, res.ok ? [res.value.id] : []);
     setSortChoice(db, gid, 'amount');
     expect(getSetting(db, `sort:${gid}`)).toBe('amount');
 

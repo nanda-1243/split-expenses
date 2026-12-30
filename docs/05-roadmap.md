@@ -152,12 +152,14 @@ Not yet tested against a hosted Supabase project (only real Postgres with the sa
 | Sync | A phone that doesn't know a time can't erase it: older builds' edits keep it ([07-sync-protocol.md](07-sync-protocol.md)) |
 | CSV | A *Time* column in the exports, an optional `time` column in the import (not part of duplicate detection) |
 
-## ✅ M12 — Sorting, and an order of your own
+## ✅ M12 — Sorting, and fixing the timeline
 
 | Area | Delivered |
 |---|---|
 | Sort | Newest, oldest or biggest amount first in a group's list, remembered per group on each phone |
-| Custom order | Drag expenses and payments into place, or move them with buttons, and save. Shared with the group (`expense_orders`, one row per group: the newest save wins as a whole); amounts, shares and dates are never touched. A new bill takes its place by date (`src/domain/expenseOrder.ts`) |
+| Fix timeline | Drag expenses and payments into the order they happened, under the right day, or move them with buttons. Fix saves dates and times to match. As few entries as possible change: a set time only when its own entry was moved or no minute is left (`src/domain/fixTimeline.ts`). Amounts, shares and exchange rates are never touched. One entry in the activity log, one notification |
+| Time on payments | `settlements.settled_time`, by the same rules as an expense's time. A payment recorded now gets the current time, and the payment screen can change it |
+| Gone | Build 31's custom order, which moved entries on screen only. Later builds ignore it (`expense_orders` still syncs, for friends on build 31) |
 
 ## Beyond
 Itemized receipt splitting (on-device OCR via ML Kit), a home-screen quick-add widget, a web dashboard on the same Supabase backend, and a Splitwise/Splitkaro CSV importer.

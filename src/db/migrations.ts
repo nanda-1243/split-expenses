@@ -90,4 +90,8 @@ export const migrations: Migration[] = [
       "CREATE TABLE `expense_orders` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`entry_ids` text NOT NULL,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) NOT NULL,\n\t`deleted_at` text,\n\t`rev` integer DEFAULT 1 NOT NULL,\n\t`dirty` integer DEFAULT 1 NOT NULL,\n\t`server_seq` integer\n);",
       "-- Orders friends saved before this phone was updated lie behind its cursor: read everything once more.\nDELETE FROM `settings` WHERE `key` = 'sync_cursor';"
   ] },
+  { version: 11, name: "0010_settlement_time.sql", statements: [
+      "ALTER TABLE `settlements` ADD `settled_time` text;",
+      "-- Times friends gave their payments before this phone was updated lie behind its cursor: read everything once more.\nDELETE FROM `settings` WHERE `key` = 'sync_cursor';"
+  ] },
 ];

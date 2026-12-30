@@ -1,4 +1,4 @@
-/** A group's expenses and payments as the lines its list shows (the Expenses tab and the drag screen). */
+/** A group's expenses and payments as the lines its list shows (the Expenses tab and Fix timeline). */
 import { formatClock } from '../../domain/clock';
 import type { Sortable } from '../../domain/expenseOrder';
 import type { ExpenseListItem } from '../../db/repo/expenses';
@@ -9,7 +9,7 @@ export interface Entry extends Sortable {
   title: string;
   /** "Asha paid", "You got back", "UPI payment" */
   who: string;
-  /** After who: an expense's time ("9:30 pm"), or what a deposit was for. */
+  /** After who: the time ("9:30 pm"), and what a deposit was for. */
   note?: string;
   amountMinor: number;
   currency: string;
@@ -49,11 +49,12 @@ export function groupEntries(expenses: readonly ExpenseListItem[], settlements: 
         id: s.id,
         kind: deposit ? 'deposit' : 'payment',
         date: s.settledOn,
+        time: s.settledTime || null,
         createdAt: s.createdAt,
         value: s.amountMinor * s.fxRateToBase,
         title: deposit ? `${name(s.fromPersonId)} gave ${name(s.toPersonId)} a deposit` : `${name(s.fromPersonId)} paid ${name(s.toPersonId)}`,
         who: deposit ? 'Deposit' : `${s.method === 'other' ? '' : `${s.method === 'upi' ? 'UPI' : s.method === 'cash' ? 'Cash' : 'Bank'} `}payment`.replace(/^p/, 'P'),
-        note: deposit ? (s.note ?? undefined) : undefined,
+        note: [s.settledTime && formatClock(s.settledTime), deposit && s.note].filter(Boolean).join(' · ') || undefined,
         amountMinor: s.amountMinor,
         currency: s.currency,
         mineMinor: null,

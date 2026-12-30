@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoScrollSpeed, clampDrag, landing, rowTop, shiftOf, targetIndex } from '../src/domain/dragList';
-import { moveItem } from '../src/domain/expenseOrder';
+import { autoScrollSpeed, clampDrag, landing, moveItem, rowTop, shiftOf, targetIndex } from '../src/domain/dragList';
 import { mulberry32 } from './helpers';
 
 const even = [60, 60, 60, 60, 60];
@@ -35,12 +34,22 @@ describe('where a dragged row lands', () => {
     expect(clampDrag(mixed, 1, -9999)).toBe(-60);
     expect(clampDrag(mixed, 1, 12)).toBe(12);
     expect(clampDrag([50], 0, 40)).toBe(0);
+    expect(clampDrag(mixed, 3, -9999, 1)).toBe(-180); // below a heading
+    expect(targetIndex(mixed, 3, clampDrag(mixed, 3, -9999, 1))).toBe(1);
   });
 
   it('the others move aside by the height of the dragged row, only between start and target', () => {
     expect([0, 1, 2, 3].map((i) => shiftOf(mixed, i, 0, 2))).toEqual([0, -60, -60, 0]);
     expect([0, 1, 2, 3].map((i) => shiftOf(mixed, i, 3, 1))).toEqual([0, 90, 90, 0]);
     expect([0, 1, 2, 3].map((i) => shiftOf(mixed, i, 2, 2))).toEqual([0, 0, 0, 0]);
+  });
+
+  it('moves one item and keeps the rest', () => {
+    expect(moveItem(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveItem(['a', 'b', 'c', 'd'], 3, 0)).toEqual(['d', 'a', 'b', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'b', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 0, 99)).toEqual(['b', 'c', 'a']);
+    expect(moveItem(['a', 'b', 'c'], 2, -5)).toEqual(['c', 'a', 'b']);
   });
 
   it('72 rows of any height: what the finger saw is exactly what the new order looks like', () => {

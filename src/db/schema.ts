@@ -179,6 +179,8 @@ export const settlements = sqliteTable(
     currency: text('currency').notNull(),
     fxRateToBase: real('fx_rate_to_base').notNull().default(1),
     settledOn: text('settled_on').notNull(),
+    /** Like expenses.spentTime, '' included. */
+    settledTime: text('settled_time'),
     method: text('method', { enum: SETTLEMENT_METHODS }).notNull().default('cash'),
     externalRef: text('external_ref'), // UPI ref no.
     note: text('note'),

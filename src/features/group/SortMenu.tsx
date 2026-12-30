@@ -1,23 +1,19 @@
-/**
- * "Sort: Newest first ▾" above the group's list. By date or amount is this phone's own choice; the custom
- * order is dragged into place on /group/order and shared with the group.
- */
+/** "Sort: Newest first ▾" above the group's list: this phone's own choice, and the way to "Fix timeline". */
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { getDb } from '../../db/client';
-import { removeExpenseOrder, setSortChoice } from '../../db/repo/expenseOrder';
+import { setSortChoice } from '../../db/repo/sortChoice';
 import type { SortBy } from '../../domain/expenseOrder';
 import { hapticSelection } from '../../lib/haptics';
 import { Button, T } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
 import { RadioRow } from '../../ui/RadioRow';
 import { space, useTheme } from '../../ui/theme';
-import { confirmAction } from './shared';
 
-const LABELS: Record<SortBy, string> = { newest: 'Newest first', oldest: 'Oldest first', amount: 'Biggest amount first', custom: 'Custom order' };
+const LABELS: Record<SortBy, string> = { newest: 'Newest first', oldest: 'Oldest first', amount: 'Biggest amount first' };
 
-export function SortMenu({ groupId, sort, saved, shared }: { groupId: string; sort: SortBy; saved: boolean; shared: boolean }) {
+export function SortMenu({ groupId, sort }: { groupId: string; sort: SortBy }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const pick = (by: SortBy) => {
@@ -25,7 +21,6 @@ export function SortMenu({ groupId, sort, saved, shared }: { groupId: string; so
     setSortChoice(getDb().db, groupId, by);
     setOpen(false);
   };
-  const choices: SortBy[] = ['newest', 'oldest', 'amount', ...(saved ? (['custom'] as const) : [])];
   return (
     <View style={{ marginBottom: space.sm }}>
       <Pressable
@@ -45,36 +40,21 @@ export function SortMenu({ groupId, sort, saved, shared }: { groupId: string; so
       {open ? (
         <View style={{ gap: space.sm, paddingBottom: space.sm }}>
           <View accessibilityRole="radiogroup" accessibilityLabel="Sort by" style={{ gap: space.sm }}>
-            {choices.map((by) => (
-              <RadioRow
-                key={by}
-                label={LABELS[by]}
-                hint={by === 'custom' ? `Dragged into place${shared ? '. Everyone in the group sees it' : ''}` : undefined}
-                checked={by === sort}
-                onPress={() => pick(by)}
-              />
+            {(Object.keys(LABELS) as SortBy[]).map((by) => (
+              <RadioRow key={by} label={LABELS[by]} checked={by === sort} onPress={() => pick(by)} />
             ))}
           </View>
           <Button
-            title={saved ? 'Change the custom order' : 'Drag into your own order'}
+            title="Fix timeline"
             variant="secondary"
             onPress={() => {
               setOpen(false);
-              router.push({ pathname: '/group/order', params: { id: groupId, sort: saved ? 'custom' : sort } });
+              router.push({ pathname: '/group/fix-timeline', params: { id: groupId } });
             }}
           />
-          {saved ? (
-            <Button
-              title="Remove the custom order"
-              variant="ghost"
-              onPress={() =>
-                confirmAction('Remove the custom order?', `The list goes back to newest first${shared ? ' for everyone in the group' : ''}. No expense is deleted or changed.`, 'Remove', () => {
-                  removeExpenseOrder(getDb().db, groupId);
-                  setOpen(false);
-                })
-              }
-            />
-          ) : null}
+          <T variant="small" muted>
+            Dates or times wrong? Drag the entries into the order they happened, and Hisaab sets their dates and times.
+          </T>
         </View>
       ) : null}
     </View>

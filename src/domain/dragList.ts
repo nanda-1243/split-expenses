@@ -12,9 +12,9 @@ const sum = (heights: readonly number[], from: number, to: number) => {
 /** Distance from the top of the list to the top of row `index`. */
 export const rowTop = (heights: readonly number[], index: number) => sum(heights, 0, index);
 
-/** `drag`, kept so that the row can't leave the list. */
-export function clampDrag(heights: readonly number[], from: number, drag: number): number {
-  return Math.max(-sum(heights, 0, from), Math.min(sum(heights, from + 1, heights.length), drag));
+/** `drag`, kept so that the row can't leave the list, nor pass row `first`. */
+export function clampDrag(heights: readonly number[], from: number, drag: number, first = 0): number {
+  return Math.max(-sum(heights, first, from), Math.min(sum(heights, from + 1, heights.length), drag));
 }
 
 /** The place the row would take if it were dropped now: it passes a row once its front edge is past that row's middle. */
@@ -39,6 +39,13 @@ export function shiftOf(heights: readonly number[], index: number, from: number,
 /** How far the row itself ends up from where it was. */
 export function landing(heights: readonly number[], from: number, to: number): number {
   return to > from ? sum(heights, from + 1, to + 1) : -sum(heights, to, from);
+}
+
+/** `list` with the item at `from` moved to `to`. */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
+  next.splice(Math.max(0, Math.min(to, list.length - 1)), 0, ...next.splice(from, 1));
+  return next;
 }
 
 /** Height of the strip at the top and bottom where holding a row scrolls the list. */

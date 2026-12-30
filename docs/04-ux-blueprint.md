@@ -22,7 +22,7 @@ Root Stack (expo-router)
 ├── expense/new      (modal)       add/edit (?id=, ?groupId=)
 ├── group/new        (modal)
 ├── group/[id]                     group detail + settle up
-├── group/order                    ?id&sort: drag the group's list into a custom order
+├── group/fix-timeline             ?id: drag entries into the order they happened; Fix sets dates and times
 ├── settle           (modal)       ?groupId&from&to&amount&currency
 └── person/[id]                    friend detail (M2)
 ```

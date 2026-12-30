@@ -14,7 +14,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 | expenses (+ expense_payers, expense_splits) | shared with group members, or owner-only when personal | **aggregate doc**: children replaced wholesale |
 | categories | system rows are seeded identically on both sides; custom rows are owner-only, plus read access when a shared expense uses them | row |
 | messages (group chat + expense comments) | group members read; only the author edits/deletes (RLS + `tg_guard_message`); see [10-chat.md](10-chat.md) | row |
-| expense_orders (the order the members dragged a group's bills into; one row per group, id = the group's id) | shared with group members | row; the newest save wins as a whole |
+| expense_orders (build 31's custom order of a group's bills; one row per group, id = the group's id) | shared with group members | row; the newest save wins as a whole |
 | incomes, rules, recurring_rules, budgets | owner only | row |
 | drafts, settings, fx_rates | **never** (raw SMS text never leaves the phone) | n/a |
 
@@ -25,7 +25,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
    - **stale:** the server copy is newer. It is kept, and the losing version is written to `activity_log`, so nothing is silently lost and the UI can show "edited by someone else at the same time".
    - **rejected:** RLS, a constraint or a foreign key failed.
 3. The client clears `dirty` **only when the local `rev` is still the one it sent**. An edit made while the push was in flight stays dirty.
-4. **Time of day** (`expenses.spent_time`, `HH:MM` or null, added on Dec 31): the one field a push may leave out, and the server then keeps the time it has. Builds up to 30 never send it, so their edits don't erase a friend's time. Newer builds leave it out when they know of no time, and send null when someone removes it. Locally that is null (nothing known) and `''` (removed here, not sent yet).
+4. **Time of day** (`expenses.spent_time` and `settlements.settled_time`, `HH:MM` or null): the only fields a push may leave out, and the server then keeps the time it has. Builds up to 30 never send an expense's time and builds up to 31 never a payment's, so their edits don't erase a friend's time. Newer builds leave it out when they know of no time, and send null when someone removes it. Locally that is null (nothing known) and `''` (removed here, not sent yet).
 5. Rejected rows stay dirty and are counted in `SyncStatus.rejected`. Every later sync retries them.
 
 ## Pull
@@ -37,15 +37,13 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
   2. Upsert rows with `dirty = 0`. A dirty local row that is newer by (rev, updated_at) is kept and pushed later.
   3. Store `next_cursor`.
   4. Emit one change event.
-- **A new column on an old row:** a phone never receives the same row twice, so after an update it wouldn't learn values it had ignored. The local migration that adds the column (`0008_m8_expense_time.sql`) deletes the cursor, and the next sync reads everything once more.
+- **A new column on an old row:** a phone never receives the same row twice, so after an update it wouldn't learn values it had ignored. The local migration that adds the column (`0008_m8_expense_time.sql`, `0010_settlement_time.sql`) deletes the cursor, and the next sync reads everything once more.
 - A category another user created (`owner_user_id ≠ me`, not system) is stored with `external = 1`. It is shown on the expenses that use it, never offered in pickers, and never pushed.
 
-## The dragged order of a group's bills
-- `expense_orders.entry_ids` lists expense and payment ids from top to bottom. It holds nothing else: no order ever writes to an expense, so amounts, shares, dates and balances can't change, and an order can't collide with an edit of a bill or a rename of the group.
-- Two orders saved at the same time end as one of them on every phone (LWW on the row), never as a mix. Removing the order is a soft delete, so everyone goes back.
-- Ids are soft references. A deleted bill is skipped when the list is drawn; one the order doesn't know is placed by its date (`src/domain/expenseOrder.ts`), the same way on every phone.
+## Build 31's custom order
+- `expense_orders.entry_ids` lists expense and payment ids from top to bottom, as members on build 31 dragged them. Later builds have no such option: they carry the row along and ignore it. Keep the table while build 31 is in use, since it pushes and pulls it.
+- "Fix timeline" took its place. It writes ordinary edits: a new `spent_on` and `spent_time`, or `settled_on` and `settled_time`, on the entries that change, each with its own `rev`. LWW applies to each entry, so a fix never undoes a friend's change to another bill. All of it is one row in `activity_log` (`entity_type` group, `entity_id` `<group id>:timeline`), so it's one line in a notification, on older builds too.
 - Which sort a phone shows is its own setting (`sort:<group id>`) and never syncs.
-- Phones on builds up to 30 don't get orders and can't change them. They keep showing the list by date.
 
 ## Identity
 - **Canonical person:** each account owns exactly one canonical person (`people.user_id = auth.uid()`).
@@ -101,7 +99,8 @@ Joining from an invite, or signing in on a second phone, replaces the local self
 - `test/sync-engine.test.ts` runs two SQLite clients against an in-memory `FakeTransport` with the same LWW, alias and seq semantics.
 - `test/sync-pg.test.ts` runs two or three SQLite clients against **real Postgres with the real migrations and RLS**, through `PgTransport`. That transport impersonates users with `set local role authenticated` plus `request.jwt.claim.sub`. Scenarios covered:
   - invite and claim, group links, wrong and repeated picks (`test/support/inviteScenarios.ts`);
-  - the dragged order, with an old build in the group (`test/support/orderScenarios.ts`);
+  - a fixed timeline and payment times, with builds 30 and 31 in the group (`test/support/timelineScenarios.ts`);
+  - build 31's custom order (`test/support/orderScenarios.ts`);
   - concurrent offline edits;
   - offline delete;
   - second-device merge;

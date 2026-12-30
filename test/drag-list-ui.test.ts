@@ -80,8 +80,10 @@ vi.mock('../src/lib/motion', () => ({ useReducedMotion: () => reduced }));
 
 const { DragList } = await import('../src/ui/DragList');
 
-const item = (id: string) => ({ id, name: `Bill ${id}`, label: `Bill ${id}, 26 December` });
+/** Capitals are headings. */
+const item = (id: string) => (/^[A-Z]/.test(id) ? { id, name: '', label: `Day ${id}`, fixed: true } : { id, name: `Bill ${id}`, label: `Bill ${id}, 26 December` });
 let order: string[] = [];
+let moved: string[] = [];
 let setIds: (ids: string[]) => void = () => {};
 const renders = new Map<string, number>();
 const renderItem = (x: { id: string }) => {
@@ -95,7 +97,7 @@ function mount(ids: string[]) {
     const [now, set] = useState(ids);
     setIds = set;
     order = now;
-    return createElement(DragList, { items: now.map(item), renderItem, onReorder: set });
+    return createElement(DragList, { items: now.map(item), renderItem, onReorder: (next: string[], id: string) => (set(next), moved.push(id)) });
   }
   act(() => root.render(createElement(Host)));
   act(() => ui.scroll!.onContentSizeChange(320, HEAD + ids.reduce((a, id) => a + (ui.heights[id] ?? 60), 0) + 24));
@@ -126,6 +128,7 @@ beforeEach(() => {
   frames = [];
   time = 1000;
   renders.clear();
+  moved = [];
   globalThis.requestAnimationFrame = (f) => frames.push(f as (t: number) => void) && frames.length;
   globalThis.cancelAnimationFrame = (n) => {
     if (n) frames[n - 1] = () => {};
@@ -285,5 +288,47 @@ describe('without dragging', () => {
     act(() => row('c').onAccessibilityAction({ nativeEvent: { actionName: 'top' } }));
     expect(order).toEqual(['c', 'a', 'b']);
     expect(ui.props.has('Bill c, 26 December, 1 of 3')).toBe(true);
+  });
+});
+
+describe('headings between the rows', () => {
+  const headY = (id: string) => ui.props.get(`Day ${id}`)!.style.transform[0].translateY as number;
+
+  it('a row is dragged past a heading, which makes room; nothing goes above the first one', () => {
+    mount(['A', 'a', 'b', 'B', 'c']);
+    expect(ui.props.has('drag-A')).toBe(false);
+    grab('b');
+    pull('b', 30);
+    tick(20);
+    expect(headY('B')).toBe(-60); // b now belongs to B
+    drop('b');
+    expect(order).toEqual(['A', 'a', 'B', 'b', 'c']);
+    tick(20);
+    grab('c');
+    pull('c', -9000);
+    expect(y('c')).toBe(-(60 + 40 + 60));
+    drop('c');
+    expect(order).toEqual(['A', 'c', 'a', 'B', 'b']);
+    expect(moved).toEqual(['b', 'c']);
+    expect(headY('A')).toBe(0);
+  });
+
+  it('buttons: Up from the first place of a day goes to the day above; places count the bills and name the day', () => {
+    mount(['A', 'a', 'B', 'b', 'C']);
+    expect(ui.props.get('Day A')).toMatchObject({ accessibilityRole: 'header' });
+    expect(ui.props.has('Bill b, 26 December, 2 of 2')).toBe(true);
+    act(() => row('a').onPress());
+    expect(ui.props.get('Move Bill a up')).toMatchObject({ disabled: true });
+    act(() => row('b').onPress());
+    press('Move Bill b up');
+    expect(order).toEqual(['A', 'a', 'b', 'B', 'C']);
+    expect(ui.said.pop()).toBe('Moved to Day A, 2 of 2');
+    press('Move Bill b to the top');
+    expect(order).toEqual(['A', 'b', 'a', 'B', 'C']);
+    press('Move Bill b to the bottom');
+    expect(order).toEqual(['A', 'a', 'B', 'C', 'b']);
+    expect(ui.said.pop()).toBe('Moved to Day C, 2 of 2');
+    expect(ui.props.get('Move Bill b down')).toMatchObject({ disabled: true });
+    expect(moved).toEqual(['b', 'b', 'b']);
   });
 });

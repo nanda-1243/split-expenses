@@ -1,13 +1,14 @@
 /**
- * The dragged order of a group's expenses, shared through sync. Runs against the FakeTransport server and
- * real Postgres, like syncScenarios.ts. What must hold: everyone ends with one whole order, saving an order
+ * Build 31's custom order of a group's expenses. Later builds don't show it, but carry it along in sync, so
+ * that a friend on build 31 still has theirs. Runs against the FakeTransport server and real Postgres, like
+ * syncScenarios.ts. What must hold: everyone ends with one whole order, saving an order
  * never costs anyone another change (or the other way round), and phones on builds up to 30, which know
  * nothing of orders, keep syncing without breaking or wiping one.
  */
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { getSetting, setSetting } from '../../src/db/repo/common';
-import { getExpenseOrder, removeExpenseOrder, saveExpenseOrder } from '../../src/db/repo/expenseOrder';
+import { savedOrder, saveOrder } from './savedOrder';
 import { deleteExpense, getExpense, saveExpense } from '../../src/db/repo/expenses';
 import { getGroup, updateGroup } from '../../src/db/repo/groups';
 import { recordSettlement } from '../../src/db/repo/settlements';
@@ -35,7 +36,7 @@ async function billedTrip(backend: OrderBackend) {
 async function syncAll(...devices: Device[]) {
   for (const d of [...devices, ...devices]) await d.sync();
 }
-const order = (d: Device, groupId: string) => getExpenseOrder(d.db, groupId);
+const order = (d: Device, groupId: string) => savedOrder(d.db, groupId);
 /** Every row an order must not touch, revisions and timestamps included. */
 const ledger = (d: Device) =>
   [expenses, expensePayers, expenseSplits, settlements].map((t) => d.db.select().from(t).all().sort((x, y) => (x.id < y.id ? -1 : 1)));
@@ -52,8 +53,8 @@ export function defineOrderScenarios(getBackend: () => OrderBackend) {
     ];
     const before = [a, b].map((d) => ({ ledger: ledger(d), balances: balances(d, groupId) }));
     for (const [d, next] of steps) {
-      if (next) saveExpenseOrder(d.db, groupId, next);
-      else removeExpenseOrder(d.db, groupId);
+      if (next) saveOrder(d.db, groupId, next);
+      else saveOrder(d.db, groupId, null);
       expect(pendingCount(d.db)).toBeGreaterThan(0);
       await syncAll(a, b);
       for (const x of [a, b]) {
@@ -71,8 +72,8 @@ export function defineOrderScenarios(getBackend: () => OrderBackend) {
       const { a, b, groupId, ids } = await billedTrip(backend);
       const mine = [...ids].reverse();
       const theirs = [ids[1], ids[0], ids[3], ids[2]];
-      saveExpenseOrder(a.db, groupId, mine);
-      saveExpenseOrder(b.db, groupId, theirs);
+      saveOrder(a.db, groupId, mine);
+      saveOrder(b.db, groupId, theirs);
       a.db.update(expenseOrders).set({ updatedAt: '2026-12-30T10:00:00.000Z' }).run();
       b.db.update(expenseOrders).set({ updatedAt: '2026-12-30T10:00:05.000Z' }).run();
       await syncAll(...(laterSyncsFirst ? [b, a] : [a, b]));
@@ -85,7 +86,7 @@ export function defineOrderScenarios(getBackend: () => OrderBackend) {
   it('a rename, an edited bill and a deleted bill at the same moment as an order: nothing is lost', async () => {
     const { a, b, groupId, bob, ids } = await billedTrip(getBackend());
     const [villa, fuel, lunch, paid] = ids;
-    saveExpenseOrder(a.db, groupId, [lunch, fuel, villa, paid]);
+    saveOrder(a.db, groupId, [lunch, fuel, villa, paid]);
     updateGroup(b.db, groupId, { name: 'Goa 2026' });
     const r = saveExpense(b.db, {
       id: villa, groupId, description: 'Villa, 3 nights', categoryId: 'cat_food', currency: 'INR', amountMinor: 99000, spentOn: '2026-12-10',
@@ -117,7 +118,7 @@ export function defineOrderScenarios(getBackend: () => OrderBackend) {
     });
     await old.sync();
     const next = [ids[2], ids[0], ids[3], ids[1]];
-    saveExpenseOrder(a.db, groupId, next);
+    saveOrder(a.db, groupId, next);
     await syncAll(a, old);
 
     // It edits the group and a bill, and adds one, in its own way.
@@ -154,7 +155,7 @@ export function defineOrderScenarios(getBackend: () => OrderBackend) {
   it('a friend who joins later gets the order; someone outside the group can neither see nor change it', async () => {
     const backend = getBackend();
     const { a, b, groupId, ravi, ids } = await billedTrip(backend);
-    saveExpenseOrder(a.db, groupId, [...ids].reverse());
+    saveOrder(a.db, groupId, [...ids].reverse());
     await syncAll(a, b);
     const late = device(backend, await backend.newUser());
     await late.sync();
@@ -173,7 +174,7 @@ export function defineOrderScenarios(getBackend: () => OrderBackend) {
     await late.sync();
     expect(late.me()).toBe(ravi);
     expect(order(late, groupId)).toEqual([...ids].reverse());
-    saveExpenseOrder(late.db, groupId, ids);
+    saveOrder(late.db, groupId, ids);
     await syncAll(late, a, b);
     for (const d of [a, b, late]) expect(d.db.select().from(expenseOrders).where(eq(expenseOrders.id, groupId)).get()).toMatchObject({ dirty: 0, rev: 2, entryIds: JSON.stringify(ids) });
   });

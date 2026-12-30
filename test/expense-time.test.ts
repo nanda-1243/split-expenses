@@ -6,7 +6,7 @@ import { runMigrations } from '../src/db/migrate';
 import { migrations } from '../src/db/migrations';
 import { groupCsv, groupSummary } from '../src/db/queries/groupReports';
 import { searchExpenses } from '../src/db/queries/search';
-import { statementExpenses } from '../src/db/queries/analytics';
+import { statementExpenses, statementSettlements } from '../src/db/queries/analytics';
 import { expensesCsv } from '../src/db/repo/backup';
 import { getSetting, setSetting } from '../src/db/repo/common';
 import { changeDepositBackToExpense, markExpenseAsDeposit } from '../src/db/repo/deposits';
@@ -15,6 +15,7 @@ import { getExpense, listExpenses, saveExpense, type ExpenseDraft } from '../src
 import { createGroup, listGroupMembers, listGroups } from '../src/db/repo/groups';
 import { applyImport, planImport } from '../src/db/repo/importer';
 import { createRecurring, materializeDue } from '../src/db/repo/recurring';
+import { getSettlement, listSettlements, recordSettlement } from '../src/db/repo/settlements';
 import * as schema from '../src/db/schema';
 import { seed } from '../src/db/seed';
 import type { AppDB } from '../src/db/types';
@@ -130,6 +131,42 @@ describe('expenses from before times existed', () => {
     expect(getExpense(db, 'old')).toMatchObject({ spentOn: '2026-10-02', spentTime: null, rev: 3, dirty: 0, serverSeq: 77 });
     expect(listExpenses(db, selfPersonId)).toHaveLength(1);
     expect(getSetting(db, 'sync_cursor')).toBeUndefined();
+  });
+});
+
+describe('a payment’s time', () => {
+  it('the update from build 31 keeps every payment as it is, without a time, and re-reads the server once', () => {
+    const db = drizzle(new Database(':memory:'), { schema }) as unknown as AppDB;
+    for (const m of migrations.filter((x) => x.version < 11)) for (const s of m.statements) db.run(sql.raw(s));
+    db.run(sql.raw('PRAGMA user_version = 10'));
+    const { selfPersonId } = seed(db, { selfName: 'Me' });
+    db.run(sql`INSERT INTO people (id, display_name) VALUES ('p', 'Asha')`);
+    db.run(sql`INSERT INTO groups (id, name) VALUES ('g', 'Goa')`);
+    db.run(sql`INSERT INTO settlements (id, group_id, from_person_id, to_person_id, amount_minor, currency, settled_on, rev, dirty, server_seq) VALUES ('old', 'g', 'p', ${selfPersonId}, 5000, 'INR', '2026-12-25', 3, 0, 77)`);
+    setSetting(db, 'sync_cursor', '900');
+    expect(runMigrations(db)).toEqual({ from: 10, to: 11 });
+    expect(getSettlement(db, 'old')).toMatchObject({ settledOn: '2026-12-25', settledTime: null, amountMinor: 5000, rev: 3, dirty: 0, serverSeq: 77 });
+    expect(getSetting(db, 'sync_cursor')).toBeUndefined();
+  });
+
+  it('is in the exported file and orders it, and in the statement’s order too', () => {
+    const { db, me, groupId, asha, add } = trip();
+    add('Lunch', '2026-12-28', '13:00');
+    add('Tea', '2026-12-28');
+    const pay = (amountMinor: number, settledTime: string | null) => recordSettlement(db, { groupId, fromPersonId: asha, toPersonId: me, amountMinor, currency: 'INR', method: 'cash', settledOn: '2026-12-28', settledTime });
+    pay(300, '21:30');
+    pay(200, '09:00');
+    pay(100, null);
+    expect(groupCsv(db, groupId).trimEnd().split('\r\n').slice(1).map((l) => l.split(',').slice(1, 6).filter(Boolean).join(' '))).toEqual([
+      'expense Tea Food & Dining 100.00', 'settlement Asha paid Me Settle up 1.00', '09:00 settlement Asha paid Me Settle up 2.00', '13:00 expense Lunch Food & Dining 100.00', '21:30 settlement Asha paid Me Settle up 3.00',
+    ]);
+    expect(statementSettlements(db, me, { from: '2026-12-01', to: '2026-12-31' }).map((s) => s.amount_minor)).toEqual([100, 200, 300]);
+  });
+
+  it('comes along when a deposit is imported', () => {
+    const { db } = makeDb();
+    applyImport(db, parseImport('type,group,date,time,description,amount,paid_by,split\ndeposit,Goa,2026-12-07,9:30 PM,Advance,300,Asha,Me', 'INR'), 'Me');
+    expect(listSettlements(db, listGroups(db)[0].id)).toMatchObject([{ kind: 'deposit', settledOn: '2026-12-07', settledTime: '21:30' }]);
   });
 });
 

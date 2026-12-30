@@ -159,6 +159,29 @@ describe('the payment screen', () => {
     expect([at.left, at.asked]).toEqual([1, []]);
   });
 
+  it('gives it a time, changes it and takes it away again', () => {
+    const id = pay();
+    const summaries = () => at.db.select().from(activityLog).all().filter((a) => a.entityId === id && a.action === 'update').map((a) => a.summary).sort();
+    for (const [time, stored] of [['21:30', '21:30'], ['08:05', '08:05'], [null, '']] as const) {
+      open(id);
+      act(() => at.by.get('date')!.onTime(time));
+      press('Save');
+      expect(getSettlement(at.db, id)).toMatchObject({ settledTime: stored, settledOn: '2026-12-31', amountMinor: 31790 });
+    }
+    expect(summaries()).toEqual(['', ', 8:05 am', ', 9:30 pm'].map((x) => `Moved “Asha paid Ravi” · ₹317.90 to 31 Dec 2026${x}`));
+    open(id);
+    expect(at.by.get('date')!.time).toBeNull();
+    press('Save'); // nothing changed: nothing to tell
+    expect(summaries()).toHaveLength(3);
+    expect(() => updateSettlement(at.db, id, { amountMinor: 1, settledOn: '2026-12-31', settledTime: '25:00' })).toThrow('Invalid time');
+  });
+
+  it('a payment recorded now has the time it is; one for a given day has none unless it is given', () => {
+    expect(getSettlement(at.db, pay({ settledOn: undefined }))!.settledTime).toMatch(/^\d\d:\d\d$/);
+    expect(getSettlement(at.db, pay())!.settledTime).toBeNull();
+    expect(getSettlement(at.db, pay({ settledTime: '07:45' }))!.settledTime).toBe('07:45');
+  });
+
   it('can’t save an empty or zero amount', () => {
     open(pay());
     for (const v of ['', '0', 'abc', '1.234']) {

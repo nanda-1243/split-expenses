@@ -61,6 +61,7 @@ export function markExpenseAsDeposit(db: AppDB, expenseId: string): string[] {
         currency: e.currency,
         fxRateToBase: e.fxRateToBase,
         settledOn: e.spentOn,
+        settledTime: e.spentTime ?? '',
         method: 'other' as const,
         note: e.description,
         kind: 'deposit' as const,
