@@ -7,6 +7,7 @@ import { listExpenses } from '../../db/repo/expenses';
 import { getGroup } from '../../db/repo/groups';
 import { groupBalanceView } from '../../db/repo/ledger';
 import { deleteSettlement, listSettlements } from '../../db/repo/settlements';
+import { formatClock } from '../../domain/clock';
 import { formatMoney } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { Button, Card, Chip, Empty, IconButton, Row, SectionHeader, T } from '../../ui/components';
@@ -59,6 +60,7 @@ export function ExpensesTab({ ctx, onShowBalances }: { ctx: GroupCtx; onShowBala
         date: e.spentOn,
         title: e.description,
         who: `${e.payerIds.length > 1 ? `${e.payerIds.length} people` : name(e.payerIds[0])} ${off ? 'got back' : 'paid'}`,
+        note: e.spentTime ? formatClock(e.spentTime) : undefined,
         amountMinor: e.amountMinor,
         currency: e.currency,
         mineMinor: e.myNetMinor,

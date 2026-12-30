@@ -89,7 +89,8 @@ Splitting something with one person only? Use **Groups → Add friend** instead.
 
 **Also on this screen**
 
-- **Date:** today, or yesterday with one tap.
+- **Date:** today or yesterday with one tap. For any other day tap **Other day** and pick it in the calendar. Tap the month's name to jump to another month or year.
+- **Time:** a new bill gets the time you add it. Tap the time to change or remove it. If you pick another day, tap **Add time** to give the bill one.
 - **Repeat:** for rent or a subscription, weekly, monthly or yearly.
 - **Currency:** tap **INR** next to the amount. The exchange rate of that day is saved with the bill.
 - **Receipt:** add a photo.
@@ -117,7 +118,8 @@ The **Expenses** tab lists every bill, newest first. The last column is about yo
 
 <p><img src="guide/05-bills.webp" width="240" alt="All bills of the trip"></p>
 
-- **Tap a bill** to change it, comment on it, or delete it.
+- **Tap a bill** to change it, comment on it, or delete it. Its date and time can be changed too, however old it is.
+- **Within a day,** bills with a time come first, the latest on top. Bills without one follow: that's everything added before times existed, or imported without them. Open one and tap **Add time** if you'd like to set it.
 - Use **You lent**, **You borrowed** or **Not involved** to filter.
 - Tap the magnifying glass to search. Write it the way you'd say it: *paid by Arjun*, *food over 500*, *last month*.
 
@@ -250,6 +252,7 @@ More: [privacy policy](privacy-policy.md) · [chat rules](chat-rules.md)
 | **"This invite link isn't valid"** | Update Hisaab: versions from before the group link can't open one. If the app is up to date, ask for a new link. |
 | **Two copies of the group** | Someone created or imported it a second time. In the copy nobody joined, tap **Settle** on each payment (this changes only that copy), then group → Settings → **Delete group**. |
 | **A change hasn't arrived** | Open the app and wait a minute, or tap Settings → Account & sync → **Sync now**. Both phones need internet. |
+| **A friend doesn't see a bill's time** | They need the newest Hisaab. Until they update they see the date only, and their changes don't erase the time. |
 | **No sign-in code** | Check spam and wait a minute. Then tap *Send a new code*. |
 | **No notifications** | Settings → Notifications: allowed, *Group changes* on, and not in quiet hours? On Xiaomi, Oppo, Vivo, Realme and OnePlus also turn on *Autostart* for Hisaab and set battery to *No restrictions* in the phone's settings. |
 | **Someone "paid" much more than others** | See *Cost per member*. Paid can include money friends gave as deposits; *own pocket* shows the rest. |

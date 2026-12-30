@@ -18,7 +18,7 @@ export interface Entry {
   title: string;
   /** "Asha paid", "You got back", "UPI payment" */
   who: string;
-  /** Extra line for payments ("tap to delete"). */
+  /** After who: an expense's time ("9:30 pm"), or what a tap on a payment does ("tap to delete"). */
   note?: string;
   amountMinor: number;
   currency: string;
@@ -34,7 +34,7 @@ export interface Entry {
 const money = (minor: number, currency: string) => formatMoney(minor, currency).replace(/\.00$/, '').replace(/^-/, '−');
 /** Signed, without the currency sign when the column is narrow. */
 const signed = (minor: number, currency: string) => `${minor < 0 ? '−' : '+'}${money(Math.abs(minor), currency)}`;
-const label = (e: Entry) => `${e.title}, ${format(parseISO(e.date), 'd MMMM')}, ${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency)}, ${e.mineMinor ? `${e.mineWords} ${formatMoney(Math.abs(e.mineMinor), e.currency)}` : e.mineWords}`;
+const label = (e: Entry) => `${e.title}, ${format(parseISO(e.date), 'd MMMM')}, ${e.who} ${formatMoney(Math.abs(e.amountMinor), e.currency)}, ${e.mineMinor ? `${e.mineWords} ${formatMoney(Math.abs(e.mineMinor), e.currency)}` : e.mineWords}${e.note ? `, ${e.note}` : ''}`;
 
 export function Timeline({ entries }: { entries: Entry[] }) {
   const t = useTheme();
