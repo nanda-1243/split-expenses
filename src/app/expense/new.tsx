@@ -477,7 +477,7 @@ export default function ExpenseEditor() {
           placeholder="0"
           placeholderTextColor={t.textMuted}
           autoFocus={!isEdit}
-          style={{ fontFamily: t.display, fontSize: t.look === 'station' ? 76 : 58, color: t.text, minWidth: 130, maxWidth: 270, paddingVertical: 0, textAlign: 'center', ...font.money }}
+          style={{ fontFamily: t.display, fontSize: t.form.amount, color: t.text, minWidth: 130, maxWidth: 270, paddingVertical: 0, textAlign: 'center', ...font.money }}
         />
       </View>
       <FxRateNote

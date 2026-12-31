@@ -111,7 +111,7 @@ function Cell({ text, label, selected, ring, muted, onPress }: { text: string; l
           justifyContent: 'center',
           borderRadius: t.radius.md,
           backgroundColor: selected ? t.selBg : 'transparent',
-          borderWidth: selected || ring ? (t.look === 'station' ? 2 : 1.5) : 0,
+          borderWidth: selected || ring ? t.form.pick : 0,
           borderColor: selected ? t.selBorder : t.primary,
         }}
       >

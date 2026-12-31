@@ -74,7 +74,7 @@ vi.mock('../src/ui/components', () => ({
   },
   T: (p: Props) => createElement('span', null, p.children as ReactNode),
 }));
-vi.mock('../src/ui/theme', () => ({ space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 }, useTheme: () => ({ look: 'bahi', radius: { md: 4 }, rule: 1 }) }));
+vi.mock('../src/ui/theme', () => ({ space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 }, useTheme: () => ({ look: 'bahi', form: { boldIcons: false }, radius: { md: 4 }, rule: 1 }) }));
 vi.mock('../src/lib/haptics', () => ({ hapticSelection: () => {}, hapticTap: () => {} }));
 vi.mock('../src/lib/motion', () => ({ useReducedMotion: () => reduced }));
 

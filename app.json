@@ -52,13 +52,25 @@
             "./assets/fonts/AnekLatin-Medium.ttf",
             "./assets/fonts/AnekLatinCondensed-Bold.ttf",
             "./assets/fonts/AnekLatinCondensed-ExtraBold.ttf",
+            "./assets/fonts/EBGaramond-Medium.ttf",
+            "./assets/fonts/EBGaramond-Regular.ttf",
+            "./assets/fonts/EBGaramond-SemiBold.ttf",
             "./assets/fonts/FamiljenGrotesk-Bold.ttf",
             "./assets/fonts/FamiljenGrotesk-Regular.ttf",
             "./assets/fonts/FamiljenGrotesk-SemiBold.ttf",
+            "./assets/fonts/IBMPlexSans-Medium.ttf",
+            "./assets/fonts/IBMPlexSans-Regular.ttf",
+            "./assets/fonts/IBMPlexSans-SemiBold.ttf",
             "./assets/fonts/Mukta-Bold.ttf",
             "./assets/fonts/Mukta-Regular.ttf",
             "./assets/fonts/Mukta-SemiBold.ttf",
-            "./assets/fonts/RozhaOne-Regular.ttf"
+            "./assets/fonts/Nunito-Light.ttf",
+            "./assets/fonts/Nunito-Regular.ttf",
+            "./assets/fonts/Nunito-SemiBold.ttf",
+            "./assets/fonts/RozhaOne-Regular.ttf",
+            "./assets/fonts/WorkSans-Light.ttf",
+            "./assets/fonts/WorkSans-Medium.ttf",
+            "./assets/fonts/WorkSans-Regular.ttf"
           ]
         }
       ],

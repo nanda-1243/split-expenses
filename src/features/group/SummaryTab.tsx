@@ -136,9 +136,9 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       {s.members.length > 0 && (
         <>
           <SectionHeader title="Cost per member" right={allTime} />
-          {t.look === 'faces' ? <CostBars rows={spendingRows(s.members, me)} currency={cur} /> : null}
+          {t.form.people ? <CostBars rows={spendingRows(s.members, me)} currency={cur} /> : null}
           <Card style={{ paddingVertical: 0 }}>
-            <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={{ flexDirection: 'row', paddingTop: t.form.list === 'sheet' ? space.md : 0, paddingBottom: space.xs, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <T variant="caption" muted style={{ flex: 1 }}>
                 Member
               </T>

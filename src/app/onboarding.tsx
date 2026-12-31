@@ -188,7 +188,7 @@ function Choice({ emoji, title, body, onPress }: { emoji: string; title: string;
         borderRadius: t.radius.lg,
         borderWidth: 1,
         borderColor: t.inputBorder,
-        backgroundColor: t.look === 'faces' ? t.panel : 'transparent',
+        backgroundColor: t.form.groups === 'block' ? t.panel : 'transparent',
         opacity: pressed ? 0.7 : 1,
       })}
     >

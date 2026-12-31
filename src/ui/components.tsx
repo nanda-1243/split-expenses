@@ -19,6 +19,7 @@ import { formatMoney } from '../domain/money';
 import { hapticSelection } from '../lib/haptics';
 import { moneyPhrase } from './a11y';
 import { Stitches } from './Cloth';
+import { DoubleRule } from './Rules';
 import { iconFor, splitLeadingIcon } from './glyphs';
 import { Icon, type IconName } from './Icon';
 import { font, resolveWeight, space, useTheme, type Theme, type Variant } from './theme';
@@ -60,7 +61,7 @@ export function Screen({
         </>
       )}
       {footer ? (
-        <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: Math.max(space.md, insets.bottom), backgroundColor: t.bg, borderTopWidth: Math.max(1, t.rule), borderTopColor: t.border }}>{footer}</View>
+        <View style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: Math.max(space.md, insets.bottom), backgroundColor: t.bg, borderTopWidth: t.look === 'silent' ? 0 : Math.max(1, t.rule), borderTopColor: t.border }}>{footer}</View>
       ) : null}
     </SafeAreaView>
   );
@@ -69,19 +70,19 @@ export function Screen({
 /** Title band of a main screen, with room for a couple of icon buttons. */
 export function PageHeader({ title, right, children }: { title: string; right?: ReactNode; children?: ReactNode }) {
   const t = useTheme();
-  const bahi = t.look === 'bahi';
+  const { band } = t.form;
   return (
     <View
       style={{
         backgroundColor: t.header,
-        paddingHorizontal: bahi ? space.xl + 6 : space.lg,
-        paddingTop: bahi ? 20 : space.sm,
-        paddingBottom: bahi ? 20 : t.look === 'station' ? space.md : 0,
-        borderBottomWidth: t.look === 'station' ? 3 : 0,
+        paddingHorizontal: band.x,
+        paddingTop: band.top,
+        paddingBottom: band.bottom,
+        borderBottomWidth: band.line === 'board' ? 3 : 0,
         borderBottomColor: '#131313',
       }}
     >
-      {bahi ? <Stitches rings={2} inset={7} gap={7} /> : null}
+      {t.look === 'bahi' ? <Stitches rings={2} inset={7} gap={7} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
         <T variant="h1" header color={t.headerText} style={{ flex: 1 }}>
           {title}
@@ -89,6 +90,7 @@ export function PageHeader({ title, right, children }: { title: string; right?: 
         {right}
       </View>
       {children}
+      {band.line === 'double' ? <DoubleRule style={{ position: 'absolute', left: band.x, right: band.x, bottom: 0 }} /> : null}
     </View>
   );
 }
@@ -110,16 +112,20 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   const t = useTheme();
   const flat = StyleSheet.flatten(style) ?? {};
   const list = typeof flat.paddingVertical === 'number' && flat.paddingVertical <= space.sm;
-  const base: ViewStyle = list
-    ? { borderTopWidth: t.rule, borderTopColor: t.border }
-    : {
-        backgroundColor: t.panel,
-        borderRadius: t.radius.lg,
-        borderWidth: t.look === 'station' ? 2 : t.look === 'bahi' ? 1 : 0,
-        borderColor: t.panelBorder,
-        padding: space.lg,
-      };
-  return <View style={[base, style]}>{children}</View>;
+  const block: ViewStyle = { backgroundColor: t.panel, borderRadius: t.radius.lg, borderWidth: t.form.block.line, borderColor: t.panelBorder, padding: space.lg };
+  if (list && t.form.list === 'sheet')
+    // The last row's rule is tucked under the sheet's own edge.
+    return (
+      <View style={[block, { paddingVertical: 0, overflow: 'hidden' }, style]}>
+        <View style={{ marginBottom: -t.rule }}>{children}</View>
+      </View>
+    );
+  return (
+    <View style={[list ? { borderTopWidth: t.rule, borderTopColor: t.border } : block, style]}>
+      {!list && t.form.block.inner ? <View style={{ position: 'absolute', top: 2, left: 2, right: 2, bottom: 2, borderWidth: 0.7, borderColor: t.panelBorder, opacity: 0.6, pointerEvents: 'none' }} /> : null}
+      {children}
+    </View>
+  );
 }
 
 export function T({
@@ -230,24 +236,24 @@ export function Money({
   );
 }
 
-/** Someone's initial. In the Faces look everyone has their own colour (pass it from usePeopleColors). */
+/** Someone's initial. In looks where people have a colour of their own, pass it from usePeopleColors. */
 export function Avatar({ name, size = 36, color }: { name: string; size?: number; color?: string }) {
   const t = useTheme();
   const words = name.trim().split(/\s+/).filter(Boolean);
-  const one = t.look !== 'faces';
+  const { people, initial } = t.form;
   const initials = words
     .map((w) => [...w][0])
-    .slice(0, one ? 1 : 2)
+    .slice(0, people ? 2 : 1)
     .join('')
     .toUpperCase();
-  const [bg, fg] = t.look === 'faces' ? [color ?? '#5B5F6B', '#FFFFFF'] : t.look === 'station' ? [t.selBg, t.selText] : [t.chipActive, t.selText];
+  const [bg, fg] = people ? [color ?? '#5B5F6B', '#FFFFFF'] : initial === 'tile' ? [t.selBg, t.selText] : initial === 'ring' ? ['transparent', t.title] : [t.chipActive, t.look === 'bahi' ? t.selText : t.text];
   return (
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{ width: size, height: size, borderRadius: t.look === 'station' ? t.radius.sm : size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: initial === 'tile' ? t.radius.sm : size / 2, borderWidth: initial === 'ring' ? 1 : 0, borderColor: t.panelBorder, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={{ color: fg, fontFamily: t.look === 'faces' ? t.face.bold : t.display, fontSize: size * (initials.length > 1 ? 0.36 : t.look === 'station' ? 0.62 : 0.5) }}>{initials || '?'}</Text>
+      <Text style={{ color: fg, fontFamily: people ? t.face.bold : t.look === 'silent' || t.look === 'minimal' ? t.face.regular : t.display, fontSize: size * (initials.length > 1 ? 0.36 : t.look === 'station' ? 0.62 : t.look === 'silent' || t.look === 'minimal' || t.look === 'office' ? 0.42 : 0.5) }}>{initials || '?'}</Text>
     </View>
   );
 }
@@ -271,14 +277,10 @@ export function Button({
 }) {
   const t = useTheme();
   const filled = variant === 'primary' || variant === 'danger';
-  const bg = { primary: t.look === 'bahi' ? t.header : t.primary, secondary: 'transparent', danger: t.danger, ghost: 'transparent' }[variant];
+  const bg = { primary: t.look === 'bahi' ? t.header : t.primary, secondary: t.form.button.soft ? t.chip : 'transparent', danger: t.danger, ghost: 'transparent' }[variant];
   const fg = { primary: t.look === 'bahi' ? t.headerText : t.primaryText, secondary: t.primary, danger: t.dangerText, ghost: t.primary }[variant];
   const small = Number(StyleSheet.flatten(style)?.paddingVertical ?? 99) <= 10;
-  const text: TextStyle = small
-    ? { fontFamily: t.face.semibold, fontSize: 15 }
-    : t.look === 'faces'
-      ? { fontFamily: t.face.semibold, fontSize: 17 }
-      : { fontFamily: t.look === 'bahi' ? t.display : 'AnekLatinCondensed-Bold', fontSize: t.look === 'bahi' ? 18 : 21 };
+  const text: TextStyle = small ? { fontFamily: t.face.semibold, fontSize: 15 } : { fontFamily: t.form.button.face, fontSize: t.form.button.size };
   const glyph = splitLeadingIcon(title);
   return (
     <Pressable
@@ -291,8 +293,8 @@ export function Button({
         {
           backgroundColor: bg,
           borderRadius: t.radius.md,
-          borderWidth: variant === 'secondary' ? (t.look === 'station' ? 2 : 1.5) : 0,
-          borderColor: t.look === 'faces' ? t.inputBorder : t.primary,
+          borderWidth: variant === 'secondary' ? t.form.button.line : 0,
+          borderColor: t.look === 'faces' || t.look === 'office' ? t.inputBorder : t.primary,
           minHeight: small ? 36 : 50,
           paddingVertical: 10,
           paddingHorizontal: space.lg,
@@ -304,6 +306,7 @@ export function Button({
       ]}
     >
       {t.look === 'bahi' && filled && !small ? <Stitches rings={1} inset={4} radius={3} color={fg} /> : null}
+      {t.look === 'classic' && filled && !small ? <View style={{ position: 'absolute', top: 3, left: 3, right: 3, bottom: 3, borderWidth: 0.8, borderColor: t.dark ? fg : '#D9BE7F', pointerEvents: 'none' }} /> : null}
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
@@ -333,7 +336,9 @@ export function Chip({
 }) {
   const t = useTheme();
   const glyph = splitLeadingIcon(label);
-  const fg = active ? t.selText : t.text;
+  const { mark, line, filled } = t.form.chip;
+  const under = mark === 'under';
+  const fg = under ? (active ? t.text : t.textMuted) : active ? t.selText : t.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -356,12 +361,13 @@ export function Chip({
           gap: 6,
           minHeight: 38,
           paddingVertical: 6,
-          paddingHorizontal: 13,
+          paddingHorizontal: under ? 2 : 13,
           borderRadius: t.radius.pill,
-          backgroundColor: active ? t.selBg : t.look === 'faces' ? t.chip : 'transparent',
-          borderWidth: t.look === 'station' ? 2 : 1,
-          borderColor: active ? t.selBorder : t.look === 'faces' ? 'transparent' : t.look === 'station' ? t.inputBorder : t.border,
-          marginRight: space.sm,
+          backgroundColor: under ? 'transparent' : active ? t.selBg : filled ? (t.look === 'office' ? t.card : t.chip) : 'transparent',
+          ...(under
+            ? { borderBottomWidth: 1.5, borderBottomColor: active ? t.text : 'transparent' }
+            : { borderWidth: line, borderColor: active ? t.selBorder : t.look === 'faces' ? 'transparent' : t.look === 'station' || t.look === 'office' ? t.inputBorder : t.look === 'classic' ? t.panelBorder : t.border }),
+          marginRight: under ? space.lg + 2 : space.sm,
           marginBottom: space.sm,
         },
         style,
@@ -431,11 +437,9 @@ export function fieldStyle(t: Theme): TextStyle {
     fontSize: 16.5,
     paddingVertical: 11,
     borderColor: t.inputBorder,
-    ...(t.look === 'bahi'
-      ? { borderBottomWidth: 1.5, paddingHorizontal: 2 }
-      : t.look === 'station'
-        ? { borderWidth: 2, borderRadius: t.radius.md, paddingHorizontal: space.md }
-        : { borderWidth: 1, borderRadius: t.radius.md, paddingHorizontal: space.md, backgroundColor: t.bg }),
+    ...(t.form.field.kind === 'under'
+      ? { borderBottomWidth: t.form.field.line, paddingHorizontal: 2 }
+      : { borderWidth: t.form.field.line, borderRadius: t.radius.md, paddingHorizontal: space.md, ...(t.form.field.fill ? { backgroundColor: t[t.form.field.fill] } : null) }),
   };
 }
 

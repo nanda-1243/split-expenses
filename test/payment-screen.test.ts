@@ -35,6 +35,7 @@ vi.mock('../src/lib/haptics', () => ({ hapticSuccess: () => {} }));
 vi.mock('../src/ui/peopleColors', () => ({ usePeopleColors: () => () => '#000000' }));
 vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ look: at.look, radius: {} }) }));
 vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
+vi.mock('../src/ui/Rules', () => ({ Leader: () => null }));
 vi.mock('../src/features/expense/WhenPicker', () => ({ WhenPicker: (p: Props) => (at.by.set('date', p), null) }));
 vi.mock('../src/ui/confirm', () => ({
   confirmAction: (title: string, message: string, _l: string, yes: () => void) => {
@@ -129,7 +130,7 @@ describe('in the list', () => {
     return at.text;
   };
 
-  it.each(['station', 'faces'])('%s: a payment has its amount on the right, once, like an expense', (look) => {
+  it.each(['station', 'faces', 'silent', 'minimal', 'classic'])('%s: a payment has its amount on the right, once, like an expense', (look) => {
     bill(at.me, [at.me, asha], 200000);
     pay();
     const text = rows(look);
@@ -138,9 +139,9 @@ describe('in the list', () => {
     expect([...at.by.keys()]).toEqual(['Dinner, 30 December, You paid ₹2,000.00, you lent ₹1,000.00', 'Asha paid Ravi, 31 December, Cash payment ₹317.90']);
   });
 
-  it('bahi: the Bill column has it, and it isn’t repeated under You', () => {
+  it.each(['bahi', 'office'])('%s: the Bill column has it, and it isn’t repeated under You', (look) => {
     pay();
-    expect(rows('bahi').filter((x) => x === '₹317.90')).toHaveLength(1);
+    expect(rows(look).filter((x) => x === '₹317.90')).toHaveLength(1);
   });
 });
 

@@ -14,7 +14,7 @@ export interface PersonOption {
 export function PayerPicker({ people, value, onChange }: { people: PersonOption[]; value: string; onChange: (id: string) => void }) {
   const t = useTheme();
   const colorOf = usePeopleColors();
-  if (t.look !== 'faces')
+  if (!t.form.people)
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {people.map((p) => (
@@ -60,11 +60,12 @@ export function EqualSplit({ people, included, shareText, onToggle }: { people: 
   };
   const a11y = (p: PersonOption) => ({ accessibilityRole: 'checkbox' as const, accessibilityState: { checked: included(p.id) }, accessibilityLabel: `${p.name}, ${included(p.id) ? shareText(p.id) : 'not in this one'}`, onPress: toggle(p.id) });
 
-  if (t.look === 'bahi')
+  // Names in a list with a tick, unless the look has tiles of its own (seats, or everyone's colour).
+  if (t.look !== 'station' && !t.form.people)
     return (
-      <View style={{ borderTopWidth: 1, borderTopColor: t.border }}>
-        {people.map((p) => (
-          <Pressable key={p.id} {...a11y(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, borderBottomWidth: 1, borderBottomColor: t.border }}>
+      <View style={t.form.list === 'sheet' ? { backgroundColor: t.card, borderRadius: t.radius.lg, borderWidth: t.form.block.line, borderColor: t.panelBorder, paddingHorizontal: space.lg, paddingVertical: t.rule ? 0 : space.xs } : { borderTopWidth: 1, borderTopColor: t.border }}>
+        {people.map((p, i) => (
+          <Pressable key={p.id} {...a11y(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, borderBottomWidth: t.form.list === 'sheet' ? (i < people.length - 1 ? t.rule : 0) : 1, borderBottomColor: t.border }}>
             <View style={{ width: 24 }}>{included(p.id) ? <Icon name="check" bold color={t.primary} /> : null}</View>
             <T variant="h3" muted={!included(p.id)} style={{ flex: 1 }}>
               {p.name}

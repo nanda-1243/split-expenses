@@ -292,7 +292,7 @@ function Numbered({ items }: { items: [string, string][] }) {
     <View style={{ gap: space.lg }}>
       {items.map(([title, body], i) => (
         <View key={title} style={{ flexDirection: 'row', gap: space.md }}>
-          <View style={{ width: 34, height: 34, borderRadius: t.look === 'station' ? t.radius.sm : 17, backgroundColor: t.selBg, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 34, height: 34, borderRadius: t.form.initial === 'tile' ? t.radius.sm : 17, backgroundColor: t.selBg, alignItems: 'center', justifyContent: 'center' }}>
             <T variant="h3" color={t.selText}>
               {i + 1}
             </T>

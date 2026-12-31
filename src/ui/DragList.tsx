@@ -427,7 +427,7 @@ const Row = memo(function Row({
           style={[{ width: HANDLE, marginRight: -space.md, alignItems: 'center', justifyContent: 'center', gap: 4 }, HANDLE_WEB]}
         >
           {[0, 1, 2].map((n) => (
-            <View key={n} style={{ width: 20, height: t.look === 'station' ? 3 : 2, borderRadius: 2, backgroundColor: held ? t.primary : t.textMuted }} />
+            <View key={n} style={{ width: 20, height: t.form.boldIcons ? 3 : 2, borderRadius: 2, backgroundColor: held ? t.primary : t.textMuted }} />
           ))}
         </View>
       </View>

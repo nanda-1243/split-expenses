@@ -138,7 +138,7 @@ function CategoryStrip({ rows, fmt }: { rows: { category_id: string; name: strin
   const rest = spent.slice(4).reduce((a, r) => a + r.total, 0);
   const shade = [1, 0.68, 0.45, 0.28, 0.14];
   const parts = [...top.map((r) => r.total), ...(rest > 0 ? [rest] : [])];
-  const end = t.look === 'faces' ? 9 : t.radius.sm;
+  const end = Math.min(12, t.radius.sm);
   return (
     <View accessible accessibilityLabel={`Top categories: ${top.map((r) => `${r.name} ${fmt(r.total)}`).join(', ')}`}>
       <View style={{ flexDirection: 'row', gap: 3, height: 26 }}>
