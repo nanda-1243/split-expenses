@@ -41,7 +41,7 @@ vi.mock('../src/db/client', () => ({ getDb: () => ({ db: at.db, me: at.me }) }))
 vi.mock('../src/lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui/peopleColors', () => ({ usePeopleColors: () => () => '#000000' }));
-vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1 }) }));
+vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1, face: {} }) }));
 vi.mock('../src/ui/Segmented', () => ({ Segmented: (p: Props) => ((at.range = p), null) }));
 vi.mock('../src/features/group/MonthSpending', () => ({ MonthSpending: () => null }));
 vi.mock('../src/ui/components', async () => {
@@ -173,11 +173,24 @@ describe('a day under Day-wise spending', () => {
     expect(bills()).toEqual([]);
   });
 
-  it('opens under All time too', () => {
+  it('has the same minus on a day that got more back than it cost as on its refund', () => {
+    add('Cab refund', 30000, { discount: true });
+    show();
+    const refunded = 'Day 2 · Mon, 21 Dec, −₹300.00';
+    expect(days()).toEqual([`▸ ${SUN}`, `▸ ${refunded}`]);
+    tap(refunded);
+    expect([...at.said].filter((s) => s.text === '−₹300.00')).toHaveLength(2);
+  });
+
+  it('opens under All time too, also a day that comes to zero', () => {
+    add('Museum', 30000, { spentTime: '11:00' });
+    add('Museum refund', 30000, { spentTime: '16:00', discount: true });
     show();
     act(() => at.range.onChange('all'));
-    const label = 'Sun, 20 Dec, ₹8,000.00';
-    tap(label);
+    tap('Sun, 20 Dec, ₹8,000.00');
     expect(bills()).toEqual(['Homestay, 2 people paid ₹8,000.00']);
+    tap('Sun, 20 Dec, ₹8,000.00');
+    tap('Mon, 21 Dec, ₹0.00');
+    expect(bills()).toEqual(['Museum, Ravi paid ₹300.00, 11:00 am', 'Museum refund, Ravi got back ₹300.00, 4:00 pm']);
   });
 });
