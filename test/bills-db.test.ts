@@ -162,12 +162,11 @@ describe('SMS inbox', () => {
     expect(countPendingDrafts(db)).toBe(3);
     expect(getDraft(db, byMerchant['Uber India Systems'].id)?.resultId).toBe('exp-1');
 
-    // The raw text goes when it's dealt with, but the dedupe key stays.
-    expect(getDraft(db, byMerchant['Uber India Systems'].id)?.rawText).toBeNull();
+    // The dedupe key stays when it's dealt with.
     expect(ingestSmsText(db, S.axisUpi, '2024-12-31').duplicates).toBe(1);
     // Housekeeping keeps it for longer than an import reaches back.
-    expect(clearResolved(db, '2025-12-31')).toEqual({ scrubbed: 0, deleted: 0 });
-    expect(clearResolved(db, '2027-12-31')).toMatchObject({ deleted: 1 });
+    expect(clearResolved(db, '2025-12-31')).toEqual({ deleted: 0 });
+    expect(clearResolved(db, '2027-12-31')).toEqual({ deleted: 1 });
   });
 
   it('future or missing dates fall back to today', () => {

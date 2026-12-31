@@ -1,6 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { migrations } from './migrations';
+import { keepWhatMessagesSaid } from './dropMessageText';
 import type { AppDB } from './types';
+
+/** Done just before the migration with this number, in the same transaction. */
+const BEFORE: Record<number, (tx: Pick<AppDB, 'all' | 'run'>) => void> = { 12: keepWhatMessagesSaid };
 
 /**
  * Forward-only migrations tracked with PRAGMA user_version. Each migration runs
@@ -15,6 +19,7 @@ export function runMigrations(db: AppDB): { from: number; to: number } {
   for (const m of migrations) {
     if (m.version <= current) continue;
     db.transaction((tx) => {
+      BEFORE[m.version]?.(tx);
       for (const stmt of m.statements) tx.run(sql.raw(stmt));
       tx.run(sql.raw(`PRAGMA user_version = ${m.version}`));
     });

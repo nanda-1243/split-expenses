@@ -16,7 +16,7 @@ Types and RPC names live in `src/sync/protocol.ts`. This document explains the d
 | messages (group chat + expense comments) | group members read; only the author edits/deletes (RLS + `tg_guard_message`); see [10-chat.md](10-chat.md) | row |
 | expense_orders (build 31's custom order of a group's bills; one row per group, id = the group's id) | shared with group members | row; the newest save wins as a whole |
 | incomes, rules, recurring_rules, budgets | owner only | row |
-| drafts, settings, fx_rates | **never** (raw SMS text never leaves the phone) | n/a |
+| drafts, settings, fx_rates | **never** (a draft is what was read from a message; its words aren't kept) | n/a |
 
 ## Push
 1. Select `dirty = 1` rows per table in `ROW_TABLES` order, plus dirty expenses as `ExpenseDoc`s. Batches hold at most 200 items.

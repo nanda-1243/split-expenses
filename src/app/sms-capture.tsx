@@ -74,7 +74,7 @@ export default function SmsCaptureScreen() {
       <SectionHeader title="What Hisaab reads" />
       <Card>
         <T variant="small" color={t.text}>
-          • Only transaction messages from banks and payment services: sender IDs like AX-HDFCBK or VM-SBIUPI that mention a rupee amount and a debit or credit.{'\n'}• New messages as they arrive. Older ones, up to a year back, only when you ask for them.{'\n'}• OTPs, personal messages and messages from people’s phone numbers are ignored and never stored.{'\n'}• Everything is read on this phone. Nothing is uploaded; Hisaab has no server for this.{'\n'}• Nothing becomes an expense until you tap Add in the Bills inbox.{'\n'}• You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
+          • Only transaction messages from banks and payment services: sender IDs like AX-HDFCBK or VM-SBIUPI that mention a rupee amount and a debit or credit.{'\n'}• New messages as they arrive. Older ones, up to a year back, only when you ask for them.{'\n'}• OTPs, personal messages and messages from people’s phone numbers are ignored and never stored.{'\n'}• Everything is read on this phone. Nothing is uploaded; Hisaab has no server for this.{'\n'}• Hisaab keeps what it reads from a message: the amount, the date, who was paid, the payment’s number and the last digits of your account. Its words are not kept, so they’re never synced, exported or in Android’s own backup.{'\n'}• Nothing becomes an expense until you tap Add in the Bills inbox.{'\n'}• You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
         </T>
       </Card>
 

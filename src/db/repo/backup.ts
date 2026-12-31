@@ -12,8 +12,7 @@ export const BACKUP_FORMAT = 'hisaab-backup/v2';
 
 /**
  * Full, human-readable JSON dump of every synced table. Your data, always
- * exportable. Inbox drafts are included WITHOUT their raw SMS/statement text:
- * that text stays on the device.
+ * exportable. Inbox drafts hold what was read from a message, never its words.
  */
 export function exportBackup(db: AppDB) {
   return {
@@ -31,11 +30,7 @@ export function exportBackup(db: AppDB) {
     recurringRules: db.select().from(schema.recurringRules).all(),
     rules: db.select().from(schema.rules).all(),
     budgets: db.select().from(schema.budgets).all(),
-    drafts: db
-      .select()
-      .from(schema.drafts)
-      .all()
-      .map(({ rawText: _raw, ...d }) => d),
+    drafts: db.select().from(schema.drafts).all(),
     activityLog: db.select().from(schema.activityLog).all(),
     messages: db.select().from(schema.messages).all(),
     expenseOrders: db.select().from(schema.expenseOrders).all(),

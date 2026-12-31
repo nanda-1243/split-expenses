@@ -19,7 +19,7 @@
  */
 import { and, between, eq, gte, inArray, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
-import { bankOf, otherPayment, parseSmsDetailed, stableHash, type ParsedTxn } from '../../domain/sms';
+import { bankOf, otherPayment, parseSmsDetailed, stableHash, textNotes, type ParsedTxn, type TextNotes } from '../../domain/sms';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
 import { getSetting, setSetting } from '../../db/repo/common';
@@ -51,7 +51,7 @@ export interface SmsIngestResult {
 }
 
 /** What drafts.payload_json holds for SMS-captured drafts. */
-export interface SmsPayload {
+export interface SmsPayload extends TextNotes {
   via: 'sms';
   sender: string;
   /** Receive time, ms (named like the notification payload so twin matching treats both alike). */
@@ -240,13 +240,12 @@ export function ingestSmsItems(db: AppDB, items: readonly unknown[], soFar?: Tex
 
       const id = uuidv7();
       const sug = suggestion(db, txn, rulesList);
-      const payload: SmsPayload = { via: 'sms', sender: sms.sender, postedAt: sms.receivedAt };
+      const payload: SmsPayload = { via: 'sms', sender: sms.sender, postedAt: sms.receivedAt, ...textNotes(txn.rawText, txn.direction) };
       tx.insert(drafts)
         .values({
           id,
           source: 'sms',
           direction: txn.direction,
-          rawText: txn.rawText,
           amountMinor: txn.amountMinor,
           currency: txn.currency,
           merchant: txn.merchant,

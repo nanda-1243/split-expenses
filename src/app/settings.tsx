@@ -145,7 +145,7 @@ export default function SettingsScreen() {
         <Button title="Monthly statement (PDF)" variant="secondary" onPress={() => router.push('/statement')} style={{ marginTop: space.sm }} />
         <Button title="Import expenses (CSV)" variant="secondary" onPress={() => router.push('/import')} style={{ marginTop: space.sm }} />
         <T variant="small" muted style={{ marginTop: space.sm }}>
-          CSV opens in Excel, Google Sheets or Numbers. The JSON backup has every group, expense, payment and edit, but leaves out raw SMS text, which never leaves your phone.
+          CSV opens in Excel, Google Sheets or Numbers. The JSON backup has every group, expense, payment and edit. The words of bank messages aren’t in it: Hisaab doesn’t keep them.
         </T>
       </Card>
 

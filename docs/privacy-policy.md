@@ -8,41 +8,44 @@ This policy covers the Hisaab Android app (`app.maarugang.mobile`).
 
 ## 1. What Hisaab stores, and where
 
-Everything you enter is stored **only on your phone**:
+Everything you enter is stored **on your phone**, and Hisaab sends it nowhere except in the cases in §4:
 - expenses and incomes;
 - groups and the people in them (names, and optionally phone, email or UPI ID that *you* type);
 - settle-ups and balances;
 - categories, budgets, recurring bills, rules and receipt photos;
-- a photo for the background of pictures you share, if you add one. Hisaab keeps a smaller copy without the place it was taken. The copy is never uploaded, synced or exported, and Android's own backup leaves it out. It's deleted when you change or remove it;
+- a photo for the background of pictures you share, if you add one. Hisaab keeps a smaller copy without the place it was taken. The copy is never uploaded, synced or exported. It's deleted when you change or remove it;
 - group chat messages and expense comments, plus who you've blocked and what you've reported;
 - your app settings.
 
 Hisaab has no account by default and no server of its own for this data.
 
+**Android's own backup.** If it's on, Android keeps a copy of the app's data with your Google account, and copies it when you move to a new phone, so that your expenses come back there. You turn it on or off in Android's settings. These are left out of it: the photo for pictures you share, payment notifications and bank messages that Hisaab hasn't read yet, and the log (§5). The words of notifications and messages aren't in it either, because Hisaab doesn't keep them (§2, §2a).
+
 ## 2. Payment notifications (Android, optional)
 
 If you turn on **Auto-capture payments** and grant Android's *Notification access*, Hisaab reads notifications from a fixed list of payment, bank and SMS apps: Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, CRED, SBI YONO, HDFC Bank, ICICI iMobile, Axis Mobile, Kotak, Google Messages and Samsung Messages.
 
-- From those apps, only notifications that mention a rupee amount are kept, so personal messages are never stored. Notifications from every other app are ignored.
-- The kept text is processed **on your phone** into a draft in the Bills inbox. You review each draft before it becomes an expense.
-- Notification content is **never uploaded, synced or exported**. JSON backups leave out the raw text.
+- From those apps, only notifications that mention a rupee amount are read, so personal messages are never stored. Notifications from every other app are ignored.
+- They're read **on your phone**. What Hisaab reads from one becomes a draft in the Bills inbox: the amount, the date and time, who was paid (a name or a UPI ID), the payment's reference number, the last digits of your account and the app it came from. You review each draft before it becomes an expense.
+- The words of a notification are **not kept**. One that comes while Hisaab is closed waits in the app's own storage until Hisaab runs again, and is deleted there once it has been read.
+- The words are **never uploaded, synced or exported**, and aren't in Android's own backup.
 - You can turn this off at any time in Android settings → Notification access.
 
 ## 2a. Bank SMS (Android, Google Play version, optional)
 
 If you open **Bank SMS** and allow Android's *SMS* permission, Hisaab reads text messages to find bank and UPI transactions:
 
-- Only messages from bank and payment sender IDs (such as AX-HDFCBK) that mention a rupee amount and a debit or credit are kept. **OTPs, personal messages and messages from phone numbers are ignored and never stored.**
+- Only messages from bank and payment sender IDs (such as AX-HDFCBK) that mention a rupee amount and a debit or credit are read. **OTPs, personal messages and messages from phone numbers are ignored and never stored.**
 - New messages are read as they arrive. Messages already on your phone are read only when you tap *Find older payments*, and only as far back as you choose there: 90 days, 6 months or 1 year.
-- The kept text is processed **on your phone** into a draft in the Bills inbox. You review each draft before it becomes an expense.
+- They're read **on your phone**. What Hisaab reads from one becomes a draft in the Bills inbox: the amount, the date and time, who was paid (a name or a UPI ID), the payment's reference number, the last digits of your account and the sender ID. You review each draft before it becomes an expense.
 - Drafts are compared, on your phone, with the expenses, incomes and payments already in Hisaab, to suggest the one a message is about. Nothing is linked until you tap.
-- The text of a message is deleted from Hisaab once you add, link or dismiss its draft.
-- Message content is **never uploaded, synced or exported**. JSON backups leave out the raw text.
+- The words of a message are **not kept**. One that comes while Hisaab is closed waits in the app's own storage until Hisaab runs again, and is deleted there once it has been read. Your messaging app still has the message.
+- The words are **never uploaded, synced or exported**, and aren't in Android's own backup.
 - You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.
 
 ## 3. Things you share or import (optional)
 
-Bank SMS you paste, CSV files you import, and text you share to Hisaab from other apps (such as order emails and receipts) are all read **on your phone** to create drafts or expenses. Nothing in them is sent anywhere.
+Bank SMS you paste, CSV files you import, and text you share to Hisaab from other apps (such as order emails and receipts) are all read **on your phone** to create drafts or expenses. Nothing in them is sent anywhere, and the words of messages and mails aren't kept.
 
 ## 4. When data leaves your phone
 
@@ -63,7 +66,7 @@ Chat follows the [chat rules](chat-rules.md). Blocking someone only hides their 
 
 ## 5. Crash and diagnostic logs
 
-To help fix problems, Hisaab keeps a small log of app events and errors **on your phone**. If the app crashes, it also saves a crash report to your phone's *Downloads/Hisaab* folder. These logs are **never sent automatically**. They leave your phone only if you share them yourself (*Settings → Diagnostics → Share logs*).
+To help fix problems, Hisaab keeps a small log of app events and errors **on your phone**. If the app crashes, it also saves a crash report to your phone's *Downloads/Hisaab* folder. These logs are **never sent automatically**, and Android's own backup leaves the log out. They leave your phone only if you share them yourself (*Settings → Diagnostics → Share logs*).
 
 ## 6. Permissions
 

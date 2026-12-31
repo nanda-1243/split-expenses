@@ -190,11 +190,11 @@ describe('categories', () => {
 });
 
 describe('backup & CSV export', () => {
-  it('JSON backup includes incomes, rules, recurring and drafts without raw text', () => {
+  it('JSON backup includes incomes, rules, recurring and drafts', () => {
     const { db } = setup();
     saveIncome(db, { description: 'Salary', categoryId: 'inc_salary', amountMinor: 100, currency: 'INR', receivedOn: '2026-12-01' });
     db.insert(schema.drafts)
-      .values({ id: 'd1', source: 'sms', direction: 'debit', rawText: 'Rs 500 debited A/c XX1234 OTP secret', amountMinor: 50000, occurredOn: '2026-12-01', dedupeKey: 'k1', createdAt: '2026-12-01T00:00:00Z' })
+      .values({ id: 'd1', source: 'sms', direction: 'debit', amountMinor: 50000, occurredOn: '2026-12-01', dedupeKey: 'k1', createdAt: '2026-12-01T00:00:00Z' })
       .run();
     const b = exportBackup(db);
     expect(b.format).toBe(BACKUP_FORMAT);
@@ -202,8 +202,6 @@ describe('backup & CSV export', () => {
     expect(b.rules).toEqual([]);
     expect(b.recurringRules).toEqual([]);
     expect(b.drafts).toHaveLength(1);
-    expect(b.drafts[0]).not.toHaveProperty('rawText');
-    expect(JSON.stringify(b)).not.toContain('OTP secret');
   });
 
   it('expenses CSV: one row per live expense, decimals, payer names, my share', () => {

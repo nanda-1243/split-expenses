@@ -12,7 +12,7 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { parseSharedText, type SharedTxn } from '../../domain/orderText';
-import { otherPayment } from '../../domain/sms';
+import { otherPayment, textNotes, type TextNotes } from '../../domain/sms';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
 import { listRules } from '../../db/repo/rules';
@@ -34,10 +34,9 @@ export interface ShareIngestResult {
   txn?: SharedTxn;
 }
 
-interface SharePayloadJson {
+interface SharePayloadJson extends TextNotes {
   via: 'share';
   kind: SharedTxn['kind'];
-  subject: string | null;
 }
 
 function parsePayload(json: string | null): Record<string, unknown> & { pairedWith?: string[] } {
@@ -105,13 +104,12 @@ export function ingestShared(db: AppDB, payload: SharedPayload, today: string): 
     }
 
     const id = uuidv7();
-    const json: SharePayloadJson = { via: 'share', kind: txn.kind, subject: payload.subject ?? null };
+    const json: SharePayloadJson = { via: 'share', kind: txn.kind, ...(txn.kind === 'payment' ? textNotes(txn.rawText, txn.direction) : {}) };
     tx.insert(drafts)
       .values({
         id,
         source: 'share',
         direction: txn.direction,
-        rawText: txn.rawText,
         amountMinor: txn.amountMinor,
         currency: txn.currency,
         merchant: txn.merchant,

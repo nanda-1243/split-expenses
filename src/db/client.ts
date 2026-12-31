@@ -9,7 +9,7 @@ import { openDatabaseAsync, openDatabaseSync } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { todayIso } from '../lib/dates';
 import { setRandomSource } from '../lib/id';
-import { runMigrations } from './migrate';
+import { openAndMigrate } from './open';
 import * as schema from './schema';
 import { subscribeChanges } from './events';
 import { runStartupJobs } from './jobs';
@@ -38,10 +38,11 @@ export const isDbReady = () => instance !== null;
 export function getDb(): { db: AppDB; me: string } {
   if (instance) return instance;
   checkpoint('opening database');
-  const sqlite = openDatabaseSync(DB_NAME);
-  sqlite.execSync('PRAGMA journal_mode = WAL;');
-  const db = drizzle(sqlite, { schema }) as unknown as AppDB;
-  const migrated = runMigrations(db);
+  const { db, migrated } = openAndMigrate(
+    () => openDatabaseSync(DB_NAME),
+    (sqlite) => drizzle(sqlite, { schema }) as unknown as AppDB,
+    Platform.OS !== 'web',
+  );
   checkpoint(`migrations ${migrated.from} -> ${migrated.to}`);
   const { selfPersonId } = seed(db);
   const opened = { db, me: selfPersonId };

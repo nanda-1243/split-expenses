@@ -11,7 +11,7 @@ import { and, between, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { normalizeMerchant } from '../../domain/merchant';
 import { closestFirst, oneBill, openPart, suggestMatches, type BankPayment, type LedgerEntry, type Match } from '../../domain/matchPayment';
 import { minorToDecimalString } from '../../domain/money';
-import { bankOf, theirVpa } from '../../domain/sms';
+import { bankOf } from '../../domain/sms';
 import { emitChange } from '../events';
 import { drafts, type Draft } from '../schema';
 import type { AppDB } from '../types';
@@ -47,7 +47,7 @@ function payeeOf(d: Draft): string | null {
   const name = normalizeMerchant(d.merchant);
   if (name) return name;
   // A shop's QR code or a phone number: no name, but still the same place.
-  return theirVpa(d.rawText ?? '', d.direction);
+  return draftNotes(d).payee ?? null;
 }
 
 function asPayment(d: Draft): BankPayment {
@@ -324,10 +324,10 @@ export function settleHints(db: AppDB, me: string, list: readonly Draft[]): Map<
   const out = new Map<string, SettleWith>();
   for (const d of list) {
     if (d.currency !== CURRENCY || d.source === 'recurring') continue;
-    const text = (d.rawText ?? '').toLowerCase();
+    const { payee: vpa, ids = vpa ? [vpa] : [] } = draftNotes(d);
     const payee = new Set(normalizeMerchant(d.merchant).split(' '));
     const tests: ((f: Friend) => boolean)[] = [
-      (f) => !!f.upiVpa && text.includes(f.upiVpa.toLowerCase()),
+      (f) => !!f.upiVpa && ids.includes(f.upiVpa.toLowerCase()),
       (f) => wordsOf.get(f.personId)!.some((w) => payee.has(w)),
       (f) => f.debts.some((x) => x.amountMinor === d.amountMinor),
     ];
@@ -350,7 +350,7 @@ export function settleFromDrafts(db: AppDB, draftIds: readonly string[], p: { gr
   const list = draftIds.map((id) => getDraft(db, id));
   if (!list.length || !list.every((d): d is Draft => !!d && d.status !== 'added')) throw new Error('This message was already dealt with');
   list.sort(byTime);
-  const upi = list.some((d) => draftNotes(d).via === 'notification' || /\bupi\b|@/i.test(d.rawText ?? ''));
+  const upi = list.some((d) => draftNotes(d).via === 'notification' || draftNotes(d).upi);
   const id = recordSettlement(db, {
     groupId: p.groupId,
     fromPersonId: p.from,

@@ -80,7 +80,7 @@ export default function Onboarding() {
           <Card style={{ gap: space.md }}>
             <Point emoji="🆓" title="Free, all of it" body="Insights, exports, search and splitting. No ads, no plans, no limits." />
             <Point emoji="📴" title="Works offline" body="Everything is saved on this phone first. No account needed." />
-            <Point emoji="🔒" title="Stays on your phone" body="Nothing leaves it unless you turn on sync to share groups." />
+            <Point emoji="🔒" title="Stays on your phone" body="Hisaab uploads nothing unless you turn on sync to share groups." />
           </Card>
           <Button title="Get started" onPress={() => setStep(1)} />
         </View>

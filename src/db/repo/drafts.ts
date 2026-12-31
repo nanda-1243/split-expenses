@@ -1,14 +1,15 @@
 /**
  * Bills inbox: detected-but-unconfirmed transactions (pasted/auto-read SMS,
- * "remind me" recurring bills). Device-local by design: raw SMS text never
- * syncs. The unique dedupe_key makes every import idempotent.
+ * "remind me" recurring bills). Device-local by design, and without the words of
+ * the message: only what was read from them is kept (DraftNotes). The unique
+ * dedupe_key makes every import idempotent.
  */
 import { format } from 'date-fns';
 import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
 import { suggestCategory } from '../queries/merchantLearning';
 import { clockAt } from '../../domain/clock';
-import { otherPayment, parseSmsBatch, type ParsedTxn } from '../../domain/sms';
+import { otherPayment, parseSmsBatch, textNotes, type ParsedTxn, type TextNotes } from '../../domain/sms';
 import { nowIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
 import { emitChange } from '../events';
@@ -24,19 +25,17 @@ export function markDraftResolved(db: AppDB, id: string, status: 'added' | 'dism
   resolveDrafts(db, [{ id, resultId }], status);
 }
 
-/** Many at once (a whole month, "link all"): one write, one redraw. The text of a message goes with it. */
+/** Many at once (a whole month, "link all"): one write, one redraw. */
 export function resolveDrafts(db: AppDB, items: readonly { id: string; resultId?: string }[], status: 'added' | 'dismissed') {
   if (items.length === 0) return;
   db.transaction((tx) => {
     for (const { id, resultId } of items) tx.update(drafts).set({ status, resultId: resultId ?? null }).where(eq(drafts.id, id)).run();
-    // Also catches the ones dealt with before this wiped them.
-    tx.update(drafts).set({ rawText: null }).where(and(ne(drafts.status, 'pending'), sql`${drafts.rawText} IS NOT NULL`)).run();
   });
   emitChange('drafts');
 }
 
 /** What payload_json holds about a message, whichever way it came in. */
-export interface DraftNotes {
+export interface DraftNotes extends TextNotes {
   via?: string;
   /** Who sent the text. */
   sender?: string;
@@ -158,12 +157,12 @@ export function ingestSmsText(db: AppDB, text: string, today: string, source: 'p
       }
       const id = uuidv7();
       const sug = suggestedCategory(db, t, rulesList);
+      const notes = textNotes(t.rawText, t.direction);
       tx.insert(drafts)
         .values({
           id,
           source,
           direction: t.direction,
-          rawText: t.rawText,
           amountMinor: t.amountMinor,
           currency: t.currency,
           merchant: t.merchant,
@@ -172,6 +171,7 @@ export function ingestSmsText(db: AppDB, text: string, today: string, source: 'p
           account: t.account,
           suggestedCategoryId: sug.categoryId,
           suggestedGroupId: sug.groupId,
+          payloadJson: Object.keys(notes).length ? JSON.stringify(notes) : null,
           dedupeKey: t.dedupeKey,
           createdAt: nowIso(),
         })
@@ -244,18 +244,16 @@ export function restoreDrafts(db: AppDB, ids: readonly string[]) {
 export const restoreDraft = (db: AppDB, id: string) => restoreDrafts(db, [id]);
 
 /**
- * Housekeeping for resolved drafts: scrub raw SMS text (privacy) but keep the
- * row so its dedupe key still blocks re-imports; rows older than
- * `retainDays` are removed entirely. That has to stay longer than the furthest
- * an import reaches back (a year), or a dismissed message comes back as new.
+ * Housekeeping: a draft that was dealt with is kept, so that its dedupe key still
+ * blocks re-imports, until it is older than `retainDays`. That has to stay longer
+ * than the furthest an import reaches back (a year), or a dismissed message comes
+ * back as new.
  */
-export function clearResolved(db: AppDB, today: string, retainDays = 800): { scrubbed: number; deleted: number } {
+export function clearResolved(db: AppDB, today: string, retainDays = 800): { deleted: number } {
   const cutoff = new Date(Date.parse(`${today}T00:00:00Z`) - retainDays * 86_400_000).toISOString().slice(0, 10);
-  const resolved = ne(drafts.status, 'pending');
-  const deleted = db.delete(drafts).where(and(resolved, lt(drafts.occurredOn, cutoff))).run();
-  const scrubbed = db.update(drafts).set({ rawText: null }).where(and(resolved, sql`${drafts.rawText} IS NOT NULL`)).run();
+  const deleted = db.delete(drafts).where(and(ne(drafts.status, 'pending'), lt(drafts.occurredOn, cutoff))).run();
   emitChange('drafts');
-  return { scrubbed: changes(scrubbed), deleted: changes(deleted) };
+  return { deleted: changes(deleted) };
 }
 
 /** Row count from a run() result across drivers (better-sqlite3: changes; expo-sqlite: changes). */

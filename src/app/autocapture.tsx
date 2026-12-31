@@ -122,7 +122,7 @@ export default function AutocaptureScreen() {
       <SectionHeader title="Your privacy" />
       <Card>
         <T variant="small" color={t.textMuted}>
-          • Notifications are read on this phone and never uploaded. Hisaab has no server for this.{'\n'}• Raw text stays in the inbox on this phone only and is never synced or exported.{'\n'}• Nothing is added to your expenses until you tap Add.
+          • Notifications are read on this phone and never uploaded. Hisaab has no server for this.{'\n'}• Hisaab keeps what it reads from one: the amount, the date, who was paid and the payment’s number. Its words are not kept, so they’re never synced, exported or in Android’s own backup.{'\n'}• Nothing is added to your expenses until you tap Add.
         </T>
       </Card>
 

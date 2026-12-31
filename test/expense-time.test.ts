@@ -144,7 +144,7 @@ describe('a payment’s time', () => {
     db.run(sql`INSERT INTO groups (id, name) VALUES ('g', 'Goa')`);
     db.run(sql`INSERT INTO settlements (id, group_id, from_person_id, to_person_id, amount_minor, currency, settled_on, rev, dirty, server_seq) VALUES ('old', 'g', 'p', ${selfPersonId}, 5000, 'INR', '2026-12-25', 3, 0, 77)`);
     setSetting(db, 'sync_cursor', '900');
-    expect(runMigrations(db)).toEqual({ from: 10, to: 11 });
+    expect(runMigrations(db)).toEqual({ from: 10, to: 12 });
     expect(getSettlement(db, 'old')).toMatchObject({ settledOn: '2026-12-25', settledTime: null, amountMinor: 5000, rev: 3, dirty: 0, serverSeq: 77 });
     expect(getSetting(db, 'sync_cursor')).toBeUndefined();
   });

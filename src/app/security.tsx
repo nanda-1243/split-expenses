@@ -154,14 +154,19 @@ export default function SecurityScreen() {
         <T>Everything you enter is stored in a database on this phone. The app works fully offline.</T>
         <T muted variant="small">
           {!auth.configured
-            ? 'Sync isn’t set up in this build, so nothing ever leaves this phone unless you export it.'
+            ? 'Sync isn’t set up in this build, so Hisaab sends nothing anywhere unless you export or share it.'
             : auth.user
               ? 'You’re signed in to sync: a copy goes to the Supabase project this app is set up with, and to nothing else. Friends only see groups you share with them.'
               : 'If you sign in to sync, a copy goes to the Supabase project this app is set up with, and to nothing else.'}
         </T>
         <T muted variant="small">
-          Bank SMS you paste stays on this phone: the raw text is never synced or exported.
+          Bank messages are read on this phone. Hisaab keeps what it reads from one, like the amount and who was paid, but never its words.
         </T>
+        {Platform.OS === 'android' ? (
+          <T muted variant="small">
+            If Android’s own backup is on, Google keeps a copy of the app’s data for you, to bring it back on a new phone. The photo for shared pictures, messages Hisaab hasn’t read yet and the app’s log are left out. You turn it on or off in Android’s settings.
+          </T>
+        ) : null}
         <T muted variant="small">
           Group chat messages and expense comments sync to the members of that group, like its expenses. A deleted message is removed from everyone’s phone on their next sync.
         </T>

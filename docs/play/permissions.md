@@ -42,7 +42,7 @@ The in-app disclosure is *Settings → Auto-capture payments* (`src/app/autocapt
 > From these apps, only notifications that mention a rupee amount are kept, so personal messages are never stored. Payment requests, offers, OTPs and failed payments are skipped.
 >
 > • Notifications are read on this phone and never uploaded. Hisaab has no server for this.
-> • Raw text stays in the inbox on this phone only and is never synced or exported.
+> • Hisaab keeps what it reads from one: the amount, the date, who was paid and the payment's number. Its words are not kept, so they're never synced, exported or in Android's own backup.
 > • Nothing is added to your expenses until you tap Add.
 
 If a reviewer asks: the listener service only reads notifications from the allowlisted packages listed on that screen, plus `modules/notification-capture/.../PaymentNotificationListener.kt`.
@@ -54,7 +54,8 @@ If a reviewer asks: the listener service only reads notifications from the allow
 What the code does (`modules/sms-capture`, `src/features/smscapture`):
 - **Gate 1, on the phone in Kotlin** (`SmsFilter.kt`): the sender must be an alphanumeric DLT header (e.g. `AX-HDFCBK`, `VM-SBIUPI`), never a phone number; the body must mention a rupee amount and a debit/credit word, and must not be an OTP. Everything else is dropped before it's stored.
 - **Gate 2, in JS** (`filter.ts` + the SMS parser): the same checks again, then only completed transactions become drafts (offers, mandates, requests and failed payments are dropped).
-- Queue: at most 300 pending messages in private SharedPreferences, emptied when the app reads them. No network use.
+- Queue: at most 300 pending messages in private SharedPreferences, emptied when the app reads them and left out of Android's own backup (`plugins/withBackupRules.js`). No network use.
+- The words of a message are never put in the database: a draft has only what was read from it ([09-data-capture.md](../09-data-capture.md), *Privacy summary*).
 - Nothing becomes an expense until the user taps *Add* in the Bills inbox.
 
 The in-app disclosure is *Settings → Bank SMS* (`src/app/sms-capture.tsx`). It's shown before the *Allow SMS access* button triggers Android's prompt:
@@ -62,7 +63,9 @@ The in-app disclosure is *Settings → Bank SMS* (`src/app/sms-capture.tsx`). It
 > Your bank texts you for every UPI payment, card swipe, transfer and salary credit. Hisaab can turn those messages into entries in your Bills inbox, so you don't have to type them in.
 >
 > • Only transaction messages from banks and payment services: sender IDs like AX-HDFCBK or VM-SBIUPI that mention a rupee amount and a debit or credit.
+> • New messages as they arrive. Older ones, up to a year back, only when you ask for them.
 > • OTPs, personal messages and messages from people's phone numbers are ignored and never stored.
 > • Everything is read on this phone. Nothing is uploaded; Hisaab has no server for this.
+> • Hisaab keeps what it reads from a message: the amount, the date, who was paid, the payment's number and the last digits of your account. Its words are not kept, so they're never synced, exported or in Android's own backup.
 > • Nothing becomes an expense until you tap Add in the Bills inbox.
 > • You can turn this off at any time in Android settings → Apps → Hisaab → Permissions → SMS.

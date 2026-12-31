@@ -240,7 +240,7 @@ To invite one friend only, tap **Invite** next to their name instead. The messag
 
 Hisaab also tracks what you spend alone. Choose **Personal** at the top when you add a bill, and add your salary with **Home → Add income**.
 
-**Bills from bank SMS.** Copy one or more bank messages, open **Bills**, paste, and tap **Find transactions**. Each payment becomes a draft for you to add or dismiss. OTPs are ignored. In the Google Play version you can also let the app read new bank SMS and payment notifications by itself (**Settings → Bank SMS** and **Auto-capture payments**). The messages never leave your phone.
+**Bills from bank SMS.** Copy one or more bank messages, open **Bills**, paste, and tap **Find transactions**. Each payment becomes a draft for you to add or dismiss. OTPs are ignored. In the Google Play version you can also let the app read new bank SMS and payment notifications by itself (**Settings → Bank SMS** and **Auto-capture payments**). The app keeps what it reads from a message, like the amount and who was paid, but never its words.
 
 **Older bank messages (Google Play version).** In **Bills**, open **Older bank messages**, choose **90 days**, **6 months** or **1 year**, and tap **Find older payments**. The first time, the app shows what it reads and Android asks you to allow SMS. A long inbox is sorted into months: add the ones you want, then **Dismiss all** clears the rest of a month.
 
@@ -295,7 +295,8 @@ If the payment went to a friend you owe, **Settle up with …** records it on th
 
 ## Privacy and safety
 
-- Without an account, everything stays on your phone.
+- Without an account, Hisaab keeps everything on your phone and uploads nothing.
+- If Android's own backup is on, Google keeps a copy of the app's data for you, so it comes back on a new phone. The words of bank messages aren't in it.
 - With an account, your data is also stored on Hisaab's server, which the developer runs and can technically access. Friends see only the groups you share with them, never your personal expenses or income.
 - **App lock:** Settings → Privacy & security. Use your fingerprint or phone PIN, and hide the app in the recent-apps list.
 - **Delete your account:** Settings → Account & sync → **Delete account…** ([what is deleted](delete-account.md)).

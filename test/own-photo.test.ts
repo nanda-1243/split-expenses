@@ -109,8 +109,8 @@ describe('your own photo', () => {
 });
 
 it('is left out of Android’s own backup, by the name its folder has', () => {
-  expect(app.expo.plugins).toContain('./plugins/withoutPhotoBackup');
-  expect(readFileSync('plugins/withoutPhotoBackup.js', 'utf8')).toContain(`<exclude domain="file" path="${OWN_PHOTO_FOLDER}/" />`);
+  expect(app.expo.plugins).toContain('./plugins/withBackupRules');
+  expect(readFileSync('plugins/withBackupRules.js', 'utf8')).toContain(`<exclude domain="file" path="${OWN_PHOTO_FOLDER}/" />`);
 });
 
 it('erasing the phone’s data deletes the photo and the receipts too', async () => {

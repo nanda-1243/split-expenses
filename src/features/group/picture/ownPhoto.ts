@@ -1,7 +1,7 @@
 /**
  * Someone's own photo for the shared cost picture (scenes/photo.ts): one at a time, a shrunk copy in
  * the app's own folder. It stays on this phone: it isn't synced or exported, and Android's backup
- * leaves the folder out (plugins/withoutPhotoBackup.js). Only the finished picture is shared.
+ * leaves the folder out (plugins/withBackupRules.js). Only the finished picture is shared.
  */
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';

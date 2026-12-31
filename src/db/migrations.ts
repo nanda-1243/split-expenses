@@ -94,4 +94,8 @@ export const migrations: Migration[] = [
       "ALTER TABLE `settlements` ADD `settled_time` text;",
       "-- Times friends gave their payments before this phone was updated lie behind its cursor: read everything once more.\nDELETE FROM `settings` WHERE `key` = 'sync_cursor';"
   ] },
+  { version: 12, name: "0011_drop_message_text.sql", statements: [
+      "-- The words of bank messages, notifications and shared mails. What the app needs of them was written down just before (src/db/dropMessageText.ts).\nALTER TABLE `drafts` DROP COLUMN `raw_text`;",
+      "-- They are still in the unused parts of the file: src/db/open.ts writes it anew, and then takes this away.\nINSERT INTO `settings` (`key`, `value`) VALUES ('clean_file', '1') ON CONFLICT DO NOTHING;"
+  ] },
 ];

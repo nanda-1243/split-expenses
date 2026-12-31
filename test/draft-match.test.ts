@@ -179,19 +179,17 @@ describe('linking, saying no, and undo', () => {
     const d2 = bank('2,400.00', '2026-12-12');
     expect(idFor(d2)).toBe(e);
     ingestSmsText(db, 'Rs.250.00 debited from A/c XX1234 to swiggy@icici on 12-12-26. UPI Ref 434512345678', '2026-12-31');
-    const pasted = listDrafts(db).find((d) => d.amountMinor === 25000)!.id; // has no other notes yet
+    const pasted = listDrafts(db).find((d) => d.amountMinor === 25000)!.id;
     sayNotSame(db, [pasted], e);
-    expect(JSON.parse(getDraft(db, pasted)!.payloadJson!)).toEqual({ notSame: [e] });
+    expect(JSON.parse(getDraft(db, pasted)!.payloadJson!)).toEqual({ upi: true, payee: 'swiggy@icici', notSame: [e] });
   });
 
-  it('the text of a message is wiped once it is dealt with', () => {
+  it('what is known about a message is still there after an undo', () => {
     const d = bank('2,400.00', '2026-12-12');
-    expect(getDraft(db, d)!.rawText).toContain('2,400');
+    const before = getDraft(db, d)!.payloadJson;
     dismissDrafts(db, [d]);
-    expect(getDraft(db, d)!.rawText).toBeNull();
-    const other = bank('99.00', '2026-12-12');
-    linkDrafts(db, [{ draftId: other, entryId: bill({ amountMinor: 9900 }) }]);
-    expect(getDraft(db, other)!.rawText).toBeNull();
+    restoreDrafts(db, [d]);
+    expect(JSON.parse(getDraft(db, d)!.payloadJson!)).toEqual(JSON.parse(before!));
   });
 });
 

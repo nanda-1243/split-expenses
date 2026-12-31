@@ -227,7 +227,6 @@ function remindDraft(db: AppDB, rule: RecurringRule, template: RecurringTemplate
       id: uuidv7(),
       source: 'recurring',
       direction: template.kind === 'expense' ? 'debit' : 'credit',
-      rawText: null,
       amountMinor: a.amountMinor,
       currency: a.currency,
       merchant: a.description,

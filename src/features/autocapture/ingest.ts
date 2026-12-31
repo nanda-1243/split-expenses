@@ -15,7 +15,7 @@
  *     two drafts, and it remembers the key it was paired with, so that notification stays known too.
  */
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { otherPayment, stableHash, parseSmsDetailed, type ParsedTxn } from '../../domain/sms';
+import { otherPayment, stableHash, parseSmsDetailed, textNotes, type ParsedTxn, type TextNotes } from '../../domain/sms';
 import { suggestFor } from '../../domain/rules';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
@@ -53,7 +53,7 @@ export interface CaptureIngestResult {
 }
 
 /** What we store in drafts.payload_json for notification-sourced drafts. */
-export interface CapturePayload {
+export interface CapturePayload extends TextNotes {
   via: 'notification';
   pkg: string;
   app: string;
@@ -195,14 +195,13 @@ export function ingestCaptured(db: AppDB, items: readonly unknown[]): CaptureIng
 
       const id = uuidv7();
       const sug = suggestion(db, txn, rulesList);
-      const payload: CapturePayload = { via: 'notification', pkg: n.package, app: appFor(n.package)?.name ?? n.package, postedAt: n.postedAt };
+      const payload: CapturePayload = { via: 'notification', pkg: n.package, app: appFor(n.package)?.name ?? n.package, postedAt: n.postedAt, ...textNotes(txn.rawText, txn.direction) };
       tx.insert(drafts)
         .values({
           id,
           // DRAFT_SOURCES has no 'notification'; the payload records where it really came from.
           source: 'sms',
           direction: txn.direction,
-          rawText: txn.rawText,
           amountMinor: txn.amountMinor,
           currency: txn.currency,
           merchant: txn.merchant,

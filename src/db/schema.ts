@@ -237,7 +237,8 @@ export const DRAFT_STATUSES = ['pending', 'added', 'dismissed'] as const;
 
 /**
  * Inbox of detected-but-unconfirmed transactions (parsed SMS, statement rows,
- * "remind" recurring bills). Device-local: raw SMS text never leaves the phone.
+ * "remind" recurring bills). Device-local. The words of a message are read and never kept: Android's
+ * own backup copies this file.
  */
 export const drafts = sqliteTable(
   'drafts',
@@ -245,7 +246,6 @@ export const drafts = sqliteTable(
     id: text('id').primaryKey(),
     source: text('source', { enum: DRAFT_SOURCES }).notNull(),
     direction: text('direction', { enum: ['debit', 'credit'] }).notNull(),
-    rawText: text('raw_text'),
     amountMinor: integer('amount_minor').notNull(),
     currency: text('currency').notNull().default('INR'),
     merchant: text('merchant'),
@@ -254,7 +254,7 @@ export const drafts = sqliteTable(
     account: text('account'), // last 4 digits of account/card
     suggestedCategoryId: text('suggested_category_id'),
     suggestedGroupId: text('suggested_group_id'),
-    /** For recurring reminders: the JSON template to prefill the editor. */
+    /** For recurring reminders: the JSON template to prefill the editor. For messages: DraftNotes (repo/drafts.ts). */
     payloadJson: text('payload_json'),
     status: text('status', { enum: DRAFT_STATUSES }).notNull().default('pending'),
     resultId: text('result_id'), // expense/income created from this draft

@@ -2,7 +2,7 @@
 
 Typing every expense is what makes people give up on trackers, so Hisaab reads transactions from the places they already appear: bank messages, payment-app notifications and order emails. Every source lands in the same place, the **Bills inbox**. There each item is a *draft* that the user adds as an expense or income (or dismisses) with one tap. Nothing is added to the ledger behind the user's back.
 
-All reading and parsing happens **on the phone**. Raw message, notification and email text never leaves it: it isn't synced, exported or uploaded. Only the expenses the user saves sync, and only if sync is on.
+All reading and parsing happens **on the phone**. The words of a message, notification or email never leave it. They aren't even kept: only what was read from them is, in the draft. Only the expenses the user saves sync, and only if sync is on.
 
 | Source | What the user does | Needs | Available in |
 |---|---|---|---|
@@ -118,7 +118,9 @@ Some banks send no SMS for small UPI payments, and from January 2027 the RBI let
 
 ## Privacy summary
 
-- Raw SMS, notification and shared text stay in the inbox on the phone. They're never synced, uploaded or put in exports or JSON backups.
+- **The words are never kept.** SMS, notification and shared text is read and then dropped, the subject line of a shared mail included. A draft has only what was read: amount, date, payee, reference, account digits, the sender or app, and `textNotes` in `payload_json` (`upi`: it was a UPI payment; `payee`: the other side's UPI ID; `ids`: every UPI ID in it, when it isn't clear whose). So no words are synced, uploaded, exported, or in Android's own backup, which copies the database file.
+- **Waiting messages:** what arrives while the app is closed waits in private SharedPreferences (`SmsStore.kt`, `CaptureStore.kt`) and is emptied when it's read. `plugins/withBackupRules.js` leaves both files out of Android's backup and of a move to a new phone, and the app's log and the photo for shared pictures too.
+- **Phones updated from build 33 or older** had the words in `drafts.raw_text`. Migration 12 writes down what the app needs of them (`src/db/dropMessageText.ts`) and drops the column. The first start then rewrites the whole file once (`src/db/open.ts`), because SQLite leaves changed and deleted rows readable in it. The next backup replaces the older one on Google's side.
 - No source sends anything over the network. Sync (optional) carries only expenses the user saved.
 - Every capture is opt-in and can be turned off in Android settings: SMS permission, Notification access.
 - Details for Google Play: [privacy-policy.md](privacy-policy.md), [play/permissions.md](play/permissions.md), [play/data-safety.md](play/data-safety.md).

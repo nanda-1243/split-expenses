@@ -199,6 +199,25 @@ export function theirVpa(text: string, dir: 'debit' | 'credit'): string | null {
   return (dir === 'debit' ? TO_VPA_RE : FROM_VPA_RE).exec(text)?.[1].toLowerCase() ?? null;
 }
 
+/** What a message said, besides what a ParsedTxn holds. This is kept with the draft; the words themselves never are (docs/09-data-capture.md §5). */
+export interface TextNotes {
+  /** It was about a UPI payment. */
+  upi?: true;
+  /** The other side's UPI ID. */
+  payee?: string;
+  /** Without that: every UPI ID in it, one of which may be a friend's. */
+  ids?: string[];
+}
+
+/** Any UPI ID. An address with a dot after the @ is for mail. */
+const ANY_VPA_RE = /\b[a-z0-9][a-z0-9._-]{1,60}@[a-z][a-z0-9]{1,20}\b(?!\.(?:com|in|net|org|co|io|app|bank)\b)/gi;
+
+export function textNotes(text: string, dir: 'debit' | 'credit'): TextNotes {
+  const payee = theirVpa(text, dir);
+  const ids = payee ? [] : [...new Set((text.match(ANY_VPA_RE) ?? []).map((s) => s.toLowerCase()))];
+  return { ...(/\bupi\b|@/i.test(text) ? { upi: true as const } : {}), ...(payee ? { payee } : {}), ...(ids.length ? { ids } : {}) };
+}
+
 function vpaName(local: string): string | null {
   if (/\d{4,}/.test(local) || /^(?:paytmqr|q\d|bharatpe|upi)/i.test(local)) return null; // phone numbers & QR ids
   return cleanName(local.replace(/[._-]+/g, ' ').replace(/\d+/g, ' ').replace(VPA_NOISE, ' '));

@@ -36,7 +36,7 @@ Hisaab has seven looks. They change how things are drawn, never what they say or
 
 - `features/group/picture/costPicture.ts` works out the whole picture as plain data, with the widths of the letters from `widths.generated.ts` (`node scripts/build-text-widths.mjs` after a font changes). `PictureSvg.tsx` turns it into react-native-svg, and `toPng` into a file.
 - One file per scene in `picture/scenes`, listed in `scenes/index.ts`. `scenes/scene.ts` says how to add one.
-- `scenes/photo.ts` is the person's own photo: across the top and again under the card, darker where words stand, so that white letters can be read even on a photo of snow. `ownPhoto.ts` keeps one shrunk copy in the app's own folder, which `plugins/withoutPhotoBackup.js` leaves out of Android's backup.
+- `scenes/photo.ts` is the person's own photo: across the top and again under the card, darker where words stand, so that white letters can be read even on a photo of snow. `ownPhoto.ts` keeps one shrunk copy in the app's own folder, which `plugins/withBackupRules.js` leaves out of Android's backup.
 - `test/cost-picture.test.ts` checks every listed scene: words readable on it, and nothing running over with long names, 40 members, crores, other scripts.
 
 ## Assets
