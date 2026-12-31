@@ -20,7 +20,7 @@
 - Docs to read only when needed:
   - [docs/08-android-release.md](docs/08-android-release.md): variants, signing, secrets, CI, Play steps, troubleshooting.
   - [docs/09-data-capture.md](docs/09-data-capture.md): every way transactions get in, and how duplicates are avoided.
-  - [docs/privacy-policy.md](docs/privacy-policy.md): the Play privacy policy URL.
+  - [docs/privacy-policy.md](docs/privacy-policy.md): what the Play privacy policy page says.
   - [docs/play/](docs/play): listing text, Data safety answers, permissions, screenshots, icon, feature graphic.
 
 **What Claude can't do from a cloud session:** set GitHub secrets, use Play Console, or create Google Cloud service accounts. Those steps need a person (or Claude with
@@ -101,7 +101,11 @@ Play Console → *Create app*:
 
 ## 6. App content (Policy → App content), required before testers outside internal
 
-- [x] **Privacy policy URL:** `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`.
+- [ ] **New page addresses** (31 December 2026: this repository goes private, so the public pages moved). Save all three in Play Console:
+  - *Monitor and improve → Policy and programs → App content → Privacy policy → Manage*: `https://nanda-1243.github.io/hisaab/privacy-policy.html`
+  - *App content → Data safety → Manage*, the account deletion link: `https://nanda-1243.github.io/hisaab/delete-account.html`
+  - *Grow users → Store presence → Store settings → Store listing contact details*, the website: `https://nanda-1243.github.io/hisaab/`
+- [x] **Privacy policy URL:** `https://nanda-1243.github.io/hisaab/privacy-policy.html`, once the box above is ticked.
   - [x] Contact email filled in `docs/privacy-policy.md`, `docs/play/listing.md`, `docs/chat-rules.md` and `src/features/chat/contact.ts` (`DEVELOPER_CONTACT`, used by *Report message → Email the developer*).
 - [x] **Ads:** No.
 - [x] **App access:** all functionality is available without special access (no login needed).
@@ -156,7 +160,7 @@ The app side is done. What's left is the Supabase project, which only its owner 
 - [x] **Both** email templates send `{{ .Token }}` (guide step 4).
 - [x] GitHub secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, then run the workflow (guide step 5). The build stops if a secret key is pasted by mistake.
 - [ ] Release notes say **sync is on**; test with two phones (guide step 6).
-- [x] **Before uploading that `.aab` to Play:** switch Data safety to the *sync on* answers and enter the account deletion URL `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md` (guide step 7).
+- [x] **Before uploading that `.aab` to Play:** switch Data safety to the *sync on* answers and enter the account deletion URL `https://nanda-1243.github.io/hisaab/delete-account.html` (guide step 7).
 - [ ] Reports of chat messages arrive under **Table Editor → message_reports** (`docs/10-chat.md`, *Moderation*).
 
 **Never** put the database password, the `service_role`/secret key or the Gmail app password in GitHub, a file or a chat.

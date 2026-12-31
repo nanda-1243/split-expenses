@@ -70,8 +70,8 @@ If the build has `PLAY_INCLUDE_SMS=false`, also leave out the *Bank SMS (optiona
 
 ## Contact details (required)
 - Email: `nandagopal1000gb@gmail.com`
-- Website (optional): `https://github.com/nanda-1243/split-expenses`
-- Privacy policy: `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`
+- Website (optional): `https://nanda-1243.github.io/hisaab/`
+- Privacy policy: `https://nanda-1243.github.io/hisaab/privacy-policy.html`
 
 ## Graphics
 | Asset | Requirement | Source |

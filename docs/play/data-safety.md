@@ -17,7 +17,7 @@ Google's definitions decide the answers:
 
 **Which answers to use.** Builds so far ship **without** sync (no `EXPO_PUBLIC_SUPABASE_URL`), so nothing is collected and there's no sign-in:
 - **Now, sync off:** answer **No** to the first question, and say the app doesn't let users create an account. The data-type table below doesn't apply.
-- **When a build with sync goes to Play:** change the first question to **Yes** and use everything below, in the same release. Account creation method: *other* (a code sent by email, no password). Account deletion URL: `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md`. The app also deletes accounts itself, under *Account & sync → Delete account…*.
+- **When a build with sync goes to Play:** change the first question to **Yes** and use everything below, in the same release. Account creation method: *other* (a code sent by email, no password). Account deletion URL: `https://nanda-1243.github.io/hisaab/delete-account.html`. The app also deletes accounts itself, under *Account & sync → Delete account…*.
 
 Deposits, discounts, cost per member and CSV import send nothing off the phone.
 

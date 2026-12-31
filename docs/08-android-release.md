@@ -146,7 +146,7 @@ The Play API can't create the first release of a new app. That has to happen in 
 3. *Testing → Internal testing → Create new release* → upload the `.aab` from the newest GitHub release (`apk-<run>`), signed with your upload key, i.e. built after the signing secrets were added → release notes → *Save* → *Review release* → *Start rollout to Internal testing*.
 4. *Internal testing → Testers*: create an email list with your Google account → copy the **opt-in link** → open it on the phone → *Become a tester* → install from the Play Store.
 5. Complete *Policy → App content*:
-   - Privacy policy: `https://github.com/nanda-1243/split-expenses/blob/main/docs/privacy-policy.md`
+   - Privacy policy: `https://nanda-1243.github.io/hisaab/privacy-policy.html` (see *Public pages* below)
    - App access: all features usable without an account.
    - Ads: no.
    - Content rating questionnaire: a finance utility. Answer **Yes** to users interacting or exchanging content (group chat between invited members); everything else No.
@@ -157,6 +157,17 @@ The Play API can't create the first release of a new app. That has to happen in 
 6. *Grow → Store presence → Main store listing*: text in `docs/play/listing.md`, screenshots in `docs/play/screenshots/`.
 
 From then on, every push to `main` uploads a new internal build automatically once `PLAY_SERVICE_ACCOUNT_JSON` is set. Set `PLAY_RELEASE_STATUS=completed` after step 3, so builds roll out instead of sitting as drafts.
+
+### Public pages
+
+Google Play and the app open four pages: the privacy policy, the account deletion page, the user guide and the chat rules. They are written here, in `docs/`, and published from the public repository [nanda-1243/hisaab](https://github.com/nanda-1243/hisaab) (GitHub Pages, branch `main`, root folder), so this repository can be private.
+
+After a change to `privacy-policy.md`, `delete-account.md`, `user-guide.md`, `chat-rules.md` or `docs/guide/`:
+
+1. `python3 scripts/build-public-pages.py . HEAD ../hisaab`, with a copy of the public repository in `../hisaab`.
+2. Commit and push there. The pages follow within a few minutes.
+
+The app's links are in `src/lib/webPages.ts`. The addresses in Play Console: privacy policy under *App content → Privacy policy*, account deletion under *App content → Data safety*, website under *Store settings → Store listing contact details*.
 
 ## 8a. SMS permission declaration (before SMS reaches users)
 

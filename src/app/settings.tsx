@@ -15,11 +15,11 @@ import { SUPPORTED_CURRENCIES } from '../domain/money';
 import { useDbQuery } from '../hooks/useDbQuery';
 import { todayIso } from '../lib/dates';
 import { shareTextFile } from '../lib/share';
+import { PRIVACY_POLICY_URL, USER_GUIDE_URL } from '../lib/webPages';
 import { Avatar, Button, Card, Chip, Row, SectionHeader, Screen, T } from '../ui/components';
 import { notify } from '../ui/confirm';
 import { usePeopleColors } from '../ui/peopleColors';
 import { space, useTheme } from '../ui/theme';
-import { USER_GUIDE_URL } from '../features/tutorial/links';
 import { LOOK_INFO } from '../ui/look';
 import { accountSubtitle } from '../features/sync/statusText';
 import { useNow } from '../features/sync/useNow';
@@ -110,6 +110,7 @@ export default function SettingsScreen() {
           <Row title="Bank SMS" subtitle="Bank and UPI messages, new and older ones → Bills inbox" onPress={() => router.push('/sms-capture')} right={<T muted>›</T>} />
         ) : null}
         <Row title="Privacy & security" subtitle="App lock, hide in recent apps, erase data" onPress={() => router.push('/security')} right={<T muted>›</T>} />
+        <Row title="Privacy policy" subtitle="What Hisaab keeps and shares (opens the web)" onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} right={<T muted>›</T>} />
       </Card>
       <Card style={{ marginTop: space.sm }}>
         <T variant="h3">Base currency: {base}</T>

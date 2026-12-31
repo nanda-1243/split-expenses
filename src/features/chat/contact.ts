@@ -11,6 +11,3 @@ export function reportMailto(messageId: string, reason: string): string {
   const body = encodeURIComponent(`Message id: ${messageId}\nReason: ${reason}\n\nDetails:\n`);
   return `mailto:${DEVELOPER_CONTACT}?subject=${subject}&body=${body}`;
 }
-
-/** The full chat rules (Play user-generated-content policy), published with the privacy policy. */
-export const CHAT_RULES_URL = 'https://github.com/nanda-1243/split-expenses/blob/main/docs/chat-rules.md';

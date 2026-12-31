@@ -89,7 +89,7 @@ Follow [12-push-setup.md](12-push-setup.md). A new project already has its step 
 ## 7. Before a build with sync goes to Google Play
 
 - [ ] *App content → Data safety*: switch to the **sync on** answers in [`docs/play/data-safety.md`](play/data-safety.md).
-- [ ] Account deletion URL: `https://github.com/nanda-1243/split-expenses/blob/main/docs/delete-account.md`.
+- [ ] Account deletion URL: `https://nanda-1243.github.io/hisaab/delete-account.html`.
 - [ ] Upload the new `.aab` in the same release, then add the sync lines from [`docs/play/listing.md`](play/listing.md).
 
 ## For the group

@@ -10,12 +10,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getDb } from '../../db/client';
 import { acceptChatRules, blockPerson, chatRulesAccepted, deleteMessage, editMessage, MAX_MESSAGE_LENGTH, MessageRuleError, sendMessage, type MessageItem, type ReportReason } from '../../db/repo/messages';
 import { useReducedMotion } from '../../lib/motion';
+import { CHAT_RULES_URL } from '../../lib/webPages';
 import { useAuth } from '../../sync/auth';
 import { syncNow } from '../../sync';
 import { Button, Chip, Field, T } from '../../ui/components';
 import { confirmAction, notify } from '../../ui/confirm';
 import { space, useTheme } from '../../ui/theme';
-import { CHAT_RULES_URL, hasDeveloperContact, reportMailto } from './contact';
+import { hasDeveloperContact, reportMailto } from './contact';
 import { clockTime, dayLabel } from './format';
 import { reportMessage } from './report';
 
