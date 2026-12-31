@@ -21,8 +21,8 @@ SPLIT WITH FRIENDS
 • Simplified settle-up: the fewest payments to clear everyone
 • Settle by UPI in one tap, or record cash
 • Friendly reminders with a UPI link, sent through any chat app
-• Trip summary: day-wise spend, category totals and a clear statement per person
-• Cost per member: what the trip really cost each person, whoever paid
+• Trip summary: day-wise spend (tap a day to see its bills), category totals and a clear statement per person
+• Cost per member: what the trip really cost each person, whoever paid. Send it to your chat as a picture, on a drawn background or your own photo
 • Deposits: money handed to a friend for bookings isn't counted as spending
 • Discounts and refunds, off one bill or several, shared fairly
 • Share a group with friends on their own phones, with a notification when someone adds or changes a bill
@@ -33,6 +33,7 @@ TRACK YOUR OWN MONEY
 • Bills inbox: paste a bank SMS and Hisaab reads the amount, payee, date and UPI reference
 • Auto-capture (optional): turns Google Pay, PhonePe, Paytm, CRED and bank payment notifications into drafts you confirm with one tap
 • Bank SMS (optional): your bank's transaction texts become drafts automatically, including older ones already on your phone (up to a year), and matched with what you already added; OTPs and personal messages are ignored
+• A bill paid in two or three goes stays one bill: payments that add up to it are shown together, and you see what is still open
 • Share to Hisaab: share an order email or receipt from Swiggy, Zomato, Zepto, Amazon, Flipkart and more, and the total becomes a draft
 • Import from a spreadsheet (CSV); the same payment is never added twice
 • Recurring bills and income with reminders

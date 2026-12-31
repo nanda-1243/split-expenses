@@ -29,6 +29,9 @@ const LONG = 12;
 /** How many cards of a month are drawn at a time. */
 const PAGE = 20;
 
+/** Two or three buttons in one row: less room at their sides, so that the words stay on one line in every look. */
+const TIGHT = { paddingHorizontal: space.xs };
+
 type Show = 'all' | 'found' | 'new';
 
 export function Inbox() {
@@ -142,7 +145,7 @@ function Paste({ startOpen }: { startOpen: boolean }) {
   );
 }
 
-/** What was just done, with Undo. Sits under the page, so it's in sight however long the list is. */
+/** What was just done, with Undo. Sits under the page, so it's in sight however long the list is; the add button reaches up into its lower edge. */
 export function NoticeBar() {
   const t = useTheme();
   const notice = useNotice();
@@ -151,7 +154,7 @@ export function NoticeBar() {
     <View
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, paddingRight: space.sm, paddingVertical: space.xs, backgroundColor: t.chipActive, borderTopWidth: Math.max(1, t.rule), borderTopColor: t.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm, paddingBottom: space.lg, backgroundColor: t.chipActive, borderTopWidth: Math.max(1, t.rule), borderTopColor: t.border }}
     >
       <T style={{ flex: 1 }} numberOfLines={3}>
         {notice.text}
@@ -315,7 +318,7 @@ function TogetherCard({ u }: { u: InboxCard }) {
     sayLinked(db, me, ids, e);
   };
   const add = () => router.push({ pathname: '/expense/new', params: newExpense(items) });
-  const apart = <Button title="They’re separate" variant="ghost" onPress={() => sayApart(getDb().db, ids)} style={{ flex: 1 }} accessibilityLabel={`${title}: these ${n} payments are separate`} />;
+  const apart = <Button title="They’re separate" variant="ghost" onPress={() => sayApart(getDb().db, ids)} style={{ flex: 1, ...TIGHT }} accessibilityLabel={`${title}: these ${n} payments are separate`} />;
 
   return (
     <Card style={{ marginBottom: space.md }}>
@@ -355,7 +358,7 @@ function TogetherCard({ u }: { u: InboxCard }) {
           <Button title="Add as one expense" onPress={add} style={{ marginTop: space.sm }} accessibilityLabel={`Add ${title}, ${formatMoney(total, 'INR')}, as one expense`} />
           <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
             {apart}
-            <Button title="Already added?" variant="ghost" onPress={find} style={{ flex: 1 }} accessibilityLabel={`Find these ${n} payments in Hisaab`} />
+            <Button title="Already added?" variant="ghost" onPress={find} style={{ flex: 1, ...TIGHT }} accessibilityLabel={`Find these ${n} payments in Hisaab`} />
           </View>
         </>
       )}
@@ -418,13 +421,13 @@ function DraftCard({ d, match, hint }: { d: DraftListItem; match?: Match<HisaabE
           <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.sm }}>
             {credit ? (
               <>
-                <Button title="Add as income" onPress={addIncome} style={{ flex: 1 }} accessibilityLabel={`Add ${title} as income`} />
-                <Button title="Expense" variant="secondary" onPress={addExpense} accessibilityLabel={`Add ${title} as expense`} />
+                <Button title="Add as income" onPress={addIncome} style={{ flex: 1, ...TIGHT }} accessibilityLabel={`Add ${title} as income`} />
+                <Button title="Expense" variant="secondary" onPress={addExpense} style={{ paddingHorizontal: space.md }} accessibilityLabel={`Add ${title} as expense`} />
               </>
             ) : (
               <Button title="Add expense" onPress={addExpense} style={{ flex: 1 }} accessibilityLabel={`Add expense ${title}`} />
             )}
-            <Button title="Dismiss" variant="ghost" onPress={() => dismiss([d])} accessibilityLabel={`Dismiss ${title}`} />
+            <Button title="Dismiss" variant="ghost" onPress={() => dismiss([d])} style={{ paddingHorizontal: space.sm }} accessibilityLabel={`Dismiss ${title}`} />
           </View>
           {d.currency === 'INR' ? <Button title="Already added? Find it" variant="ghost" onPress={find} style={{ paddingVertical: 8, marginTop: space.xs }} accessibilityLabel={`Find ${title} in Hisaab`} /> : null}
         </>

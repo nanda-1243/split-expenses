@@ -28,6 +28,9 @@ interface Props {
 
 export function ScenePicker({ groupName, totalMinor, currency, picked, onPick, photo, onAddPhoto }: Props) {
   const t = useTheme();
+  // Corners of the look, but never rounder than suits a picture this small. The outline goes around them.
+  const corner = Math.min(9, t.radius.lg);
+  const ring = corner && corner + RING;
   // The picture with an empty table: the whole scene, cheap to draw.
   const small = useMemo(() => new Map(SCENES.map((s) => [s.id, costPicture({ groupName, rows: [], totalMinor, currency }, s)])), [groupName, totalMinor, currency]);
   // Some scenes make a shorter picture. They stand on the same line as the rest, so the names line up.
@@ -48,8 +51,8 @@ export function ScenePicker({ groupName, totalMinor, currency, picked, onPick, p
         style={{ width: WIDTH + 2 * RING, marginRight: space.sm }}
       >
         <View style={{ height: height + 2 * RING, justifyContent: 'flex-end' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={{ padding: 2, borderWidth: RING - 2, borderColor: on ? t.primary : 'transparent', borderRadius: 14 }}>
-            <View style={{ borderRadius: 9, overflow: 'hidden', pointerEvents: 'none' }}>{picture}</View>
+          <View style={{ padding: 2, borderWidth: RING - 2, borderColor: on ? t.primary : 'transparent', borderRadius: ring }}>
+            <View style={{ borderRadius: corner, overflow: 'hidden', pointerEvents: 'none' }}>{picture}</View>
           </View>
         </View>
         <T variant="caption" muted={!on} numberOfLines={2} style={{ textAlign: 'center', marginTop: space.xs }}>
@@ -69,7 +72,7 @@ export function ScenePicker({ groupName, totalMinor, currency, picked, onPick, p
             photo ? (
               <Image source={{ uri: photo }} style={{ width: WIDTH, height }} resizeMode="cover" />
             ) : (
-              <View style={{ width: WIDTH, height, borderRadius: 9, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.textMuted, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: WIDTH, height, borderRadius: corner, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.textMuted, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
                 <Labelled text="📷" variant="h2" muted />
               </View>
             ),

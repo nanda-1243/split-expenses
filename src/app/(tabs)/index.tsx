@@ -65,7 +65,7 @@ export default function Home() {
         <Button title="Add expense" onPress={() => router.push('/expense/new')} style={{ flex: 1 }} />
         <Button title="Add income" variant="secondary" onPress={() => router.push('/income/new')} style={{ flex: 1 }} />
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, marginTop: space.md }}>
         <Shortcut icon="tray" label="Bills inbox" badge={data.inbox} onPress={() => router.navigate('/bills')} />
         <Shortcut icon="scales" label="Balances" onPress={() => router.push('/balances')} />
         <Shortcut icon="repeat" label="Recurring" onPress={() => router.navigate({ pathname: '/bills', params: { tab: 'recurring' } })} />
@@ -173,10 +173,11 @@ function Shortcut({ icon, label, onPress, badge }: { icon: IconName; label: stri
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={badge ? `${label}, ${badge} waiting` : label}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, flexShrink: 1, opacity: pressed ? 0.6 : 1 })}
     >
       <Icon name={icon} size={21} color={t.primary} />
-      <T color={t.primary} style={{ fontWeight: '600' }}>
+      {/* Shrinks a little on a narrow phone, where a waiting count would push the last one off the screen. */}
+      <T fit color={t.primary} style={{ fontWeight: '600', flexShrink: 1 }}>
         {label}
       </T>
       {badge ? (

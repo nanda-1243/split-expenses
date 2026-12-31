@@ -41,7 +41,7 @@ M1–M9 are done. Every push to `main` is tested, built and launched on an emula
 
 **M5 / M6:** Google Play build with bank-SMS and payment-notification capture, Share to Hisaab · group chat and comments on expenses (with sync), with report and block.
 
-**M7:** cost per member (what the trip cost each person, whoever paid), shareable as a picture or as text · deposits: money handed to another member moves balances but isn't spending · discounts and refunds as separate entries, off one or several bills and shared the way those bills were.
+**M7:** cost per member (what the trip cost each person, whoever paid), shareable as a picture (on a drawn background or your own photo) or as text · deposits: money handed to another member moves balances but isn't spending · discounts and refunds as separate entries, off one or several bills and shared the way those bills were.
 
 **M1.5 (Splitkaro parity, everything free):** incomes and money flow · Bills tab (paste bank SMS → drafts, recurring bills/income, auto-categorize rules) · group tabs with Remind, day-wise and A/B/C/D summaries, trip checklist, member management and CSV export · global Balances · Insights with donut, daily bars, 6-month trend, comparisons and forecast · natural-language search · custom categories.
 

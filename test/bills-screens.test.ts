@@ -56,7 +56,7 @@ vi.mock('../src/lib/nav', () => ({ goBack: () => at.left++ }));
 vi.mock('../src/lib/haptics', () => ({ hapticSuccess: () => {} }));
 vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui/peopleColors', () => ({ usePeopleColors: () => () => '#000000' }));
-vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1 }) }));
+vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1, form: {} }) }));
 vi.mock('../src/ui/confirm', () => ({
   confirmAction: (title: string, _m: string, _l: string, yes: () => void) => {
     at.asked.push(title);
