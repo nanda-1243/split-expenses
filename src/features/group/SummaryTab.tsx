@@ -12,7 +12,7 @@ import { Card, Chip, Field, Labelled, Money, SectionHeader, T } from '../../ui/c
 import { Segmented } from '../../ui/Segmented';
 import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
-import { DayRow } from './DayRow';
+import { dayMoney, DayRow } from './DayRow';
 import { MonthSpending, type SpendingView } from './MonthSpending';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
 import { depositNote, spendingRows } from './spendingShare';
@@ -110,7 +110,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
         ) : (
           <>
             <T variant="small" muted style={{ marginBottom: space.sm }}>
-              {formatMoney(rangeTotal, cur)} over {days.length} {days.length === 1 ? 'day' : 'days'}
+              {dayMoney(rangeTotal, cur)} over {days.length} {days.length === 1 ? 'day' : 'days'}
             </T>
             {visibleDays.map((d, i) => (
               <DayRow

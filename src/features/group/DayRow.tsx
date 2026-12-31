@@ -18,13 +18,13 @@ import { Bar, type GroupCtx } from './shared';
 /** Room for ▸ at the right, kept on days without one too, so the amounts stay in one column. */
 const ARROW_W = 16;
 /** With a minus as wide as a digit: a refund has to stand out in a column of amounts. */
-const money = (minor: number, currency: string) => formatMoney(minor, currency).replace(/^-/, '−');
+export const dayMoney = (minor: number, currency: string) => formatMoney(minor, currency).replace(/^-/, '−');
 
 export function DayRow({ ctx, day, label, currency, ratio, hasExpenses }: { ctx: GroupCtx; day: DayTotal; label: string; currency: string; ratio: number; hasExpenses: boolean }) {
   const [opened, setOpened] = useState(false);
   // The last expense of an open day can go (deleted, moved to another day, another currency picked).
   const open = opened && hasExpenses;
-  const amount = money(day.amountMinor, currency);
+  const amount = dayMoney(day.amountMinor, currency);
   const content = (
     <>
       <View style={{ flexDirection: 'row' }}>
@@ -84,7 +84,7 @@ function DayExpenses({ ctx, date, currency }: { ctx: GroupCtx; date: string; cur
             </T>
           </View>
           {/* In line with the day's own amount above. */}
-          <T style={{ marginRight: ARROW_W, ...font.money }}>{money(e.amountMinor, currency)}</T>
+          <T style={{ marginRight: ARROW_W, ...font.money }}>{dayMoney(e.amountMinor, currency)}</T>
         </Pressable>
       ))}
     </View>
