@@ -69,9 +69,26 @@ The font files in `assets/fonts` are under the [SIL Open Font License 1.1](https
 | Font | Copyright | Licence file |
 |---|---|---|
 | Anek Latin, Anek Latin Condensed | 2021 The Anek Project Authors | [OFL-aneklatin.txt](assets/fonts/OFL-aneklatin.txt) |
+| EB Garamond | 2017 The EB Garamond Project Authors | [OFL-ebgaramond.txt](assets/fonts/OFL-ebgaramond.txt) |
 | Familjen Grotesk | 2021 The Familjen Grotesk Project Authors | [OFL-familjengrotesk.txt](assets/fonts/OFL-familjengrotesk.txt) |
+| IBM Plex Sans | 2019 IBM Corp. | [OFL-ibmplexsans.txt](assets/fonts/OFL-ibmplexsans.txt) |
 | Mukta | 2014 Girish Dalvi, Ek Type | [OFL-mukta.txt](assets/fonts/OFL-mukta.txt) |
+| Nunito | 2014 The Nunito Project Authors | [OFL-nunito.txt](assets/fonts/OFL-nunito.txt) |
 | Rozha One | 2014 Indian Type Foundry | [OFL-rozhaone.txt](assets/fonts/OFL-rozhaone.txt) |
+| Work Sans | 2019 The Work Sans Project Authors | [OFL-worksans.txt](assets/fonts/OFL-worksans.txt) |
+
+The app carries them cut down to Latin letters, punctuation and currency signs.
+
+## Photos
+
+The photos in `assets/photos` are backgrounds for the shared cost picture. They were enlarged and compressed for the app, and the picture cuts and darkens them. [docs/13-looks.md](docs/13-looks.md#assets) says how they are used.
+
+| File | Photo by | Licence | Source |
+|---|---|---|---|
+| `tower.jpg` | Daniel Büchele | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Flickr, IMG_2143](https://www.flickr.com/photos/danielbuechele/6061409035/) |
+| `coffee.jpg` | Rachel Michetti, courtesy of Pikolo Espresso Bar | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [scikit-image, `data.coffee`](https://scikit-image.org/docs/stable/api/skimage.data.html) |
+| `stones.jpg` | CC0Textures, now ambientCG ("Gravel04") | [CC0](https://docs.ambientcg.com/license/) | [ambientCG](https://ambientcg.com/) |
+| `galaxies.jpg` | NASA, ESA, G. Illingworth, D. Magee and P. Oesch (University of California, Santa Cruz), R. Bouwens (Leiden University) and the HUDF09 Team | [NASA image guidelines](https://www.nasa.gov/nasa-brand-center/) | [Hubble eXtreme Deep Field](https://science.nasa.gov/asset/hubble/hubble-extreme-deep-field-xdf/) |
 
 ## Packages
 

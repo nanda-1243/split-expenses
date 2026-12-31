@@ -129,4 +129,4 @@ Copyright © 2026 nanda-1243. All rights reserved.
 - **The code:** no part of this repository may be used, copied, changed, built, published or distributed without written permission. The full terms are in [LICENSE](LICENSE).
 - **To ask:** write to **nandagopal1000gb@gmail.com** with who you are, which part you want and what for. Only a written yes gives permission.
 - **The app:** anyone may install Hisaab from Google Play or from this repository's releases, and use it for their own expenses.
-- **Made by others:** the starter code, icons, fonts and packages keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Made by others:** the starter code, icons, fonts, photos and packages keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
