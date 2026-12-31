@@ -173,13 +173,14 @@ describe('a day under Day-wise spending', () => {
     expect(bills()).toEqual([]);
   });
 
-  it('has the same minus on a day that got more back than it cost as on its refund', () => {
-    add('Cab refund', 30000, { discount: true });
+  it('has the same minus on a refund, on a day that got more back than it cost, and on all days together', () => {
+    add('Homestay refund', 900000, { discount: true });
     show();
-    const refunded = 'Day 2 · Mon, 21 Dec, −₹300.00';
+    const refunded = 'Day 2 · Mon, 21 Dec, −₹9,000.00';
     expect(days()).toEqual([`▸ ${SUN}`, `▸ ${refunded}`]);
     tap(refunded);
-    expect([...at.said].filter((s) => s.text === '−₹300.00')).toHaveLength(2);
+    expect([...at.said].filter((s) => s.text === '−₹9,000.00')).toHaveLength(2);
+    expect([...at.said].map((s) => s.text)).toContain('−₹1,000.00 over 3 days');
   });
 
   it('opens under All time too, also a day that comes to zero', () => {
