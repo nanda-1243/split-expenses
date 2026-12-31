@@ -52,6 +52,10 @@ describe('dayWiseTotals', () => {
       { date: '2026-12-23', amountMinor: 1000 },
     ]);
   });
+
+  it('keeps a day whose bills and refunds come to zero', () => {
+    expect(dayWiseTotals([...rows, { spentOn: '2026-12-22', amountMinor: 0 }], { kind: 'all' }).map((d) => d.date)).toEqual(['2026-11-02', '2026-12-21', '2026-12-22', '2026-12-23']);
+  });
 });
 
 describe('checklist storage format', () => {

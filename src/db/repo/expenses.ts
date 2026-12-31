@@ -237,15 +237,17 @@ export interface ExpenseListItem {
  */
 const NEWEST_FIRST = [desc(expenses.spentOn), desc(sql`COALESCE(${expenses.spentTime}, '')`), desc(expenses.createdAt)];
 
-/** Expense list for a group (or personal = null, or all = undefined), newest first. */
+/** Expense list for a group (or personal = null, or all = undefined), newest first; of one currency or day if asked. */
 export function listExpenses(
   db: AppDB,
   me: string,
-  opts: { groupId?: string | null; limit?: number } = {},
+  opts: { groupId?: string | null; currency?: string; spentOn?: string; limit?: number } = {},
 ): ExpenseListItem[] {
   const conds = [isNull(expenses.deletedAt)];
   if (opts.groupId === null) conds.push(isNull(expenses.groupId));
   else if (opts.groupId !== undefined) conds.push(eq(expenses.groupId, opts.groupId));
+  if (opts.currency !== undefined) conds.push(eq(expenses.currency, opts.currency));
+  if (opts.spentOn !== undefined) conds.push(eq(expenses.spentOn, opts.spentOn));
 
   const rows = db
     .select({
