@@ -82,11 +82,16 @@ One UPI payment usually announces itself several times: the bank's SMS, the paym
    - for notifications without a reference, `n:<app>:<time>:<hash>`;
    - for shared orders, `share:<merchant>:<order id>`.
 
-   Re-reading the same message (live and then backfill, a second backfill, a second paste) adds nothing.
+   Re-reading the same message (live and then backfill, a second backfill, a second paste) adds nothing. That includes a message that was paired with another one (below): its key is kept in `payload_json.pairedWith`.
+
+   Two SMS with exactly the same words and no reference can still be two payments (₹40 twice at one shop). When older messages are read, Hisaab counts them: one more in the phone's inbox than it knows adds one more draft (`…@2`). Within 10 minutes they count as one text that was delivered twice.
 2. **Cross-source twins:** a payment can arrive without a shared reference, e.g. the PhonePe notification and the bank SMS. A draft from a *different* channel counts as the same payment when:
    - it has the same direction and amount;
    - it arrived within **15 minutes**, or on the same day when there's no receive time (pasted text);
-   - it hasn't already been paired.
+   - it hasn't already been paired;
+   - the two don't have different UPI references. Two 12-digit numbers are two payments.
+
+   For SMS a channel is the bank, not the route: `AX-HDFCBK` and `VM-HDFCBK-S` are the same one, and a bank says each payment once.
 
    The newer item then **enriches** the existing draft (payee name, reference, account) instead of adding a second one. Each draft pairs at most once, so two real ₹480 payments two hours apart stay two drafts.
 3. **Inbox → ledger:** once a draft is added, linked or dismissed, its key stays, so the same message can't bring it back. The text of the message is deleted at that moment.
@@ -97,12 +102,19 @@ People type expenses in before (or without) the bank's message, so every waiting
 
 - **Compared with:** bills I paid (the amount I handed over, not my share), money back on a bill, incomes, and settle-ups and deposits to or from me. Never a bill someone else paid. A foreign-currency entry counts with the rupees it came to.
 - **Score:** amount, day and payee's name together. The same amount can be up to 6 days off (11 when the name fits; 3 for small round amounts such as ₹20, which repeat all week). A similar amount, up to 5% off, has to be nearer. A round number or a bank's fee is a better reason to differ than none.
-- **One to one:** an entry is suggested for one draft only, the best fit first. Two ₹480 payments and one ₹480 bill give one suggestion and one new draft. An entry that was added from a message, or is linked to one, is not suggested again.
-- **The person decides:** *Yes, link it* closes the draft (`status = added`, `result_id` = the entry) and changes nothing in the entry. *Pick another* lists everything around that day, with a search over all of it (`src/app/match.tsx`). *It's new* is remembered in the draft's `payload_json.notSame`. *Link all* covers only the same amount within a day with no second candidate, and asks first. Everything has *Undo*.
+- **One to one:** an entry is suggested for one payment (or one set, below) only, the best fit first. Two ₹480 payments and one ₹480 bill give one suggestion and one new draft. An entry whose messages cover it is not suggested again.
+- **One bill, paid in parts:** ₹850 for lunch and ₹40 for a soda six minutes later are one bill of ₹890. Payments to the same payee within 3 hours (on the same day when the time isn't known) are also tried as a sum, and shown on one card: *Yes, link both*. A payment without a payee's name joins only within 30 minutes and for the exact sum. *They're separate* is remembered in `payload_json.apart`.
+- **What is still open:** `result_id` can point several drafts at one entry. When they add up to less than the entry, the rest is open: later payments that fit it are offered for it, and it's said after linking and on the entry's own page (*Bank payments*, `src/app/bill-payments.tsx`). There a payment can be taken off again, another one of that day added (dismissed ones too), or the rest closed with *That's all of it* (`payload_json.whole`). Less than ₹10 or 1% isn't mentioned; that's rounding.
+- **Not in Hisaab yet:** payments to one payee within the hour that nothing explains share a card too, with *Add as one expense*. Never by itself, and not for a friend with an open balance.
+- **The person decides:** *Yes, link it* closes the draft (`status = added`, `result_id` = the entry) and changes nothing in the entry. *Pick another* lists everything around that day, with a search over all of it, and other payments of that day to take along (`src/app/match.tsx`). *It's new* is remembered in the draft's `payload_json.notSame`. *Link all* covers only the same amount within a day with no second candidate, and asks first. Everything has *Undo*.
 - **Settling up:** when a balance is open in that direction and the message has the friend's UPI ID, their name, or exactly the open amount, the card offers *Settle up with …*. The payment is recorded on the day and time of the message. With two friends to choose from it doesn't guess; the list under *Already added? Find it* has everyone.
 - **Long inboxes:** more than 12 drafts are folded into months, 20 cards at a time, each month with *Dismiss all*. Chips show only the matched ones or only the new ones.
 
 Code for the twin rules: `src/features/smscapture/ingest.ts`, `src/features/autocapture/ingest.ts`, `src/db/repo/drafts.ts`, `src/features/share/ingest.ts`.
+
+## Payments that no message comes for
+
+Some banks send no SMS for small UPI payments, and from January 2027 the RBI lets banks leave it out for electronic payments of ₹500 or less. Such a payment can't be in the phone's inbox, so *Older bank messages* won't find it either. The payment app's own notification still comes, so *Auto-capture payments* picks it up. When it's a part of a bill, the bill shows that part as open.
 
 ## Privacy summary
 

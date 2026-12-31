@@ -8,9 +8,11 @@
  *     payment-app notification or a bank statement (same direction, amount and day). Then the
  *     shared text only enriches that draft (brand name, category, order id) instead of adding a
  *     second one. An already-added twin means the purchase is recorded: reported as duplicate.
+ *     Two UPI numbers that differ are two payments, never twins (an order has its own number, so it can be).
  */
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { parseSharedText, type SharedTxn } from '../../domain/orderText';
+import { otherPayment } from '../../domain/sms';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
 import { listRules } from '../../db/repo/rules';
@@ -68,20 +70,19 @@ export function ingestShared(db: AppDB, payload: SharedPayload, today: string): 
       return;
     }
 
-    const twin = tx
+    const alike = tx
       .select()
       .from(drafts)
-      .where(
-        and(
-          eq(drafts.direction, txn.direction),
-          eq(drafts.amountMinor, txn.amountMinor),
-          eq(drafts.occurredOn, txn.occurredOn),
-          ne(drafts.source, 'share'),
-          ne(drafts.status, 'dismissed'),
-        ),
-      )
-      .all()
-      .find((d) => !parsePayload(d.payloadJson).pairedWith?.length);
+      .where(and(eq(drafts.direction, txn.direction), eq(drafts.amountMinor, txn.amountMinor), eq(drafts.occurredOn, txn.occurredOn)))
+      .all();
+    const told = alike.find((d) => parsePayload(d.payloadJson).pairedWith?.includes(txn.dedupeKey));
+    if (told) {
+      result = { status: 'duplicate', draftId: told.id, txn };
+      return;
+    }
+    const twin = alike.find(
+      (d) => d.source !== 'share' && d.status !== 'dismissed' && !parsePayload(d.payloadJson).pairedWith?.length && !(txn.kind !== 'order' && otherPayment(d.reference, txn.reference)),
+    );
     if (twin) {
       if (twin.status === 'added') {
         result = { status: 'duplicate', draftId: twin.id, txn };

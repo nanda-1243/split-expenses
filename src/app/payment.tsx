@@ -13,6 +13,7 @@ import { deleteSettlement, getSettlement, updateSettlement } from '../db/repo/se
 import type { Settlement } from '../db/schema';
 import { currencyPrefix } from '../domain/currencies';
 import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../domain/money';
+import { LinkedPayments } from '../features/bills/LinkedPayments';
 import { WhenPicker } from '../features/expense/WhenPicker';
 import { useDbQuery } from '../hooks/useDbQuery';
 import { hapticSuccess } from '../lib/haptics';
@@ -97,6 +98,8 @@ function Editor({ s }: { s: Settlement }) {
           {facts}
         </T>
       </Card>
+
+      <LinkedPayments entryId={s.id} />
 
       <SectionHeader title="Date and time" />
       <WhenPicker date={settledOn} time={settledTime} onDate={setSettledOn} onTime={setSettledTime} />

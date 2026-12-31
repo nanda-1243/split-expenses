@@ -3,7 +3,9 @@
  * goes through. [sender, body, direction, rupees, day, payee it should find (null: none)]
  */
 import { describe, expect, it } from 'vitest';
+import { linkDrafts, matchDrafts } from '../src/db/repo/draftMatch';
 import { listDrafts } from '../src/db/repo/drafts';
+import { saveExpense } from '../src/db/repo/expenses';
 import { keepSms } from '../src/features/smscapture/filter';
 import { ingestSmsItems } from '../src/features/smscapture/ingest';
 import { makeDb } from './helpers';
@@ -62,5 +64,26 @@ describe('bank messages', () => {
     const { db } = makeDb();
     ingestSmsItems(db, [{ sender, body, receivedAt: at }]);
     expect(listDrafts(db)).toEqual([]);
+  });
+});
+
+/** Their lunch, as each bank would have put it: ₹850 at 1:45 pm, ₹40 six minutes later, one bill of ₹890 in Hisaab. */
+describe('a bill paid in two goes', () => {
+  const at = new Date(2026, 11, 12, 13, 45).getTime();
+  const paid = Object.entries(PAYMENTS).filter(([name, c]) => c[2] === 'debit' && name !== 'atm');
+  it.each(paid)('%s: both wait, and are offered together for the bill', (_name, [sender, body]) => {
+    const { db, me } = makeDb();
+    const say = (rupees: string, ref: string) => body.replace(/((?:Rs|INR)[.:]? ?|by )[\d,]+\.\d+/, `$1${rupees}`).replace('6346000000', ref);
+    ingestSmsItems(db, [{ sender, body: say('850.00', '6346000000'), receivedAt: at }, { sender, body: say('40.00', '6346000001'), receivedAt: at + 6 * 60_000 }]);
+    const list = listDrafts(db);
+    expect(list.map((d) => d.amountMinor)).toEqual([4000, 85000]);
+    const lunch = saveExpense(db, { groupId: null, description: 'Lunch', categoryId: 'cat_food', currency: 'INR', amountMinor: 89000, spentOn: '2026-12-12', payers: [{ personId: me, amountMinor: 89000 }], splitType: 'equal', splitInputs: [{ personId: me }] });
+    if (!lunch.ok) throw new Error('not saved');
+    const m = matchDrafts(db, me, list);
+    expect(list.map((d) => m.get(d.id)?.entry.id)).toEqual([lunch.value.id, lunch.value.id]);
+    expect(m.get(list[0].id)?.payments).toEqual([list[1].id, list[0].id]);
+    // Only the ₹850 linked, as before: the ₹40 stays, and is offered for the rest.
+    linkDrafts(db, [{ draftId: list[1].id, entryId: lunch.value.id }]);
+    expect(matchDrafts(db, me, listDrafts(db)).get(list[0].id)).toMatchObject({ rest: true, entry: { id: lunch.value.id } });
   });
 });
