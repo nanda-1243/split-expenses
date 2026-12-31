@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { groupCsv, groupSummary } from '../src/db/queries/groupReports';
-import { deleteExpense, saveExpense } from '../src/db/repo/expenses';
+import { dayExpenses, groupCsv, groupSummary } from '../src/db/queries/groupReports';
+import { deleteExpense, getExpense, saveExpense } from '../src/db/repo/expenses';
 import { addMembers, createGroup, listGroupMembers, removeMember } from '../src/db/repo/groups';
 import { loadLedger } from '../src/db/repo/ledger';
 import { deleteSettlement, recordSettlement } from '../src/db/repo/settlements';
@@ -133,6 +133,70 @@ describe('groupSummary', () => {
     const { db } = makeDbWithUsdRate();
     expect(groupSummary(db, 'nope')).toBeNull();
   });
+});
+
+describe('dayExpenses', () => {
+  it('has what a day’s total adds up: that day, one currency, discounts off, nothing deleted, no payments', () => {
+    const { db, me, groupId, asha, ravi } = setup();
+    const flat = createGroup(db, { name: 'Flat', type: 'home', newMembers: [], existingMemberIds: [asha] });
+    const add = (description: string, amountMinor: number, more: Partial<Parameters<typeof saveExpense>[1]> = {}) => {
+      const r = saveExpense(db, {
+        groupId, description, categoryId: 'cat_food', currency: 'INR', amountMinor, spentOn: '2026-12-21',
+        payers: [{ personId: asha, amountMinor }], splitType: 'equal', splitInputs: [{ personId: me }, { personId: asha }], ...more,
+      });
+      if (!r.ok) throw new Error(JSON.stringify(r.error));
+      return r.value.id;
+    };
+    add('Breakfast', 60000);
+    add('Dinner', 150000);
+    add('Dinner coupon', 20000, { discount: true });
+    add('Boat ride', 4000, { currency: 'USD' });
+    add('Villa', 900000, { spentOn: '2026-12-20' });
+    add('Groceries', 70000, { groupId: flat });
+    deleteExpense(db, add('Deleted cab', 99900));
+    recordSettlement(db, { groupId, fromPersonId: ravi, toPersonId: asha, amountMinor: 50000, currency: 'INR', method: 'cash', settledOn: '2026-12-21' });
+    recordSettlement(db, { groupId, fromPersonId: ravi, toPersonId: asha, amountMinor: 80000, currency: 'INR', method: 'cash', settledOn: '2026-12-21', kind: 'deposit' });
+
+    const day = (currency: string, date: string) => Object.fromEntries(dayExpenses(db, me, groupId, currency, date).map((e) => [e.description, e.amountMinor]));
+    expect(day('INR', '2026-12-21')).toEqual({ Breakfast: 60000, Dinner: 150000, 'Dinner coupon': -20000 });
+    expect(groupSummary(db, groupId, 'INR')!.dayRows).toEqual([{ spentOn: '2026-12-20', amountMinor: 900000 }, { spentOn: '2026-12-21', amountMinor: 190000 }]);
+    expect(day('USD', '2026-12-21')).toEqual({ 'Boat ride': 4000 });
+    expect(day('USD', '2026-12-20')).toEqual({});
+    expect(day('INR', '2026-12-22')).toEqual({});
+  });
+
+  it('property: adds up to every day’s total in every currency, on 60 random groups', () => {
+    const rnd = mulberry32(20261231);
+    for (let iter = 0; iter < 60; iter++) {
+      const { db, me, groupId, asha, ravi } = setup();
+      const other = createGroup(db, { name: 'Other', type: 'other', newMembers: [], existingMemberIds: [asha, ravi] });
+      const kept: string[] = [];
+      for (let k = 0; k < 25; k++) {
+        const amountMinor = 1 + Math.floor(rnd() * 500000);
+        const r = saveExpense(db, {
+          groupId: rnd() < 0.85 ? groupId : other, description: `e${k}`, categoryId: 'cat_food', currency: rnd() < 0.7 ? 'INR' : 'USD', amountMinor,
+          discount: rnd() < 0.2, spentOn: `2026-12-0${1 + Math.floor(rnd() * 5)}`, spentTime: rnd() < 0.5 ? '09:30' : null,
+          payers: [{ personId: rnd() < 0.5 ? me : asha, amountMinor }], splitType: 'equal', splitInputs: [{ personId: asha }, { personId: ravi }],
+        });
+        if (!r.ok) throw new Error(JSON.stringify(r.error));
+        if (rnd() < 0.2) deleteExpense(db, r.value.id);
+        else kept.push(r.value.id);
+      }
+      const seen: string[] = [];
+      for (const currency of ['INR', 'USD']) {
+        const s = groupSummary(db, groupId, currency)!;
+        for (const d of s.dayRows) {
+          const list = dayExpenses(db, me, groupId, currency, d.spentOn);
+          expect(list.length).toBeGreaterThan(0);
+          expect(list.reduce((a, e) => a + e.amountMinor, 0)).toBe(d.amountMinor);
+          seen.push(...list.map((e) => e.id));
+        }
+      }
+      // Each expense of the group is under exactly one day.
+      const mine = kept.filter((id) => getExpense(db, id)!.groupId === groupId);
+      expect(seen.sort()).toEqual(mine.sort());
+    }
+  }, 30_000);
 });
 
 describe('groupCsv', () => {
