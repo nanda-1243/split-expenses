@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { getDb } from '../db/client';
@@ -46,6 +47,8 @@ export default function Onboarding() {
 
   return (
     <Screen edges={['top', 'bottom']}>
+      {/* No coloured band here: the clock sits on the page itself. */}
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xl }}>
         <Progress step={step} />
         <Pressable
@@ -188,7 +191,7 @@ function Choice({ emoji, title, body, onPress }: { emoji: string; title: string;
         borderRadius: t.radius.lg,
         borderWidth: 1,
         borderColor: t.inputBorder,
-        backgroundColor: t.look === 'faces' ? t.panel : 'transparent',
+        backgroundColor: t.form.groups === 'block' ? t.panel : 'transparent',
         opacity: pressed ? 0.7 : 1,
       })}
     >

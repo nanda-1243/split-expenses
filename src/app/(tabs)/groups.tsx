@@ -78,13 +78,10 @@ export default function Groups() {
         accessibilityRole="button"
         onPress={() => router.push(data.unread.get(g.id) ? `/group/${g.id}?tab=chat` : `/group/${g.id}`)}
         style={({ pressed }) => ({
-          backgroundColor: t.look === 'faces' ? t.panel : 'transparent',
-          borderRadius: t.look === 'faces' ? t.radius.lg : 0,
-          borderBottomWidth: t.rule,
-          borderColor: t.border,
+          ...(t.form.groups === 'block'
+            ? { backgroundColor: t.panel, borderRadius: t.radius.lg, borderWidth: t.form.block.line, borderColor: t.panelBorder, paddingHorizontal: space.lg, marginTop: space.sm }
+            : { borderBottomWidth: t.rule, borderColor: t.border }),
           paddingVertical: space.lg,
-          paddingHorizontal: t.look === 'faces' ? space.lg : 0,
-          marginTop: t.look === 'faces' ? space.sm : 0,
           opacity: pressed ? 0.7 : 1,
         })}
       >

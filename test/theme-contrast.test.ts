@@ -23,6 +23,9 @@ const PAIRS: [Key, Key, number][] = [
   ['textMuted', 'chip', 4.5],
   ['primary', 'chip', 4.5],
   ['text', 'chipActive', 4.5],
+  ['textMuted', 'chipActive', 4.5],
+  ['owed', 'chipActive', 3], // large: the picked tile in Balances
+  ['owe', 'chipActive', 3],
   ['selText', 'selBg', 4.5], // selected chips, badges, index tabs
   ['primaryText', 'primary', 4.5],
   ['dangerText', 'danger', 4.5],
@@ -30,6 +33,7 @@ const PAIRS: [Key, Key, number][] = [
   ['headerMuted', 'header', 4.5],
   ['tabText', 'tabBar', 4.5],
   ['inputBorder', 'bg', 3], // form-field outlines (WCAG 1.4.11)
+  ['inputBorder', 'panel', 3],
 ];
 
 describe.each(LOOKS.flatMap((look) => (['light', 'dark'] as const).map((scheme) => [look, scheme] as const)))('%s, %s: colours meet WCAG AA', (look, scheme) => {

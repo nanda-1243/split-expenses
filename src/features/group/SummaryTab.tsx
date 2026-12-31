@@ -138,9 +138,9 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
       {s.members.length > 0 && (
         <>
           <SectionHeader title="Cost per member" right={allTime} />
-          {t.look === 'faces' ? <CostBars rows={spendingRows(s.members, me)} currency={cur} /> : null}
+          {t.form.people ? <CostBars rows={spendingRows(s.members, me)} currency={cur} /> : null}
           <Card style={{ paddingVertical: 0 }}>
-            <View style={{ flexDirection: 'row', paddingBottom: space.xs, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={{ flexDirection: 'row', paddingTop: t.form.list === 'sheet' ? space.md : 0, paddingBottom: space.xs, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <T variant="caption" muted style={{ flex: 1 }}>
                 Member
               </T>
@@ -160,10 +160,10 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <T style={{ flex: 1 }}>{r.isMe ? 'You' : r.name}</T>
-                  <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+                  <T variant="h3" fit style={{ width: 104, textAlign: 'right' }}>
                     {formatMoney(r.shareMinor, cur)}
                   </T>
-                  <T muted style={{ width: 104, textAlign: 'right' }}>
+                  <T muted fit style={{ width: 104, paddingLeft: 6, textAlign: 'right' }}>
                     {formatMoney(r.paidMinor, cur)}
                   </T>
                 </View>
@@ -178,10 +178,10 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               <T variant="h3" style={{ flex: 1 }}>
                 Total
               </T>
-              <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+              <T variant="h3" fit style={{ width: 104, textAlign: 'right' }}>
                 {formatMoney(s.totalSpendMinor, cur)}
               </T>
-              <T muted style={{ width: 104, textAlign: 'right' }}>
+              <T muted fit style={{ width: 104, paddingLeft: 6, textAlign: 'right' }}>
                 {formatMoney(s.members.reduce((a, m) => a + m.paidMinor, 0), cur)}
               </T>
             </View>

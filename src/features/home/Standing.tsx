@@ -1,77 +1,33 @@
 /**
- * The top of Home: where you stand and with whom. Same facts in the three looks, each in its own form:
- * a labelled account book with "to get / to give" columns, a station board, or a row of faces.
+ * The top of Home: where you stand and with whom. Same facts in every look, each in its own form:
+ * a labelled account book with "to get / to give" columns, a station board, a row of faces, and the
+ * quieter ones in StandingCalm.tsx.
  */
-import { router } from 'expo-router';
+import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
-import { balancePhrase, Avatar, IconButton, T } from '../../ui/components';
+import { balancePhrase, Avatar, T } from '../../ui/components';
 import { Stitches } from '../../ui/Cloth';
+import type { Look } from '../../ui/look';
 import { usePeopleColors } from '../../ui/peopleColors';
 import { font, space, useTheme } from '../../ui/theme';
-import { formatMoney } from '../../domain/money';
+import { ClassicStanding, MinimalStanding, OfficeStanding, SilentStanding } from './StandingCalm';
+import { headline, MAX_LINES, open, round, SeeAll, short, Tools, type FriendLine, type StandingData } from './standingKit';
 
-export interface FriendLine {
-  personId: string;
-  name: string;
-  /** + they owe me, - I owe them, in `currency`. */
-  minor: number;
-  currency: string;
-  /** Balances in other currencies, not shown on this line. */
-  more: number;
-  /** Where most of it comes from. */
-  groupId: string | null;
-  groupName: string | null;
-}
+export type { FriendLine, StandingData } from './standingKit';
 
-export interface StandingData {
-  totals: { currency: string; owedToMe: number; iOwe: number }[];
-  friends: FriendLine[];
-}
-
-const MAX_LINES = 5;
-/** Whole rupees where there's no room for paise ("₹2,590"). */
-const short = (minor: number, currency: string) => formatMoney(Math.abs(minor), currency, minor % 100 === 0 ? { compact: true } : undefined);
-
-/** For the narrow rows of people: whole rupees only. The exact amount is one tap away. */
-const round = (minor: number, currency: string) => formatMoney(Math.abs(minor), currency, { compact: true });
-
-function headline(d: StandingData) {
-  const main = d.totals[0];
-  const net = main ? main.owedToMe - main.iOwe : 0;
-  return {
-    main,
-    net,
-    title: !main ? 'With everyone' : net >= 0 ? 'You will get back' : 'You have to give',
-    amount: main ? short(net, main.currency) : 'All settled',
-    others: d.totals.slice(1).map((c) => `${c.owedToMe - c.iOwe >= 0 ? 'and get' : 'and give'} ${short(c.owedToMe - c.iOwe, c.currency)}`),
-  };
-}
-
-const open = (f: FriendLine) => () => (f.groupId ? router.push(`/group/${f.groupId}`) : router.push('/balances'));
+const FORMS: Record<Look, (p: { data: StandingData }) => ReactElement> = {
+  bahi: Bahi,
+  station: Station,
+  faces: Faces,
+  silent: SilentStanding,
+  minimal: MinimalStanding,
+  office: OfficeStanding,
+  classic: ClassicStanding,
+};
 
 export function Standing({ data }: { data: StandingData }) {
-  const t = useTheme();
-  return t.look === 'bahi' ? <Bahi data={data} /> : t.look === 'station' ? <Station data={data} /> : <Faces data={data} />;
-}
-
-function Tools() {
-  const t = useTheme();
-  return (
-    <>
-      <IconButton icon="magnifying-glass" label="Search" color={t.headerText} onPress={() => router.push('/search')} />
-      <IconButton icon="gear" label="Settings" color={t.headerText} onPress={() => router.push('/settings')} />
-    </>
-  );
-}
-
-function SeeAll({ count, color }: { count: number; color?: string }) {
-  const t = useTheme();
-  if (count <= MAX_LINES) return null;
-  return (
-    <Pressable accessibilityRole="button" onPress={() => router.push('/balances')} style={{ minHeight: 44, justifyContent: 'center' }}>
-      <T color={color ?? t.primary}>See all {count} balances</T>
-    </Pressable>
-  );
+  const Form = FORMS[useTheme().look];
+  return <Form data={data} />;
 }
 
 // ------------------------------------------------------------------ Bahi khata

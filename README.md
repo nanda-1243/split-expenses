@@ -37,7 +37,7 @@ M1–M9 are done. Every push to `main` is tested, built and launched on an emula
 
 **M2 / M3:** optional sync and shared groups (Supabase), invites, receipts · 30+ currencies with ECB rates · budgets · custom-range insights, category-by-month bars, PDF statements · categories learned from your history · local notifications (bills, budgets, nudges) · fast at 50k expenses.
 
-**M9:** three looks to choose from (Bahi khata, Station board, Faces) in light and dark · notifications when friends add or change something.
+**M9:** seven looks to choose from (Bahi khata, Station board, Faces, Silent, Minimal, Professional, Classic) in light and dark · notifications when friends add or change something.
 
 **M5 / M6:** Google Play build with bank-SMS and payment-notification capture, Share to Hisaab · group chat and comments on expenses (with sync), with report and block.
 

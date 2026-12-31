@@ -126,7 +126,7 @@ export default function Balances() {
               <T variant="small" muted>
                 {tile.label} · {count(tile.key)}
               </T>
-              <T variant="h2" color={tile.color} style={{ marginTop: 2 }}>
+              <T variant="h2" fit color={tile.color} style={{ marginTop: 2 }}>
                 {tile.value}
               </T>
             </Pressable>

@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { Button, T } from '../../ui/components';
 import { Icon } from '../../ui/Icon';
@@ -8,6 +9,7 @@ export function LockScreen({ busy, message, onUnlock }: { busy: boolean; message
   const t = useTheme();
   return (
     <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: t.bg, zIndex: 1000, elevation: 1000 }]} accessibilityViewIsModal>
+      <StatusBar style={t.dark ? 'light' : 'dark'} />
       <View style={[styles.badge, { backgroundColor: t.chipActive }]}>
         <Icon name="lock" size={40} color={t.text} />
       </View>

@@ -89,7 +89,7 @@ export function SmallButton({
         paddingVertical: 8,
         paddingHorizontal: space.md,
         opacity: pressed ? 0.75 : 1,
-        borderWidth: tone === 'primary' ? 0 : t.look === 'station' ? 2 : 1,
+        borderWidth: tone === 'primary' ? 0 : t.form.chip.line || 1,
         borderColor: tone === 'danger' ? t.danger : t.inputBorder,
       })}
     >

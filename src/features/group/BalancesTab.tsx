@@ -58,7 +58,10 @@ export function BalancesTab({ ctx }: { ctx: GroupCtx }) {
           myNet.map(([cur, v]) => (
             <View key={cur} style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginTop: 4 }}>
               <T variant="h3">{v > 0 ? 'You get back' : 'You owe'}</T>
-              <Money minor={v} currency={cur} variant="h1" />
+              {/* Shrinks rather than runs out of the block. */}
+              <View style={{ flexShrink: 1 }}>
+                <Money minor={v} currency={cur} variant="h1" />
+              </View>
             </View>
           ))
         )}

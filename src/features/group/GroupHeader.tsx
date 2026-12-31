@@ -1,4 +1,4 @@
-/** The group page's own header, in the look's form: cloth cover, station sign, or an illustrated cover. */
+/** The group page's own header, in the look's form: cloth cover, station sign, an illustrated cover, or a quiet one. */
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import type { GroupType } from '../../db/schema';
@@ -9,6 +9,9 @@ import { GroupCover } from '../../ui/GroupCover';
 import { Segmented } from '../../ui/Segmented';
 import { space, useTheme } from '../../ui/theme';
 import { Bolts } from '../home/Standing';
+import { ClassicHeader, MinimalHeader, OfficeHeader, SilentHeader } from './GroupHeaderCalm';
+
+const CALM = { silent: SilentHeader, minimal: MinimalHeader, office: OfficeHeader, classic: ClassicHeader };
 
 interface Props<K extends string> {
   name: string;
@@ -75,6 +78,11 @@ export function GroupHeader<K extends string>(p: Props<K>) {
         {tabs}
       </View>
     );
+
+  if (t.look !== 'faces') {
+    const Calm = CALM[t.look];
+    return <Calm name={p.name} facts={facts} spent={p.spent} compact={p.compact} tabs={tabs} />;
+  }
 
   if (p.compact)
     return (

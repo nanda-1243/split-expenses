@@ -41,7 +41,7 @@ vi.mock('../src/db/client', () => ({ getDb: () => ({ db: at.db, me: at.me }) }))
 vi.mock('../src/lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui/peopleColors', () => ({ usePeopleColors: () => () => '#000000' }));
-vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1, face: {} }) }));
+vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1, face: {}, form: {} }) }));
 vi.mock('../src/ui/Segmented', () => ({ Segmented: (p: Props) => ((at.range = p), null) }));
 vi.mock('../src/features/group/MonthSpending', () => ({ MonthSpending: () => null }));
 vi.mock('../src/ui/components', async () => {

@@ -1,20 +1,31 @@
 # Looks
 
-Hisaab has three looks. They change how things are drawn, never what they say or do: every screen has the same facts, controls and accessibility labels in each.
+Hisaab has seven looks. They change how things are drawn, never what they say or do: every screen has the same facts, controls and accessibility labels in each.
 
 | Look | Idea | Display / text face |
 |---|---|---|
 | `bahi` (default) | The red cloth-bound account book: stitching, a pasted label, ruled columns, blue ink | Rozha One / Mukta |
 | `station` | Railway signs and boards: yellow enamel, black condensed letters, a route line for a trip | Anek Latin Condensed / Anek Latin |
 | `faces` | Clean and modern; each person has a colour, groups have an illustrated cover | Familjen Grotesk |
+| `silent` | A foggy morning: soft blocks without lines, thin numbers, a pale moon behind the one amount on Home | Nunito |
+| `minimal` | Black on white, thin type, hairlines. What you owe is the only colour on the screen | Work Sans |
+| `office` ("Professional") | A bank statement: a navy band, white sheets with columns | IBM Plex Sans |
+| `classic` | Fine old stationery: bottle green and gold, a double rule, dots that lead to each amount | EB Garamond |
 
 ## How it works
 - `src/ui/look.ts` keeps the choice (`settings.look`, this phone only) and tells the app when it changes.
-- `src/ui/palette.ts` has six palettes (three looks, light and dark), people colours and chart colours. `src/ui/theme.ts` adds type, corners and rules; screens read everything from `useTheme()`.
-- `src/ui/components.tsx` draws the shared parts (header, card, row, chip, button, field) per look. A few things have a form of their own in each look: `features/home/Standing.tsx`, `features/group/GroupHeader.tsx`, `features/group/Timeline.tsx`, `features/expense/PeoplePickers.tsx`, `ui/Segmented.tsx` and the tab bar.
+- `src/ui/palette.ts` has a light and a dark palette for each look, people colours and chart colours. `src/ui/theme.ts` adds type, corners, rules and the look's `form`; screens read everything from `useTheme()`.
+- `form` (`Form` in `theme.ts`) holds the answers the shared parts need: are rows on the page or on a sheet, is a picked chip filled or underlined, what do tabs, fields and buttons look like. **In a screen, ask `t.form`, not which look it is**, so a new look works there without a change.
+- `src/ui/components.tsx` draws the shared parts (header, card, row, chip, button, field) from it. A few things are drawn separately for each look: `features/home/Standing.tsx`, `features/group/GroupHeader.tsx` and `features/group/Timeline.tsx` (the quiet looks are next to them, in `…Calm.tsx`), the add button in `app/(tabs)/_layout.tsx` and the preview in `ui/LookPicker.tsx`.
+
+### Adding a look
+1. Add its id to `LOOKS` in `look.ts`. TypeScript then lists what is missing: name, palettes, chart colours, type and `form`, and the drawings above.
+2. A new typeface: cut it down to Latin, punctuation and currency signs (check that ₹ is in it), add one file per weight to `assets/fonts` with its licence, and name it in `app.json` and `fonts.web.ts`. `test/looks.test.ts` checks both.
+3. Colours: `test/theme-contrast.test.ts` covers the new palettes by itself.
+4. `e2e/looks.cjs` knows the looks by name: add yours to `NAMES`.
 
 ## Rules
-- **No colour, radius or font size by hand** in a screen: use the theme. A fixed colour inside a design (label paper, station black) goes into the list in `test/theme-contrast.test.ts`, which checks 4.5:1 for all text in all six palettes.
+- **No colour, radius or font size by hand** in a screen: use the theme. A fixed colour inside a design (label paper, station black) goes into the list in `test/theme-contrast.test.ts`, which checks 4.5:1 for all text in all palettes.
 - **Weights are separate font files.** Use `T`, or `fontFamily: t.face.*`; `T` turns an inline `fontWeight` into the right file.
 - **Emoji:** categories and groups are stored as emoji. `Labelled` and `Chip` draw the app's own ones as icons (`src/ui/glyphs.ts`). Text people typed goes through `T`, which never touches their emoji.
 - **Plain cards are for content, lists sit on the page.** `Card` with no vertical padding is a list.

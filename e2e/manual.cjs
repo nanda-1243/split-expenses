@@ -126,7 +126,7 @@ mkdirSync(OUT, { recursive: true });
     await a.see('Practise with a trip');
     await a.tap('Next');
     await shot('30-tutorial');
-    for (const [name, file] of [['Station board', '28-station'], ['Faces', '29-faces']]) {
+    for (const [name, file] of [['Station board', '28-station'], ['Faces', '29-faces'], ['Silent', '30-silent'], ['Minimal', '31-minimal'], ['Professional', '32-professional'], ['Classic', '33-classic']]) {
       await s.look(a, name);
       await a.go('/');
       await a.see('Latest');

@@ -91,7 +91,7 @@ export default function RootLayout() {
           screenOptions={{
             headerStyle: { backgroundColor: t.header },
             headerTintColor: t.headerText,
-            headerTitleStyle: { fontFamily: t.look === 'faces' ? t.face.bold : t.display, fontSize: t.look === 'station' ? 24 : t.look === 'bahi' ? 21 : 19 },
+            headerTitleStyle: t.form.nav,
             headerBackTitleStyle: { fontFamily: t.face.regular },
             headerShadowVisible: false,
             contentStyle: { backgroundColor: t.bg },

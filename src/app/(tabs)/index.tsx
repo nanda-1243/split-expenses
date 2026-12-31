@@ -138,7 +138,7 @@ function CategoryStrip({ rows, fmt }: { rows: { category_id: string; name: strin
   const rest = spent.slice(4).reduce((a, r) => a + r.total, 0);
   const shade = [1, 0.68, 0.45, 0.28, 0.14];
   const parts = [...top.map((r) => r.total), ...(rest > 0 ? [rest] : [])];
-  const end = t.look === 'faces' ? 9 : t.radius.sm;
+  const end = Math.min(12, t.radius.sm);
   return (
     <View accessible accessibilityLabel={`Top categories: ${top.map((r) => `${r.name} ${fmt(r.total)}`).join(', ')}`}>
       <View style={{ flexDirection: 'row', gap: 3, height: 26 }}>
@@ -194,7 +194,7 @@ function Shortcut({ icon, label, onPress, badge }: { icon: IconName; label: stri
 function LookOffer() {
   return (
     <Card style={{ marginBottom: space.lg }}>
-      <T variant="h3">Hisaab has three looks now</T>
+      <T variant="h3">Hisaab has seven looks now</T>
       <T style={{ marginTop: 2 }}>Pick the one you like. You can change it any time in Settings.</T>
       <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
         <Button title="See the looks" onPress={() => router.push('/look')} style={{ flex: 1, paddingVertical: 8 }} />

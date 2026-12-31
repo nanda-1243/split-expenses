@@ -1,12 +1,12 @@
 /**
- * Which of the three looks the app wears. Kept on this phone (settings.look), never synced.
+ * Which look the app wears. Kept on this phone (settings.look), never synced.
  * No React Native import, so tests can use it.
  */
 import { emitChange } from '../db/events';
 import { getSetting, setSetting } from '../db/repo/common';
 import type { AppDB } from '../db/types';
 
-export const LOOKS = ['bahi', 'station', 'faces'] as const;
+export const LOOKS = ['bahi', 'station', 'faces', 'silent', 'minimal', 'office', 'classic'] as const;
 export type Look = (typeof LOOKS)[number];
 export const DEFAULT_LOOK: Look = 'bahi';
 
@@ -14,6 +14,10 @@ export const LOOK_INFO: Record<Look, { name: string; line: string }> = {
   bahi: { name: 'Bahi khata', line: 'The red cloth account book: stitching, ruled lines, blue ink.' },
   station: { name: 'Station board', line: 'Railway-sign yellow, big black numbers, bills along a route.' },
   faces: { name: 'Faces', line: 'Clean and modern. Everyone gets a colour, trips get a cover.' },
+  silent: { name: 'Silent', line: 'A foggy morning: soft shapes, thin numbers, nothing shouts.' },
+  minimal: { name: 'Minimal', line: 'Black on white and lots of space. Only what you owe has colour.' },
+  office: { name: 'Professional', line: 'A clear bank statement: navy, white sheets, neat columns.' },
+  classic: { name: 'Classic', line: 'Fine old stationery: book type, bottle green and a little gold.' },
 };
 
 const KEY = 'look';
