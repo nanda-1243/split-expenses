@@ -1,10 +1,10 @@
-/** Bottle green and gold, framed like the cover of an old account book. */
+/** Bottle green and gold, framed like the cover of an old account book, in the Classic theme's colours. */
 import { circle, path, rect, stroke, type PicNode } from '../node';
 import { quietHeading } from './calm';
 import { FOOT, WHITE_CARD, type Scene } from './scene';
 
-const GREEN = '#15362C';
-const GOLD = '#D9B66C';
+const GREEN = '#1D4A38';
+const GOLD = '#DDBE7A';
 
 /** The corners of the frame, at y; `d` is 1 for the upper ones and -1 for the lower. */
 const corners = (y: number, d: number): PicNode[] => [
@@ -25,6 +25,6 @@ export const gilt: Scene = {
     ...divider(54, 74),
     ...corners(FOOT - 9, -1),
   ],
-  look: { ...WHITE_CARD, title: '#F8EFD9', footText: '#EAD9AE', card: '#FFFBF1', text: '#22251F', muted: '#605D50', rule: '#E8DDC4' },
+  look: { ...WHITE_CARD, title: '#F8EFD9', footText: '#EAD9AE', card: '#FBF8EE', text: '#22251F', muted: '#605D50', rule: '#E8DDC4' },
   heading: quietHeading({ ink: '#F8EFD9', soft: GOLD, middle: true, lift: 48, y: 40, behind: (more) => [rect(0, 0, 360, 25, GREEN), ...corners(9, 1), ...divider(122 + more, 74)] }),
 };

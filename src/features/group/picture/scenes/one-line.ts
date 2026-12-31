@@ -2,7 +2,7 @@
 import { stroke } from '../node';
 import { WHITE_CARD, type Scene } from './scene';
 
-const PEN = '#A3492F';
+const PEN = '#B8371A';
 
 export const oneLine: Scene = {
   id: 'one-line',

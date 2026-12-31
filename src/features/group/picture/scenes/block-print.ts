@@ -1,9 +1,9 @@
-/** Indigo flowers stamped on cream, like block-printed cotton. */
+/** Indigo flowers stamped on cream, like block-printed cotton, on the Classic theme's cream. */
 import { at, circle, path, rect, stroke, type PicNode } from '../node';
 import { WHITE_CARD, type Scene } from './scene';
 
 const INK = '#27407A';
-const RED = '#B5452F';
+const RED = '#8E2A22';
 
 /** One flower of the border, 34 high. */
 const flower = (x: number, y: number): PicNode =>
@@ -22,9 +22,9 @@ const border = (y: number): PicNode[] => [
 export const blockPrint: Scene = {
   id: 'block-print',
   name: 'Block print',
-  sky: [[0, '#F7F0E1'], [1, '#F7F0E1']],
-  land: [[0, '#F7F0E1'], [1, '#F7F0E1']],
+  sky: [[0, '#F5EFDD'], [1, '#F5EFDD']],
+  land: [[0, '#F5EFDD'], [1, '#F5EFDD']],
   top: border(170),
   foot: border(88),
-  look: { ...WHITE_CARD, title: INK, footText: INK, card: '#FFFDF8', text: '#1F2A4A', muted: '#5C6178', rule: '#E8DFCB' },
+  look: { ...WHITE_CARD, title: INK, footText: INK, card: '#FFFDF6', text: '#1F2A4A', muted: '#5C6178', rule: '#E8DFCB' },
 };
