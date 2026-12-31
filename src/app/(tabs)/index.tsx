@@ -194,7 +194,7 @@ function Shortcut({ icon, label, onPress, badge }: { icon: IconName; label: stri
 function LookOffer() {
   return (
     <Card style={{ marginBottom: space.lg }}>
-      <T variant="h3">Hisaab has three looks now</T>
+      <T variant="h3">Hisaab has seven looks now</T>
       <T style={{ marginTop: 2 }}>Pick the one you like. You can change it any time in Settings.</T>
       <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
         <Button title="See the looks" onPress={() => router.push('/look')} style={{ flex: 1, paddingVertical: 8 }} />

@@ -160,10 +160,10 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <T style={{ flex: 1 }}>{r.isMe ? 'You' : r.name}</T>
-                  <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+                  <T variant="h3" fit style={{ width: 104, textAlign: 'right' }}>
                     {formatMoney(r.shareMinor, cur)}
                   </T>
-                  <T muted style={{ width: 104, textAlign: 'right' }}>
+                  <T muted fit style={{ width: 104, paddingLeft: 6, textAlign: 'right' }}>
                     {formatMoney(r.paidMinor, cur)}
                   </T>
                 </View>
@@ -178,10 +178,10 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               <T variant="h3" style={{ flex: 1 }}>
                 Total
               </T>
-              <T variant="h3" style={{ width: 104, textAlign: 'right' }}>
+              <T variant="h3" fit style={{ width: 104, textAlign: 'right' }}>
                 {formatMoney(s.totalSpendMinor, cur)}
               </T>
-              <T muted style={{ width: 104, textAlign: 'right' }}>
+              <T muted fit style={{ width: 104, paddingLeft: 6, textAlign: 'right' }}>
                 {formatMoney(s.members.reduce((a, m) => a + m.paidMinor, 0), cur)}
               </T>
             </View>

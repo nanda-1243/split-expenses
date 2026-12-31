@@ -47,7 +47,7 @@ INSIGHTS, FREE AND UNLIMITED
 • Monthly PDF statement, CSV and JSON export
 
 MAKE IT YOURS
-• Three looks: a red cloth bahi khata, a railway station board, or colourful faces
+• Seven looks: a red cloth bahi khata, a railway station board, colourful faces, or something quieter (silent, minimal, professional, classic)
 • Light and dark mode
 
 PRIVATE BY DESIGN

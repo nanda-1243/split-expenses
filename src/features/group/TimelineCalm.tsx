@@ -104,7 +104,7 @@ export function MinimalTimeline({ entries, byDate = true }: Props) {
 }
 
 // ------------------------------------------------------------------ Professional: a statement table
-const DATE_W = 48;
+const DATE_W = 53;
 const BILL_W = 70;
 const MINE_W = 74;
 

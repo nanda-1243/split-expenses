@@ -29,7 +29,7 @@ Hisaab splits bills with friends and keeps track of your own spending. It's free
 4. Choose where to start: the tutorial, a new group, a friend, or your own spending.
 
 <p>
-<img src="guide/01-look.webp" width="240" alt="Pick a look: three previews">
+<img src="guide/01-look.webp" width="240" alt="Pick a look: small previews">
 <img src="guide/02-name.webp" width="240" alt="Your name and UPI ID">
 </p>
 
@@ -274,12 +274,16 @@ If the payment went to a friend you owe, **Settle up with …** records it on th
 
 ## Change the look
 
-**Settings → Look** has three, in light and dark. Only your phone changes.
+**Settings → Look** has seven, in light and dark: Bahi khata, Station board, Faces, Silent, Minimal, Professional and Classic. Only your phone changes.
 
 <p>
 <img src="guide/05-bills.webp" width="200" alt="Bahi khata">
 <img src="guide/28-station-bills.webp" width="200" alt="Station board">
 <img src="guide/29-faces-bills.webp" width="200" alt="Faces">
+<img src="guide/30-silent-bills.webp" width="200" alt="Silent">
+<img src="guide/31-minimal-bills.webp" width="200" alt="Minimal">
+<img src="guide/32-professional-bills.webp" width="200" alt="Professional">
+<img src="guide/33-classic-bills.webp" width="200" alt="Classic">
 </p>
 
 ## Privacy and safety

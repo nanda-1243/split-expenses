@@ -6,7 +6,7 @@ import { space } from '../ui/theme';
 export default function LookScreen() {
   return (
     <Screen edges={['bottom']}>
-      <T style={{ marginBottom: space.md }}>Tap one to wear it. Only this phone changes; your friends keep theirs. All three follow your phone’s light or dark mode.</T>
+      <T style={{ marginBottom: space.md }}>Tap one to wear it. Only this phone changes; your friends keep theirs. All of them follow your phone’s light or dark mode.</T>
       <LookPicker />
     </Screen>
   );

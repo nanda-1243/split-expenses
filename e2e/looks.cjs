@@ -5,9 +5,9 @@
 const { chromium } = require('playwright');
 const OUT = process.env.OUT ?? 'e2e/screenshots/looks';
 const BASE = process.env.BASE ?? 'http://localhost:8081';
-const LOOKS = (process.env.LOOKS ?? 'bahi,station,faces').split(',');
+const LOOKS = (process.env.LOOKS ?? 'bahi,station,faces,silent,minimal,office,classic').split(',');
 const SCHEMES = (process.env.SCHEMES ?? 'light,dark').split(',');
-const NAMES = { bahi: 'Bahi khata', station: 'Station board', faces: 'Faces' };
+const NAMES = { bahi: 'Bahi khata', station: 'Station board', faces: 'Faces', silent: 'Silent', minimal: 'Minimal', office: 'Professional', classic: 'Classic' };
 require('fs').mkdirSync(OUT, { recursive: true });
 
 const day = (back) => new Date(Date.now() - back * 864e5 + 5.5 * 36e5).toISOString().slice(0, 10);

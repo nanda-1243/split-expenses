@@ -128,7 +128,7 @@ Not yet tested against a hosted Supabase project (only real Postgres with the sa
 
 | Area | Delivered |
 |---|---|
-| Looks | **Bahi khata** (red cloth, stitching, ruled ledger), **Station board** (sign yellow, bills along a route, seats) and **Faces** (a colour per person, illustrated trips), each in light and dark. Chosen in onboarding, from a card on Home, or in *Settings → Look*; stays on the phone. How it's built: [13-looks.md](13-looks.md) |
+| Looks | **Bahi khata** (red cloth, stitching, ruled ledger), **Station board** (sign yellow, bills along a route, seats) and **Faces** (a colour per person, illustrated trips), each in light and dark. Chosen in onboarding, from a card on Home, or in *Settings → Look*; stays on the phone. Later four quiet ones: **Silent**, **Minimal**, **Professional** and **Classic**. How it's built: [13-looks.md](13-looks.md) |
 | Icons & type | Line icons (Phosphor) instead of emoji for the app's own controls, categories and groups; Rozha One + Mukta, Anek Latin and Familjen Grotesk, trimmed and embedded |
 | Tutorial & guide | *Settings → Tutorial* and the end of onboarding: a practice trip with made-up friends, on the app's real arithmetic, that saves nothing (`src/features/tutorial`). [User guide](user-guide.md) with pictures, linked in Settings |
 | Group page | Bills come first, the add button stays in reach, and your own balances sit on top |

@@ -116,7 +116,7 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   if (list && t.form.list === 'sheet')
     // The last row's rule is tucked under the sheet's own edge.
     return (
-      <View style={[block, { paddingVertical: 0, overflow: 'hidden' }, style]}>
+      <View style={[block, { paddingVertical: 0, paddingHorizontal: 14, overflow: 'hidden' }, style]}>
         <View style={{ marginBottom: -t.rule }}>{children}</View>
       </View>
     );
