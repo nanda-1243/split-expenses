@@ -24,12 +24,12 @@ function cleanFile(raw: RawDb): void {
   raw.execSync(`DELETE FROM settings WHERE key = '${TO_CLEAN}';`);
 }
 
-/** `open` opens the file, `use` puts Drizzle on it. A browser has no such backup, and can't close the file and open it again on the spot: `clean` is false there. */
-export function openAndMigrate<R extends RawDb>(open: () => R, use: (raw: R) => AppDB, clean = true): { db: AppDB; migrated: { from: number; to: number } } {
+/** `open` opens the file, `wrap` puts Drizzle on it. A browser has no such backup, and can't close the file and open it again on the spot: `clean` is false there. */
+export function openAndMigrate<R extends RawDb>(open: () => R, wrap: (raw: R) => AppDB, clean = true): { db: AppDB; migrated: { from: number; to: number } } {
   const wal = 'PRAGMA journal_mode = WAL;';
   let raw = open();
   raw.execSync(wal);
-  let db = use(raw);
+  let db = wrap(raw);
   const migrated = runMigrations(db);
   if (!clean || !raw.getFirstSync(`SELECT value FROM settings WHERE key = '${TO_CLEAN}';`)) return { db, migrated };
   const later = (e: unknown) => console.warn('[db] the file could not be cleaned; the next start tries again', e);
@@ -47,6 +47,6 @@ export function openAndMigrate<R extends RawDb>(open: () => R, use: (raw: R) => 
   } catch (e) {
     later(e);
   }
-  db = use(raw);
+  db = wrap(raw);
   return { db, migrated };
 }

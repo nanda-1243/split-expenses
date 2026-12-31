@@ -188,7 +188,7 @@ Below that, **Day-wise spending** has a total for each day. Tap a day to see the
 <img src="guide/13-cost.webp" width="240" alt="Cost per member">
 </p>
 
-**Share with the group** makes a picture of this list for your chat, with a drawn background or your own photo:
+**Share with the group** makes a picture of this list for your chat, with a drawn background, a photo that comes with the app or your own photo:
 
 1. Swipe through the backgrounds and tap one. The big picture below shows what you'll send, and Hisaab remembers your choice for the next trip.
 2. For a photo of your own, tap **Your photo**, then **Take photo** or **Choose photo**. You can change or remove it there later. The photo stays on your phone: only the finished picture is shared.

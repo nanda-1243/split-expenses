@@ -139,7 +139,8 @@ Full steps: `docs/08-android-release.md` → *Play service account*.
 - [ ] *Bills → Older bank messages* → *1 year* → *Find older payments*: note how long it takes and whether the app stays usable.
 - [ ] A draft for something you typed in by hand shows that entry: *Yes, link it*, then *Undo*; *Pick another*; *It's new*.
 - [ ] Pay one shop twice within a few minutes, and add one bill for the sum: both payments share a card, *Yes, link both*. Then open the bill → *Bank payments* → *Unlink* one: the bill shows what is still open, and the payment is back in the inbox.
-- [ ] In a group: *Summary → Share with the group → Your photo → Choose photo → Send picture*: the picture that arrives has the photo in it. *Take photo* works too, and *Remove photo* takes it off.
+- [ ] In a group: *Summary → Share with the group → Your photo → Choose photo → Send picture*: the picture that arrives has the photo in it. *Take photo* works too, and *Remove photo* takes it off. The same with *Tower by the lake*: the photo and its credit are in the picture.
+- [ ] After the update, *Bills* still shows every waiting message, with the same suggestions as before.
 - [ ] Share an order email from Gmail to Hisaab → a draft or enrichment appears.
 - [ ] *Settings → Import expenses* → import a CSV (format on that screen); importing again adds nothing.
 - [ ] In a group: *Add a discount or refund* → tick a bill → save; the *Summary* tab's cost per member goes down.

@@ -1,22 +1,27 @@
-/** Someone's own photo behind the cost per member: it can be seen, and the words read, whatever is on it. */
+/** A photo behind the cost per member, the person's own or one that comes with the app: it can be seen, and the words read, whatever is on it. */
+import { readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { costPicture, type CostPicture } from '../src/features/group/picture/costPicture';
 import type { PicNode } from '../src/features/group/picture/node';
 import { photoScene } from '../src/features/group/picture/scenes/photo';
+import { photoCredit, PHOTOS } from '../src/features/group/picture/scenes/photos';
 import { SCENES } from '../src/features/group/picture/scenes';
+import type { Scene } from '../src/features/group/picture/scenes/scene';
+import { textWidth, type PicFont } from '../src/features/group/picture/text';
 import { spendingRows } from '../src/features/group/spendingShare';
 import { contrast, rgb } from './support/colour';
 import { placedTexts } from './support/pictureSvg';
 
 const PHOTO = 'file:///data/own.jpg';
-const picture = (members: number, name = 'Coorg weekend') => {
+const picture = (members: number, name = 'Coorg weekend', scene: Scene = photoScene(PHOTO)) => {
   const people = Array.from({ length: members }, (_, i) => ({ personId: `${i}`, name: `Friend ${i}`, shareMinor: 100000, paidMinor: i ? 0 : 100000 * members, depositPaidMinor: 0, depositReceivedMinor: 0, finalBalanceMinor: i ? -100000 : 100000 * (members - 1) }));
-  return costPicture({ groupName: name, rows: spendingRows(people, '0'), totalMinor: 100000 * members, currency: 'INR' }, photoScene(PHOTO));
+  return costPicture({ groupName: name, rows: spendingRows(people, '0'), totalMinor: 100000 * members, currency: 'INR' }, scene);
 };
 const PICTURES: [string, CostPicture][] = [
   ['three members', picture(3)],
   ['40 members', picture(40)],
   ['a name in two lines', picture(6, 'Office offsite at Mahabaleshwar and Panchgani with everyone')],
+  ...PHOTOS.flatMap((s): [string, CostPicture][] => [[`three members, ${s.name}`, picture(3, undefined, s)], [`40 members, ${s.name}`, picture(40, undefined, s)]]),
 ];
 
 /** Every rectangle and photo, at its place in the picture, from back to front. */
@@ -57,7 +62,7 @@ describe.each(PICTURES)('a photo behind %s', (_, p) => {
 
   it('is seen from edge to edge above the table, and again below it', () => {
     const photos = layers(p.nodes).filter((l) => l.n.tag === 'image').sort((a, b) => a.y - b.y);
-    expect(photos.map((l) => [l.n.attrs.href, l.x, l.w])).toEqual([[PHOTO, 0, p.width], [PHOTO, 0, p.width]]);
+    expect(photos.map((l) => [l.n.attrs.href, l.x, l.w])).toEqual([[p.photo, 0, p.width], [p.photo, 0, p.width]]);
     // Cut to fit, never stretched.
     for (const l of photos) expect(l.n.attrs.preserveAspectRatio).toMatch(/^xMidY(Min|Mid|Max) slice$/);
     expect(photos[0].y).toBe(0);
@@ -85,4 +90,40 @@ it('has a name of its own that no drawn background has', () => {
   expect(photoScene(PHOTO)).toMatchObject({ id: 'photo', name: 'Your photo', photo: PHOTO });
   expect(SCENES.map((s) => s.id)).not.toContain('photo');
   expect(picture(3).photo).toBe(PHOTO);
+});
+
+describe('the photos that come with the app', () => {
+  it('can be picked beside the drawn ones, each with a file of its own that is not too big', () => {
+    expect(PHOTOS.map((s) => s.name)).toEqual(['Tower by the lake', 'Coffee cup', 'Stones', 'Galaxies']);
+    expect(SCENES.filter((s) => s.photo)).toEqual(PHOTOS);
+    const files = readdirSync('assets/photos').filter((f) => f.endsWith('.jpg'));
+    expect(files.sort()).toEqual(PHOTOS.map((s) => `${s.id}.jpg`).sort());
+    const sizes = files.map((f) => statSync(`assets/photos/${f}`).size);
+    for (const size of sizes) expect(size).toBeLessThan(350_000);
+    expect(sizes.reduce((a, b) => a + b)).toBeLessThan(900_000);
+  });
+
+  it('name their author, licence and source in the app', () => {
+    for (const s of PHOTOS) {
+      const c = photoCredit(s.id)!;
+      expect(c.by.length, s.id).toBeGreaterThan(3);
+      expect(c.licence, s.id).toMatch(/^(CC BY 2\.0|CC0|NASA image guidelines)$/);
+      for (const url of [c.page, c.licencePage]) expect(url, s.id).toMatch(/^https:\/\/[a-z.-]+\/\S*$/);
+    }
+    expect(photoCredit('tower')).toMatchObject({ by: 'Daniel Büchele', licence: 'CC BY 2.0', licencePage: 'https://creativecommons.org/licenses/by/2.0/' });
+    expect([photoCredit('hills'), photoCredit('photo')]).toEqual([undefined, undefined]);
+  });
+
+  it('say it on the picture too where they have to, since the picture gets passed on', () => {
+    const credits = (id: string, members: number) => placedTexts(picture(members, undefined, PHOTOS.find((s) => s.id === id)).nodes).filter((t) => t.text.startsWith('Photo: '));
+    for (const members of [3, 40]) {
+      expect(credits('tower', members).map((t) => t.text)).toEqual(['Photo: Daniel Büchele, CC BY 2.0, creativecommons.org/licenses/by/2.0']);
+      expect(credits('galaxies', members).map((t) => t.text)).toEqual(['Photo: NASA and ESA']);
+      expect([...credits('coffee', members), ...credits('stones', members)]).toEqual([]);
+      // Small, but all of it is there: no letter without a width, and inside the edges.
+      const [t] = credits('tower', members);
+      expect(textWidth(t.text, t.font as PicFont, t.size)).toBeLessThan((360 - 2 * 14) * (picture(members).width / 360));
+      expect(t.size).toBeGreaterThanOrEqual(9);
+    }
+  });
 });

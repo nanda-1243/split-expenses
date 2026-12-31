@@ -8,12 +8,14 @@ import { groupSummary } from '../../db/queries/groupReports';
 import { getGroup } from '../../db/repo/groups';
 import { getSceneChoice, setSceneChoice } from '../../db/repo/sceneChoice';
 import { costPicture, MAX_PICTURE_ROWS } from '../../features/group/picture/costPicture';
+import { CreditLine } from '../../features/group/picture/CreditLine';
 import { ownPhoto } from '../../features/group/picture/ownPhoto';
 import { PhotoButtons } from '../../features/group/picture/PhotoButtons';
 import { PictureSvg, toPng } from '../../features/group/picture/PictureSvg';
 import { ScenePicker } from '../../features/group/picture/ScenePicker';
 import { sceneFor } from '../../features/group/picture/scenes';
 import { PHOTO_ID, photoScene } from '../../features/group/picture/scenes/photo';
+import { photoCredit } from '../../features/group/picture/scenes/photos';
 import { spendingRows, spendingShareText } from '../../features/group/spendingShare';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { goBack } from '../../lib/nav';
@@ -62,6 +64,7 @@ export default function ShareCost() {
   // Browsers can't share a file from here.
   const canSend = !!picture && Platform.OS !== 'web';
   const withPhoto = scene.id === PHOTO_ID;
+  const credit = photoCredit(scene.id);
   const pick = (sceneId: string) => {
     setAddingPhoto(false);
     setBroken(false);
@@ -95,7 +98,7 @@ export default function ShareCost() {
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Button title="Send as text" variant={canSend ? 'secondary' : 'primary'} onPress={sendText} style={{ flexGrow: 1 }} />
-            {canSend ? <Button title="Send picture" loading={making || (withPhoto && loaded !== photo)} onPress={() => void sendPicture()} style={{ flexGrow: 2 }} /> : null}
+            {canSend ? <Button title="Send picture" loading={making || (!!scene.photo && loaded !== scene.photo)} onPress={() => void sendPicture()} style={{ flexGrow: 2 }} /> : null}
           </View>
         </View>
       }
@@ -121,6 +124,7 @@ export default function ShareCost() {
               }}
             />
           ) : null}
+          {credit ? <CreditLine credit={credit} /> : null}
           <View
             style={{ marginTop: space.lg, borderRadius: t.radius.lg, overflow: 'hidden' }}
             onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -134,7 +138,8 @@ export default function ShareCost() {
                 width={width}
                 svgRef={svg}
                 onPhoto={(ok) => {
-                  if (ok) return setLoaded(photo);
+                  // One that comes with the app holds nothing up: without it the words stand on the dark ground.
+                  if (ok || !withPhoto) return setLoaded(scene.photo!);
                   setPhoto(null);
                   setBroken(true);
                   setAddingPhoto(true);

@@ -33,6 +33,7 @@ vi.mock('react-native', async () => {
   const { useEffect } = await import('react');
   return {
     Platform: { get OS() { return at.os; } },
+    Linking: { openURL: async (url: string) => at.log.push(`web: ${url}`) },
     PixelRatio: { get: () => 3 },
     Share: { share: (o: { message: string }) => at.log.push(`text: ${o.message.split('\n')[0]}`) },
     View: (p: Props) => {
@@ -112,7 +113,7 @@ const open = (id: string, params: Props = {}) => {
   act(() => root!.render(createElement(ShareCost)));
 };
 const press = (label: string) => act(async () => void (await at.by.get(label)!.onPress()));
-const scene = () => ['Hills at sunrise', 'Train over the hills', 'Night camp', 'Home street', 'Dinner table'].filter((n) => at.by.get(n)?.accessibilityState.checked);
+const scene = () => ['Hills at sunrise', 'Train over the hills', 'Night camp', 'Home street', 'Dinner table', 'Tower by the lake', 'Coffee cup', 'Stones', 'Galaxies'].filter((n) => at.by.get(n)?.accessibilityState.checked);
 
 let trip: string;
 const group = (type: 'trip' | 'home', members: string[], name = 'Coorg weekend') => {
@@ -324,6 +325,48 @@ describe('your own photo behind it', () => {
   });
 });
 
+describe('a photo that comes with the app', () => {
+  const credit = () => ['Photo by Daniel Büchele', 'CC BY 2.0'].map((l) => at.by.has(l));
+
+  it('is sent once it is loaded, and is still picked next time', async () => {
+    open(trip);
+    await press('Tower by the lake');
+    expect([scene(), at.shown!.photo, at.by.get('Send picture')!.loading]).toEqual([['Tower by the lake'], 'bundled:tower', true]);
+    expect(at.by.get('image')!.accessibilityLabel).toContain('on Tower by the lake.');
+    act(() => at.loading!.onLoad());
+    expect(at.by.get('Send picture')!.loading).toBe(false);
+    await press('Send picture');
+    expect(at.log.at(-1)).toMatch(/^image\/png: /);
+    // Another one is waited for again; a drawn one isn't.
+    await press('Stones');
+    expect(at.by.get('Send picture')!.loading).toBe(true);
+    await press('Night camp');
+    expect(at.by.get('Send picture')!.loading).toBe(false);
+    await press('Galaxies');
+    open(trip);
+    expect(scene()).toEqual(['Galaxies']);
+  });
+
+  it('names who took it, with links, and not the buttons for your own photo', async () => {
+    open(trip);
+    expect(credit()).toEqual([false, false]);
+    await press('Tower by the lake');
+    expect(credit()).toEqual([true, true]);
+    expect([at.by.has('📷 Take photo'), at.by.has('Remove photo')]).toEqual([false, false]);
+    await press('Photo by Daniel Büchele');
+    await press('CC BY 2.0');
+    expect(at.log).toEqual(['web: https://www.flickr.com/photos/danielbuechele/6061409035/', 'web: https://creativecommons.org/licenses/by/2.0/']);
+  });
+
+  it('doesn’t hold up sending if the phone can’t open it: the table is readable without it', async () => {
+    open(trip);
+    await press('Coffee cup');
+    act(() => at.loading!.onError());
+    expect([at.by.get('Send picture')!.loading, scene(), at.own]).toEqual([false, ['Coffee cup'], null]);
+    expect(at.text.join(' ')).not.toContain('can’t be opened');
+  });
+});
+
 it('lines up the names under the backgrounds, also of one that makes a shorter picture', () => {
   const short: Scene = { ...SCENES[0], id: 'short', name: 'Short one', heading: () => ({ drop: -60, nodes: [] }) };
   (SCENES as Scene[]).push(short);
@@ -344,6 +387,6 @@ it('draws every part of the picture with react-native-svg', () => {
   expect(svg.props).toMatchObject({ width: 361, viewBox: `0 0 360 ${at.shown!.height}` });
   const parts = flat(svg.props.children);
   expect(parts.length).toBeGreaterThan(50);
-  expect(parts.filter((p) => p.props.href === 'file:///1.jpg')).toHaveLength(2);
+  expect(parts.filter((p) => p.props.href?.uri === 'file:///1.jpg')).toHaveLength(2);
   for (const p of parts) expect(p.type).toBeTypeOf('function');
 });

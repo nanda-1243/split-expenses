@@ -22,7 +22,7 @@ SPLIT WITH FRIENDS
 • Settle by UPI in one tap, or record cash
 • Friendly reminders with a UPI link, sent through any chat app
 • Trip summary: day-wise spend (tap a day to see its bills), category totals and a clear statement per person
-• Cost per member: what the trip really cost each person, whoever paid. Send it to your chat as a picture, on a drawn background or your own photo
+• Cost per member: what the trip really cost each person, whoever paid. Send it to your chat as a picture, on a drawn background, a photo from the app or your own
 • Deposits: money handed to a friend for bookings isn't counted as spending
 • Discounts and refunds, off one bill or several, shared fairly
 • Share a group with friends on their own phones, with a notification when someone adds or changes a bill

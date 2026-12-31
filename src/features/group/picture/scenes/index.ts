@@ -20,6 +20,7 @@ import { night } from './night';
 import { oneLine } from './one-line';
 import { paper } from './paper';
 import { pass } from './pass';
+import { PHOTOS } from './photos';
 import type { Scene } from './scene';
 import { statement } from './statement';
 import { street } from './street';
@@ -33,6 +34,7 @@ export const SCENES: readonly Scene[] = [
   camp,
   street,
   feast,
+  ...PHOTOS,
   beach,
   backwaters,
   pass,

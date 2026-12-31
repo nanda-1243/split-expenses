@@ -38,7 +38,7 @@ export interface Scene {
   look: SceneLook;
   /** Draws the name and total its own way, like a station sign. Most scenes don't need it. */
   heading?: (name: string, total: string) => Heading;
-  /** The address of the photo on it, for someone's own (photo.ts). */
+  /** The address of the photo on it: someone's own (photo.ts), or one that comes with the app (photos.ts). */
   photo?: string;
 }
 

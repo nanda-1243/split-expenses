@@ -1,13 +1,14 @@
 import { createElement, type ComponentType, type ReactNode, type Ref } from 'react';
 import { Image, PixelRatio, Platform, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Image as SvgImage, LinearGradient, Path, Rect, Stop, Text } from 'react-native-svg';
+import { photoSource } from './bundledPhotos';
 import type { CostPicture } from './costPicture';
 import type { PicNode, Tag } from './node';
 
 const PARTS: Record<Tag, ComponentType<any>> = { g: G, defs: Defs, linearGradient: LinearGradient, stop: Stop, path: Path, rect: Rect, circle: Circle, ellipse: Ellipse, image: SvgImage, text: Text };
 
 /** A photo gets a part of its own for each address: Android doesn't redraw one whose address changes. */
-const draw = (n: PicNode, i: number): ReactNode => createElement(PARTS[n.tag], { key: n.attrs.href ?? i, ...n.attrs }, typeof n.children === 'string' ? n.children : n.children?.map(draw));
+const draw = (n: PicNode, i: number): ReactNode => createElement(PARTS[n.tag], { key: n.attrs.href ?? i, ...n.attrs, ...(n.tag === 'image' ? { href: photoSource(String(n.attrs.href)) } : null) }, typeof n.children === 'string' ? n.children : n.children?.map(draw));
 
 /**
  * The picture on screen, as wide as asked. `onPhoto` says when the photo in it can be drawn, or that
@@ -28,7 +29,7 @@ export function PictureSvg({ picture, width, svgRef, onPhoto }: { picture: CostP
   if (!picture.photo || !onPhoto) return svg;
   return (
     <View style={{ width, height }}>
-      <Image key={picture.photo} source={{ uri: picture.photo }} resizeMethod="scale" style={{ position: 'absolute', width, height }} onLoad={() => onPhoto(true)} onError={() => onPhoto(false)} />
+      <Image key={picture.photo} source={photoSource(picture.photo)} resizeMethod="scale" style={{ position: 'absolute', width, height }} onLoad={() => onPhoto(true)} onError={() => onPhoto(false)} />
       {svg}
     </View>
   );

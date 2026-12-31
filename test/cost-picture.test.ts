@@ -86,7 +86,8 @@ describe('the cost per member as a picture', () => {
 
 });
 
-describe.each(SCENES.map((s) => [s.id, s] as const))('the scene “%s”', (_, scene) => {
+// The photos are looked at in photo-background.test.ts.
+describe.each(SCENES.filter((s) => !s.photo).map((s) => [s.id, s] as const))('the scene “%s”', (_, scene) => {
   it('leaves the words on it readable', () => {
     for (const name of ['Coorg weekend', 'Office offsite at Mahabaleshwar and Panchgani']) {
       const { nodes, height } = draw(TRIP, { scene, name });

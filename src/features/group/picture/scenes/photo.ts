@@ -1,5 +1,5 @@
 /**
- * Someone's own photo as the background: seen across the top, with the name and total along its
+ * A photo as the background, someone's own or one that comes with the app (photos.ts): seen across the top, with the name and total along its
  * lower edge, and again under the card. It darkens towards the words, enough for white letters on a
  * photo of snow, so any photo will do.
  */
@@ -50,15 +50,32 @@ const heading = (href: string) => (name: string, total: string): Heading => {
   };
 };
 
-/** The background made of the photo at this address on the phone. */
-export const photoScene = (href: string): Scene => ({
-  id: PHOTO_ID,
-  name: 'Your photo',
+interface Named {
+  id: string;
+  name: string;
+  /** Who took it, under "Shared from Hisaab". */
+  credit?: string;
+}
+
+const foot = (href: string, credit?: string): PicNode[] => {
+  // As dark further down as the credit goes.
+  const more = credit ? 17 : 0;
+  return [
+    photo(href, -TUCK.foot, FOOT + TUCK.foot, 'Max'),
+    ...shade('photo-foot', [[-TUCK.foot, 1], [0, 0.72], [27 + more, 0.6], [56 + more, 0.2], [90 + more / 2, 0], [FOOT, 0]]),
+    ...(credit ? [el('text', { x: 180, y: 38, fontFamily: WHITE_CARD.fonts.semi, fontSize: 9.5, fill: WHITE_CARD.footText, textAnchor: 'middle' }, credit)] : []),
+  ];
+};
+
+/** The background made of the photo at this address: the person's own, unless it has another name. */
+export const photoScene = (href: string, { id, name, credit }: Named = { id: PHOTO_ID, name: 'Your photo' }): Scene => ({
+  id,
+  name,
   photo: href,
   sky: [[0, INK], [1, INK]],
   land: [[0, INK], [1, INK]],
   top: [],
-  foot: [photo(href, -TUCK.foot, FOOT + TUCK.foot, 'Max'), ...shade('photo-foot', [[-TUCK.foot, 1], [0, 0.72], [27, 0.6], [56, 0.2], [90, 0], [FOOT, 0]])],
+  foot: foot(href, credit),
   look: WHITE_CARD,
   heading: heading(href),
 });

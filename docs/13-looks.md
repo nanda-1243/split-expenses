@@ -36,10 +36,19 @@ Hisaab has seven looks. They change how things are drawn, never what they say or
 
 - `features/group/picture/costPicture.ts` works out the whole picture as plain data, with the widths of the letters from `widths.generated.ts` (`node scripts/build-text-widths.mjs` after a font changes). `PictureSvg.tsx` turns it into react-native-svg, and `toPng` into a file.
 - One file per scene in `picture/scenes`, listed in `scenes/index.ts`. `scenes/scene.ts` says how to add one.
-- `scenes/photo.ts` is the person's own photo: across the top and again under the card, darker where words stand, so that white letters can be read even on a photo of snow. `ownPhoto.ts` keeps one shrunk copy in the app's own folder, which `plugins/withBackupRules.js` leaves out of Android's backup.
+- `scenes/photo.ts` puts a photo behind the table: across the top and again under the card, darker where words stand, so that white letters can be read even on a photo of snow. `ownPhoto.ts` keeps one shrunk copy of the person's own photo in the app's own folder, which `plugins/withBackupRules.js` leaves out of Android's backup.
+- `scenes/photos.ts` has the photos that come with the app (files in `assets/photos`, see *Assets*), with who to name. The share screen names the author and licence of the picked one, with links, and the picture itself does where the licence asks for it.
 - `test/cost-picture.test.ts` checks every listed scene: words readable on it, and nothing running over with long names, 40 members, crores, other scripts.
 
 ## Assets
 - Fonts (SIL Open Font License, texts in `assets/fonts/`) are cut down to Latin, punctuation and currency signs. Other scripts fall back to the phone's own font.
 - Icons: [Phosphor](https://phosphoricons.com) (MIT). Add one in `scripts/build-icons.mjs`.
+- Photos in `assets/photos`, enlarged and compressed for the app; the shared picture cuts and darkens them. Checked at these pages on 31 December 2026:
+
+  | File | Photo by | Licence | Source |
+  |---|---|---|---|
+  | `tower.jpg` | Daniel Büchele | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/): name the author and licence wherever it's shown | [Flickr, IMG_2143](https://www.flickr.com/photos/danielbuechele/6061409035/) |
+  | `coffee.jpg` | Rachel Michetti, courtesy of Pikolo Espresso Bar | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [scikit-image, `data.coffee`](https://scikit-image.org/docs/stable/api/skimage.data.html) |
+  | `stones.jpg` | CC0Textures, now ambientCG ("Gravel04") | [CC0](https://docs.ambientcg.com/license/) | [ambientCG](https://ambientcg.com/), by way of [scikit-image, `data.gravel`](https://scikit-image.org/docs/stable/api/skimage.data.html) |
+  | `galaxies.jpg` | NASA, ESA, G. Illingworth, D. Magee and P. Oesch (University of California, Santa Cruz), R. Bouwens (Leiden University) and the HUDF09 Team | Free to use, naming NASA as the source ([guidelines](https://www.nasa.gov/nasa-brand-center/)) | [Hubble eXtreme Deep Field](https://science.nasa.gov/asset/hubble/hubble-extreme-deep-field-xdf/) |
 - App icon and store graphic: `node scripts/build-brand.cjs`.

@@ -1,9 +1,10 @@
-/** The backgrounds side by side: the person's own photo first, where it stays, then the scenes with the group's own name on them. Swipe for more, tap to pick. */
+/** The backgrounds side by side: the person's own photo first, where it stays, then the scenes with the group's own name on them, and the photos that come with the app as they are. Swipe for more, tap to pick. */
 import { useMemo, type ReactNode } from 'react';
 import { FlatList, Image, Pressable, View } from 'react-native';
 import { hapticSelection } from '../../../lib/haptics';
 import { Labelled, T } from '../../../ui/components';
 import { space, useTheme } from '../../../ui/theme';
+import { photoSource } from './bundledPhotos';
 import { costPicture } from './costPicture';
 import { PictureSvg } from './PictureSvg';
 import { SCENES } from './scenes';
@@ -32,9 +33,11 @@ export function ScenePicker({ groupName, totalMinor, currency, picked, onPick, p
   const corner = Math.min(9, t.radius.lg);
   const ring = corner && corner + RING;
   // The picture with an empty table: the whole scene, cheap to draw.
-  const small = useMemo(() => new Map(SCENES.map((s) => [s.id, costPicture({ groupName, rows: [], totalMinor, currency }, s)])), [groupName, totalMinor, currency]);
+  const small = useMemo(() => new Map(SCENES.filter((s) => !s.photo).map((s) => [s.id, costPicture({ groupName, rows: [], totalMinor, currency }, s)])), [groupName, totalMinor, currency]);
   // Some scenes make a shorter picture. They stand on the same line as the rest, so the names line up.
   const height = Math.max(...[...small.values()].map((p) => (WIDTH * p.height) / p.width));
+
+  const plain = (address: string) => <Image source={photoSource(address)} style={{ width: WIDTH, height }} resizeMode="cover" />;
 
   const choice = (id: string, name: string, picture: ReactNode, onPress: () => void, hint?: string) => {
     const on = id === picked;
@@ -70,7 +73,7 @@ export function ScenePicker({ groupName, totalMinor, currency, picked, onPick, p
             PHOTO_ID,
             'Your photo',
             photo ? (
-              <Image source={{ uri: photo }} style={{ width: WIDTH, height }} resizeMode="cover" />
+              plain(photo)
             ) : (
               <View style={{ width: WIDTH, height, borderRadius: corner, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.textMuted, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
                 <Labelled text="📷" variant="h2" muted />
@@ -89,7 +92,7 @@ export function ScenePicker({ groupName, totalMinor, currency, picked, onPick, p
         initialScrollIndex={Math.max(0, SCENES.findIndex((s) => s.id === picked) - 1)}
         getItemLayout={(_, index) => ({ length: STEP, offset: STEP * index, index })}
         showsHorizontalScrollIndicator={false}
-        renderItem={({ item }) => choice(item.id, item.name, <PictureSvg picture={small.get(item.id)!} width={WIDTH} />, () => onPick(item.id))}
+        renderItem={({ item }) => choice(item.id, item.name, item.photo ? plain(item.photo) : <PictureSvg picture={small.get(item.id)!} width={WIDTH} />, () => onPick(item.id))}
       />
     </View>
   );
