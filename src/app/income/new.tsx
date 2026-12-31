@@ -13,7 +13,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { getDb } from '../../db/client';
 import { listCategories } from '../../db/repo/categories';
 import { getBaseCurrency } from '../../db/repo/fx';
-import { markDraftResolved } from '../../db/repo/drafts';
+import { resolveDrafts } from '../../db/repo/drafts';
 import { deleteIncome, getIncome, saveIncome } from '../../db/repo/incomes';
 import { createRecurring, type RecurringFreq } from '../../db/repo/recurring';
 import { DEFAULT_INCOME_CATEGORY_ID } from '../../db/seed';
@@ -22,6 +22,8 @@ import { useDbQuery } from '../../hooks/useDbQuery';
 import { todayIso, yesterdayIso } from '../../lib/dates';
 import { Button, Chip, Field, SectionHeader, Screen, T } from '../../ui/components';
 import { confirmAction, notify } from '../../ui/confirm';
+import { draftIds } from '../../features/bills/inboxList';
+import { LinkedPayments } from '../../features/bills/LinkedPayments';
 import { CurrencyButton, CurrencyPicker } from '../../features/currency/CurrencyPicker';
 import { chooseFx, FxRateNote } from '../../features/currency/FxRateNote';
 import { useFxRate } from '../../features/currency/useFxRate';
@@ -107,7 +109,7 @@ export default function AddIncome() {
   const t = useTheme();
   const params = useLocalSearchParams<{ id?: string; amount?: string; description?: string; receivedOn?: string; draftId?: string }>();
   const id = str(params.id);
-  const draftId = str(params.draftId);
+  const fromDrafts = draftIds(params.draftId);
   const { categories, baseCurrency } = useDbQuery((db) => ({
     categories: listCategories(db, 'income'),
     baseCurrency: getBaseCurrency(db),
@@ -162,7 +164,7 @@ export default function AddIncome() {
         recurringRuleId,
         ...(fxChoice.factor !== null ? { fxRateToBase: fxChoice.factor } : {}),
       });
-      if (draftId) markDraftResolved(db, draftId, 'added', savedId);
+      resolveDrafts(db, fromDrafts.map((d) => ({ id: d, resultId: savedId })), 'added');
     } catch (e) {
       notify('Can’t save', e instanceof Error ? e.message : String(e));
       return;
@@ -236,6 +238,8 @@ export default function AddIncome() {
         onSubmitEditing={save}
       />
       <Field placeholder="From (optional), e.g. employer or client" accessibilityLabel="Income source" value={s.source} onChangeText={(v) => set({ source: v })} />
+
+      {isEdit ? <LinkedPayments entryId={id!} /> : null}
 
       <SectionHeader title="Category" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>

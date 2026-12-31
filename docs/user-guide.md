@@ -250,6 +250,12 @@ Hisaab also tracks what you spend alone. Choose **Personal** at the top when you
 - **Pick another:** choose the right one from a list, or search.
 - **It's new:** you hadn't added it yet. The buttons to add it appear.
 
+**Paid one bill in two goes?** Say lunch was ₹850, and then ₹40 more for a soda. If you added one bill of ₹890, the two payments are shown together: **Yes, link both**. If you added nothing yet, **Add as one expense** makes one bill of them. If they have nothing to do with each other, tap **They're separate**.
+
+If only one of them is linked, Hisaab says how much of the bill is still open, and offers the other payment for it when it comes in. Open the bill and tap **Bank payments** to see what is linked, take one off, add another, or say **That's all of it**.
+
+**A small payment is missing?** Banks may send no text for payments of ₹500 or less. Turn on **Auto-capture payments** (Google Play version) to pick those up from your payment app's notifications, or add them by hand.
+
 If the payment went to a friend you owe, **Settle up with …** records it on the day it happened. Every step has **Undo** or can be changed later.
 
 **Insights** shows your spending by day, category and month, counting only your share of shared bills. Tap a category to see its bills.

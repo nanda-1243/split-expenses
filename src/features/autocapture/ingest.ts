@@ -10,11 +10,12 @@
  *  2. Cross-app twin: Google Pay AND the bank's SMS usually announce the same payment, often
  *     without a shared reference. A draft from a DIFFERENT app/source with the same direction and
  *     amount, posted within 15 minutes (or, for pasted SMS without a post time, dated the same
- *     day) and not already paired, is treated as the same transaction. Each draft pairs at most
- *     once, so two separate ₹20 payments still produce two drafts.
+ *     day) and not already paired, is treated as the same transaction, unless both have a UPI number
+ *     and the two differ. Each draft pairs at most once, so two separate ₹20 payments still produce
+ *     two drafts, and it remembers the key it was paired with, so that notification stays known too.
  */
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { stableHash, parseSmsDetailed, type ParsedTxn } from '../../domain/sms';
+import { otherPayment, stableHash, parseSmsDetailed, type ParsedTxn } from '../../domain/sms';
 import { suggestFor } from '../../domain/rules';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
@@ -160,13 +161,17 @@ export function ingestCaptured(db: AppDB, items: readonly unknown[]): CaptureIng
         .from(drafts)
         .where(and(eq(drafts.direction, txn.direction), eq(drafts.amountMinor, txn.amountMinor), gte(drafts.createdAt, since)))
         .all();
+      if (candidates.some((d) => parsePayload(d.payloadJson).pairedWith?.includes(dedupeKey))) {
+        result.duplicates++;
+        continue;
+      }
       const distance = (d: (typeof candidates)[number]) => {
         const t = parsePayload(d.payloadJson).postedAt;
         return typeof t === 'number' ? Math.abs(t - n.postedAt) : Number.MAX_SAFE_INTEGER;
       };
       const twin = [...candidates].sort((a, b) => distance(a) - distance(b)).find((d) => {
         const p = parsePayload(d.payloadJson);
-        if (p.pairedWith?.length) return false;
+        if (p.pairedWith?.length || otherPayment(d.reference, txn.reference)) return false;
         const channel = p.via === 'notification' ? `n:${p.pkg}` : `src:${d.source}`;
         if (channel === `n:${n.package}`) return false;
         if (typeof p.postedAt === 'number') return Math.abs(p.postedAt - n.postedAt) <= TWIN_WINDOW_MS;

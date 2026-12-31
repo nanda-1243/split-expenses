@@ -7,16 +7,19 @@
  *  1. Exact key, shared with the paste flow: `ref:<UPI ref>` when the SMS has a reference, else
  *     the parser's `h:<hash>` key when it has a date (identical to pasting the same text), else
  *     `s:<sender>:<day>:<hash of body>`. Re-reading the same SMS (live + backfill, or a second
- *     backfill) therefore adds nothing.
+ *     backfill) therefore adds nothing. Two texts with exactly the same words and no reference can be
+ *     two payments (₹40, twice, at one shop). The time doesn't tell, because the phone's inbox may have
+ *     another one than the live capture; their number does. So one more than is known adds one more.
  *  2. Cross-source twin (mirrors src/features/autocapture/ingest.ts): an unpaired draft from a
- *     DIFFERENT channel (another sender, a payment-app notification, a paste or a share) with
+ *     DIFFERENT channel (another bank, a payment-app notification, a paste or a share) with
  *     the same direction and amount, received within 15 minutes (or dated the same day when it
- *     has no receive time) is the same payment: it is enriched (merchant/ref/account) instead of
- *     adding a second draft. Each draft pairs at most once.
+ *     has no receive time) is the same payment, unless both have a UPI number and the two differ. It is
+ *     enriched (merchant/ref/account) instead of adding a second draft. Each draft pairs at most once,
+ *     and remembers the key it was paired with, so that message stays known too.
  */
 import { and, between, eq, gte, inArray, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
-import { parseSmsDetailed, stableHash, type ParsedTxn } from '../../domain/sms';
+import { bankOf, otherPayment, parseSmsDetailed, stableHash, type ParsedTxn } from '../../domain/sms';
 import { emitChange } from '../../db/events';
 import { suggestCategory } from '../../db/queries/merchantLearning';
 import { getSetting, setSetting } from '../../db/repo/common';
@@ -57,6 +60,8 @@ export interface SmsPayload {
 }
 
 export const SMS_TWIN_WINDOW_MS = 15 * 60 * 1000;
+/** The same words within this time are one text that was delivered twice. */
+const REPEAT_MS = 10 * 60 * 1000;
 const LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
 /** A payment's day and the day its message came are never this far apart. */
 const INDEX_SPAN_MS = 31 * 24 * 60 * 60 * 1000;
@@ -112,7 +117,7 @@ function parsePayload(json: string | null): AnyPayload {
 function channelOf(d: { source: string; payloadJson: string | null }): string {
   const p = parsePayload(d.payloadJson);
   if (p.via === 'notification') return `n:${p.pkg ?? ''}`;
-  if (p.via === 'sms') return `sms:${(p.sender ?? '').toUpperCase()}`;
+  if (p.via === 'sms') return `sms:${bankOf(p.sender ?? '')}`;
   if (p.via === 'share') return 'share';
   return `src:${d.source}`;
 }
@@ -130,14 +135,24 @@ function suggestion(db: AppDB, txn: ParsedTxn, rulesList: ReturnType<typeof list
   return { categoryId: s.categoryId, groupId: s.groupId };
 }
 
+/** Whether two keys are for the same words: whatever route they came by, and whichever copy it is. */
+function sameWords(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((k) => k.replace(/^s:[^:]*:/, 's::').replace(/@\d+$/, ''));
+  return x === y;
+}
+
+/** When the texts without a reference came, by their words. */
+type TextTimes = Map<string, number[]>;
+
 /**
  * Turn SMS items (drained or read from the inbox) into drafts. Never throws on bad input.
- * `quiet`: more is coming, so the caller tells the screens once at the end.
+ * `soFar`: these are part of a longer read, so the caller keeps this, and tells the screens at the end.
  */
-export function ingestSmsItems(db: AppDB, items: readonly unknown[], quiet = false): SmsIngestResult {
+export function ingestSmsItems(db: AppDB, items: readonly unknown[], soFar?: TextTimes): SmsIngestResult {
   const result: SmsIngestResult = { received: items.length, added: 0, duplicates: 0, paired: 0, rejected: 0, filtered: 0, malformed: 0, ids: [] };
   if (items.length === 0) return result;
   const rulesList = listRules(db);
+  const times: TextTimes = soFar ?? new Map();
   let changed = false;
 
   db.transaction((tx) => {
@@ -159,10 +174,11 @@ export function ingestSmsItems(db: AppDB, items: readonly unknown[], quiet = fal
       const txn = parsed.txn;
       const receivedDay = localDay(sms.receivedAt);
       const occurredOn = txn.occurredOn && txn.occurredOn <= receivedDay ? txn.occurredOn : receivedDay;
-      const dedupeKey = smsDedupeKey(txn, sms);
-      const myChannel = `sms:${sms.sender.toUpperCase()}`;
+      let dedupeKey = smsDedupeKey(txn, sms);
+      const myChannel = `sms:${bankOf(sms.sender)}`;
+      const isKnown = (key: string) => !!tx.select({ id: drafts.id }).from(drafts).where(eq(drafts.dedupeKey, key)).get();
 
-      if (tx.select({ id: drafts.id }).from(drafts).where(eq(drafts.dedupeKey, dedupeKey)).get()) {
+      if (txn.reference && isKnown(dedupeKey)) {
         result.duplicates++;
         continue;
       }
@@ -182,13 +198,26 @@ export function ingestSmsItems(db: AppDB, items: readonly unknown[], quiet = fal
           ),
         )
         .all();
+      const known = candidates.filter((d) => [d.dedupeKey, ...(parsePayload(d.payloadJson).pairedWith ?? [])].some((k) => sameWords(k, dedupeKey))).length;
+      let copy = 1;
+      if (!txn.reference) {
+        const words = smsDedupeKey(txn, { ...sms, sender: '' });
+        const before = times.get(words) ?? [];
+        copy = before.some((t) => Math.abs(t - sms.receivedAt) < REPEAT_MS) ? 0 : before.length + 1;
+        if (copy > 0) times.set(words, [...before, sms.receivedAt]);
+        if (copy > 1) dedupeKey = `${dedupeKey}@${copy}`;
+      }
+      if (known >= copy || isKnown(dedupeKey)) {
+        result.duplicates++;
+        continue;
+      }
       const distance = (d: (typeof candidates)[number]) => {
         const t = parsePayload(d.payloadJson).postedAt;
         return typeof t === 'number' ? Math.abs(t - sms.receivedAt) : Number.MAX_SAFE_INTEGER;
       };
       const twin = [...candidates].sort((a, b) => distance(a) - distance(b)).find((d) => {
         const p = parsePayload(d.payloadJson);
-        if (p.pairedWith?.length) return false;
+        if (p.pairedWith?.length || otherPayment(d.reference, txn.reference)) return false;
         if (channelOf(d) === myChannel) return false;
         if (typeof p.postedAt === 'number') return Math.abs(p.postedAt - sms.receivedAt) <= SMS_TWIN_WINDOW_MS;
         return d.occurredOn === occurredOn;
@@ -236,7 +265,7 @@ export function ingestSmsItems(db: AppDB, items: readonly unknown[], quiet = fal
       changed = true;
     }
   });
-  if (changed && !quiet) emitChange('drafts');
+  if (changed && !soFar) emitChange('drafts');
   return result;
 }
 
@@ -337,6 +366,7 @@ export async function runBackfill(
   // The next page starts at the instant the last one ended, because more may have arrived in it.
   let seen = new Set<string>();
   const key = (m: CapturedSms) => `${m.sender}|${m.body}`;
+  const times: TextTimes = new Map();
   try {
     for (;;) {
       const raw = await reader.readInbox(since, limit);
@@ -347,7 +377,7 @@ export async function runBackfill(
       });
       for (let i = 0; i < items.length; i += STEP) {
         const step = items.slice(i, i + STEP);
-        const r = ingestSmsItems(db, step, true);
+        const r = ingestSmsItems(db, step, times);
         total.added += r.added;
         total.alreadyInHisaab += r.duplicates + r.paired;
         total.found += r.added + r.duplicates + r.paired;

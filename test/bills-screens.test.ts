@@ -3,7 +3,8 @@ import { act, createElement, Fragment, type ReactNode } from 'react';
 // @ts-expect-error react-dom is here for react-native-web; its types aren't installed
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDraft, listDrafts } from '../src/db/repo/drafts';
+import { linkDrafts } from '../src/db/repo/draftMatch';
+import { dismissDrafts, getDraft, listDrafts } from '../src/db/repo/drafts';
 import { listExpenses, saveExpense } from '../src/db/repo/expenses';
 import { createGroup, listGroupMembers } from '../src/db/repo/groups';
 import { listSettlements } from '../src/db/repo/settlements';
@@ -36,10 +37,12 @@ const pressable = (p: Props) => (at.by.set(p.accessibilityLabel ?? spoken(p.chil
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => at.params,
   useFocusEffect: () => {},
+  Stack: { Screen: () => null },
   router: { push: (x: unknown) => at.went.push(x), replace: (x: unknown) => at.went.push(x), navigate: (x: unknown) => at.went.push(x) },
 }));
 vi.mock('react-native', () => ({
   View: box,
+  ScrollView: box,
   Pressable: pressable,
   TextInput: (p: Props) => (at.by.set(p.accessibilityLabel, p), null),
   AppState: { addEventListener: () => ({ remove() {} }) },
@@ -51,6 +54,7 @@ vi.mock('react-native', () => ({
 vi.mock('../src/db/client', () => ({ getDb: () => ({ db: at.db, me: at.me }) }));
 vi.mock('../src/lib/nav', () => ({ goBack: () => at.left++ }));
 vi.mock('../src/lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 vi.mock('../src/ui/peopleColors', () => ({ usePeopleColors: () => () => '#000000' }));
 vi.mock('../src/ui/theme', () => ({ space: {}, font: {}, useTheme: () => ({ radius: {}, rule: 1 }) }));
 vi.mock('../src/ui/confirm', () => ({
@@ -62,6 +66,14 @@ vi.mock('../src/ui/confirm', () => ({
 vi.mock('../src/features/autocapture/AutocaptureBanner', () => ({ AutocaptureBanner: () => null }));
 vi.mock('../src/features/currency/FxRateNote', () => ({ chooseFx: () => ({ factor: 1 }), FxRateNote: () => null }));
 vi.mock('../src/features/currency/useFxRate', () => ({ useFxRate: () => null }));
+vi.mock('../src/features/currency/CurrencyPicker', () => ({ CurrencyButton: () => null, CurrencyPicker: () => null }));
+vi.mock('../src/features/chat/ExpenseComments', () => ({ ExpenseComments: () => null }));
+vi.mock('../src/features/receipts/ReceiptPicker', () => ({ ReceiptPicker: () => null }));
+vi.mock('../src/features/sync/ConflictBanner', () => ({ ConflictBanner: () => null }));
+vi.mock('../src/features/expense/PeoplePickers', () => ({ EqualSplit: () => null, PayerPicker: () => null }));
+vi.mock('../src/features/expense/WhenPicker', () => ({ WhenPicker: () => null }));
+vi.mock('../src/features/group/DiscountBills', () => ({ DiscountBills: () => null }));
+vi.mock('../src/features/group/shared', () => ({ confirmAction: () => {} }));
 vi.mock('../src/features/smscapture/native', async () => {
   const { runBackfill } = await import('../src/features/smscapture/ingest');
   return {
@@ -85,7 +97,7 @@ vi.mock('../src/ui/components', () => ({
   Field: (p: Props) => (at.by.set(p.accessibilityLabel, p), null),
   Button: (p: Props) => (at.by.set(p.title, p), at.by.set(p.accessibilityLabel ?? p.title, p), null),
   Chip: (p: Props) => (at.by.set(p.label, p), null),
-  Row: (p: Props) => (at.by.set(p.accessibilityLabel, p), at.text.push(p.title, p.subtitle ?? ''), null),
+  Row: (p: Props) => (at.by.set(p.accessibilityLabel, p), at.text.push(p.title, p.subtitle ?? ''), box({ children: p.right })),
   Empty: (p: Props) => (at.text.push(p.title), box({ children: p.action })),
   T: (p: Props) => (at.text.push(words(p.children)), null),
 }));
@@ -95,6 +107,9 @@ const { Inbox, NoticeBar } = await import('../src/features/bills/Inbox');
 const { say } = await import('../src/features/bills/notice');
 const { default: MatchMessage } = await import('../src/app/match');
 const { default: Settle } = await import('../src/app/settle');
+const { default: ExpenseEditor } = await import('../src/app/expense/new');
+const { default: BillPaymentsPage } = await import('../src/app/bill-payments');
+const { LinkedPayments } = await import('../src/features/bills/LinkedPayments');
 
 let root: { render(e: unknown): void; unmount(): void } | null = null;
 /** Draw again from scratch, as the props of what is on the screen now. */
@@ -225,7 +240,7 @@ describe('a message that looks like something already there', () => {
     expect(getDraft(at.db, d)).toMatchObject({ status: 'added', resultId: taxi });
     expect(at.left).toBe(1);
     inbox();
-    expect(at.text).toContain('Linked to Taxi');
+    expect(at.text).toContain('Linked to Taxi. ₹401.50 of it is still open.');
     expect(has('Undo')).toBe(true);
   });
 
@@ -251,6 +266,171 @@ describe('a message that looks like something already there', () => {
     expect(listDrafts(at.db).map((d) => d.amountMinor)).toEqual([7500, 49850]);
     await press('Undo');
     expect(listDrafts(at.db)).toHaveLength(4);
+  });
+});
+
+/** Their lunch: ₹850, a soda for ₹40 six minutes later, and one bill of ₹890 in Hisaab. */
+describe('one bill, paid in parts', () => {
+  const noon = (rupees: string, minute: number, who = 'martinscorner@ybl') => ({ ...msg(rupees, '2026-12-30', who), receivedAt: new Date(2026, 11, 30, 13, minute).getTime() });
+  const lunch = () => bill('Lunch', 89000, '2026-12-30');
+  const state = (...ids: string[]) => ids.map((id) => getDraft(at.db, id)!.status);
+
+  it('shows them as one card for the bill they add up to; one tap links both, and Undo brings both back', async () => {
+    const [p850, p40] = waiting(noon('850.00', 10), noon('40.00', 16));
+    waiting(noon('260.00', 40, 'uber@axis'));
+    const e = lunch();
+    inbox();
+    expect(at.text).toEqual(expect.arrayContaining(['Martinscorner', '−₹890.00', '1:10 pm', '₹850.00', '1:16 pm', '₹40.00', 'Do these add up to this one, already in Hisaab?', 'Lunch', 'Same amount, same day']));
+    expect([has('Yes, link it'), has('Already here? 2'), has('New 1')]).toEqual([false, true, true]);
+    expect(state(p850, p40)).toEqual(['pending', 'pending']); // never by itself
+    await press('Yes, link both');
+    expect([getDraft(at.db, p850)!.resultId, getDraft(at.db, p40)!.resultId]).toEqual([e, e]);
+    expect(at.text).toContain('Linked 2 payments to Lunch');
+    await press('Undo');
+    expect(state(p850, p40)).toEqual(['pending', 'pending']);
+  });
+
+  it('after linking only the 850 it says what is open, leads to the bill, and offers the 40 when it comes', async () => {
+    const [p850] = waiting(noon('850.00', 10));
+    const e = lunch();
+    inbox();
+    await press('Yes, link it');
+    expect(at.text).toContain('Linked to Lunch. ₹40.00 of it is still open.');
+    await press('See');
+    expect(at.went).toEqual([{ pathname: '/bill-payments', params: { id: e } }]);
+    const [p40] = waiting(noon('40.00', 16));
+    inbox();
+    expect(at.text).toEqual(expect.arrayContaining(['Is it the rest of this one, already in Hisaab?', 'Lunch', '₹850.00 is linked, ₹40.00 is still open']));
+    await press('Yes, link it');
+    expect(state(p850, p40)).toEqual(['added', 'added']);
+    expect(at.text).toContain('Linked to Lunch');
+  });
+
+  it('nothing added yet: they can become one expense, and only when tapped', async () => {
+    const ids = waiting(noon('850.00', 10), noon('40.00', 16));
+    inbox();
+    expect(at.text).toContain('2 payments to one place within an hour. Was it one bill?');
+    await press('Add as one expense');
+    expect(at.went).toEqual([{ pathname: '/expense/new', params: { amount: '890.00', description: 'Martinscorner', spentOn: '2026-12-30', draftId: ids.join() } }]);
+    expect(state(...ids)).toEqual(['pending', 'pending']);
+    // The editor opens with the sum, and saving closes both of them.
+    at.params = (at.went as { params: Record<string, string> }[])[0].params;
+    show(createElement(ExpenseEditor));
+    expect(at.by.get('Amount')!.value).toBe('890.00');
+    await press('Save');
+    const [saved, ...others] = listExpenses(at.db, at.me, {});
+    expect(others).toEqual([]);
+    expect(saved).toMatchObject({ amountMinor: 89000, description: 'Martinscorner', spentOn: '2026-12-30', spentTime: '13:10' });
+    expect(ids.map((id) => getDraft(at.db, id))).toMatchObject([{ status: 'added', resultId: saved.id }, { status: 'added', resultId: saved.id }]);
+    at.params = { id: saved.id };
+    show(createElement(ExpenseEditor)); // opened again, it shows both
+    expect(at.text).toContain('2 payments, ₹890.00');
+  });
+
+  it('"They’re separate" gives each its own card, for good', async () => {
+    waiting(noon('850.00', 10), noon('40.00', 16));
+    inbox();
+    await press('They’re separate');
+    const cards = () => at.text.filter((x) => x === 'Martinscorner').length;
+    expect([cards(), has('Add expense')]).toEqual([2, true]);
+    inbox();
+    expect([cards(), has('Add as one expense')]).toEqual([2, false]);
+  });
+
+  it('"It’s new" on both keeps them together, to be added as one', async () => {
+    waiting(noon('850.00', 10), noon('40.00', 16));
+    lunch();
+    inbox();
+    await press('It’s new');
+    expect(at.text).not.toContain('Lunch');
+    expect(has('Add as one expense')).toBe(true);
+  });
+
+  it('by hand: take another payment along, and the list goes by the sum', async () => {
+    const [p850, p42] = waiting(noon('850.00', 10), noon('42.00', 16, 'soda.stall@ybl'));
+    bill('Taxi', 85000, '2026-12-29');
+    const e = bill('Lunch', 89200, '2026-12-30');
+    inbox();
+    await press('Pick another');
+    expect(at.went).toEqual([{ pathname: '/match', params: { draftId: p850 } }]);
+    at.params = { draftId: p850 };
+    show(createElement(MatchMessage));
+    expect(at.text).toContain('Paid in more than one go?');
+    await press('Take along Soda Stall, ₹42.00');
+    expect(at.text).toContain('₹892.00');
+    expect(at.text.filter((x) => ['Lunch', 'Taxi'].includes(x))).toEqual(['Lunch', 'Taxi']);
+    await press('Add as one new expense');
+    expect(at.went[1]).toEqual({ pathname: '/expense/new', params: { amount: '892.00', description: 'Martinscorner', spentOn: '2026-12-30', draftId: `${p850},${p42}` } });
+    await press('Link to Lunch, ₹892.00, Yesterday');
+    expect([getDraft(at.db, p850)!.resultId, getDraft(at.db, p42)!.resultId]).toEqual([e, e]);
+    inbox();
+    expect(at.text).toContain('Linked 2 payments to Lunch');
+  });
+
+  it('the bill’s page lists what is behind it: take one off, add one that was dismissed, or say that’s all', async () => {
+    const [p850, p40] = waiting(noon('850.00', 10), noon('40.00', 16));
+    const e = lunch();
+    linkDrafts(at.db, [{ draftId: p850, entryId: e }]);
+    dismissDrafts(at.db, [p40]);
+    at.params = { id: e };
+    show(createElement(BillPaymentsPage));
+    expect(at.text).toEqual(expect.arrayContaining(['Lunch', '₹890.00', '₹850.00 is linked, ₹40.00 is still open', 'Yesterday, 1:10 pm · 📩 Bank SMS (AX-HDFCBK)', 'Dismissed · Yesterday, 1:16 pm · 📩 Bank SMS (AX-HDFCBK)']));
+    await press('That’s all of it');
+    expect(at.text).toContain('You said that’s all of it.');
+    await press('Look for the rest again');
+    await press('Add Martinscorner, ₹40.00');
+    expect(state(p850, p40)).toEqual(['added', 'added']);
+    expect(at.text).toContain('2 payments, ₹890.00');
+    expect(has('That’s all of it') && at.text.includes('₹40.00 is still open')).toBe(false);
+    await press('Unlink Martinscorner, ₹850.00');
+    expect(state(p850, p40)).toEqual(['pending', 'added']);
+    expect(at.text).toContain('₹40.00 is linked, ₹850.00 is still open');
+  });
+
+  it('says why the rest may never come in, only when nothing fits it', () => {
+    const why = () => at.text.some((x) => x.startsWith('No payment of ₹40.00 is waiting.'));
+    const [p850] = waiting(noon('850.00', 10));
+    const e = lunch();
+    linkDrafts(at.db, [{ draftId: p850, entryId: e }]);
+    at.params = { id: e };
+    show(createElement(BillPaymentsPage));
+    expect(why()).toBe(true);
+    waiting(noon('40.00', 16));
+    show(createElement(BillPaymentsPage));
+    expect(why()).toBe(false);
+  });
+
+  it('a bill that is gone says so', () => {
+    at.params = { id: 'gone' };
+    show(createElement(BillPaymentsPage));
+    expect(at.text).toContain('This one is gone');
+  });
+
+  it('the bill itself has a line about it, once something is linked', async () => {
+    const [p850] = waiting(noon('850.00', 10));
+    const e = lunch();
+    show(createElement(LinkedPayments, { entryId: e }));
+    expect(at.text).toEqual([]);
+    linkDrafts(at.db, [{ draftId: p850, entryId: e }]);
+    show(createElement(LinkedPayments, { entryId: e }));
+    expect(at.text).toEqual(expect.arrayContaining(['Bank payments', '₹850.00 is linked, ₹40.00 is still open']));
+    at.by.get('Bank payments: ₹850.00 is linked, ₹40.00 is still open')!.onPress();
+    expect(at.went).toEqual([{ pathname: '/bill-payments', params: { id: e } }]);
+  });
+
+  it('two payments to a friend are settled as one', async () => {
+    bill('Hotel', 300000, '2026-12-01', ravi);
+    const ids = waiting(noon('850.00', 10, 'ravi.kumar@okicici'), noon('40.00', 16, 'ravi.kumar@okicici'));
+    at.params = { draftId: ids.join() };
+    show(createElement(MatchMessage));
+    await press('Settle up with Ravi');
+    at.params = (at.went as { params: Record<string, string> }[])[0].params;
+    expect(at.params.draftId).toBe(ids.join());
+    show(createElement(Settle));
+    expect(at.by.get('Settlement amount')!.value).toBe('890.00');
+    await press('Record this payment');
+    expect(listSettlements(at.db, goa)).toMatchObject([{ amountMinor: 89000, settledOn: '2026-12-30', settledTime: '13:10' }]);
+    expect(state(...ids)).toEqual(['added', 'added']);
   });
 });
 

@@ -8,7 +8,7 @@ import { and, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { suggestFor } from '../../domain/rules';
 import { suggestCategory } from '../queries/merchantLearning';
 import { clockAt } from '../../domain/clock';
-import { parseSmsBatch, type ParsedTxn } from '../../domain/sms';
+import { otherPayment, parseSmsBatch, type ParsedTxn } from '../../domain/sms';
 import { nowIso } from '../../lib/dates';
 import { uuidv7 } from '../../lib/id';
 import { emitChange } from '../events';
@@ -33,6 +33,43 @@ export function resolveDrafts(db: AppDB, items: readonly { id: string; resultId?
     tx.update(drafts).set({ rawText: null }).where(and(ne(drafts.status, 'pending'), sql`${drafts.rawText} IS NOT NULL`)).run();
   });
   emitChange('drafts');
+}
+
+/** What payload_json holds about a message, whichever way it came in. */
+export interface DraftNotes {
+  via?: string;
+  /** Who sent the text. */
+  sender?: string;
+  /** The app that posted the notification, and its name. */
+  pkg?: string;
+  app?: string;
+  /** The instant it arrived (ms). */
+  postedAt?: number;
+  /** Keys of other messages about this same payment. */
+  pairedWith?: string[];
+  /** Entries it is not, the person said. */
+  notSame?: string[];
+  /** Messages it has nothing to do with, the person said. */
+  apart?: string[];
+  /** It's linked to an entry, and the person said that nothing else belongs to that. */
+  whole?: boolean;
+}
+
+export function draftNotes(d: Pick<Draft, 'payloadJson'>): DraftNotes {
+  try {
+    const v = JSON.parse(d.payloadJson ?? 'null') as unknown;
+    return v && typeof v === 'object' ? (v as DraftNotes) : {};
+  } catch {
+    return {}; // old or hand-edited
+  }
+}
+
+/** Write something down about a message, beside what is already known about it. */
+export function noteOnDraft(db: Pick<AppDB, 'select' | 'update'>, id: string, more: Partial<DraftNotes>): void {
+  const d = db.select({ payloadJson: drafts.payloadJson }).from(drafts).where(eq(drafts.id, id)).get();
+  if (!d) return;
+  const next = JSON.stringify({ ...draftNotes(d), ...more });
+  if (next !== (d.payloadJson ?? '{}')) db.update(drafts).set({ payloadJson: next }).where(eq(drafts.id, id)).run();
 }
 
 export interface IngestResult {
@@ -90,22 +127,23 @@ export function ingestSmsText(db: AppDB, text: string, today: string, source: 'p
       // Cross-app twin, mirroring features/autocapture/ingest.ts: the payment app's notification
       // was captured first and this is the bank's SMS for the same payment (often no shared
       // reference). Same direction + amount + day, not yet paired → enrich that draft instead.
-      const twin = tx
+      // Two UPI numbers that differ are two payments.
+      const alike = tx
         .select()
         .from(drafts)
         .where(and(eq(drafts.direction, t.direction), eq(drafts.amountMinor, t.amountMinor), eq(drafts.occurredOn, occurredOn)))
-        .all()
-        .find((d) => {
-          try {
-            const p = d.payloadJson ? (JSON.parse(d.payloadJson) as { via?: string; pairedWith?: string[] }) : {};
-            // Captured automatically (payment-app notification or bank SMS) or shared into Hisaab.
-            return (p.via === 'notification' || p.via === 'sms' || p.via === 'share') && !p.pairedWith?.length;
-          } catch {
-            return false;
-          }
-        });
+        .all();
+      if (alike.some((d) => draftNotes(d).pairedWith?.includes(t.dedupeKey))) {
+        result.duplicates++;
+        continue;
+      }
+      const twin = alike.find((d) => {
+        const p = draftNotes(d);
+        // Captured automatically (payment-app notification or bank SMS) or shared into Hisaab.
+        return (p.via === 'notification' || p.via === 'sms' || p.via === 'share') && !p.pairedWith?.length && !otherPayment(d.reference, t.reference);
+      });
       if (twin) {
-        const p = JSON.parse(twin.payloadJson!) as Record<string, unknown>;
+        const p = draftNotes(twin);
         tx.update(drafts)
           .set({
             payloadJson: JSON.stringify({ ...p, pairedWith: [t.dedupeKey] }),
@@ -175,13 +213,15 @@ export function getDraft(db: AppDB, id: string): Draft | undefined {
  * with the payment. null for pasted, shared and recurring drafts, and when the text names another day.
  */
 export function draftTime(d: Pick<Draft, 'occurredOn' | 'payloadJson'>): string | null {
-  try {
-    const p = JSON.parse(d.payloadJson ?? 'null') as { via?: string; postedAt?: number } | null;
-    if ((p?.via !== 'sms' && p?.via !== 'notification') || typeof p.postedAt !== 'number') return null;
-    return format(p.postedAt, 'yyyy-MM-dd') === d.occurredOn ? clockAt(p.postedAt) : null;
-  } catch {
-    return null;
-  }
+  const at = draftInstant(d);
+  return at === null ? null : clockAt(at);
+}
+
+/** The same moment in milliseconds, to see how far apart two payments were. */
+export function draftInstant(d: Pick<Draft, 'occurredOn' | 'payloadJson'>): number | null {
+  const { via, postedAt } = draftNotes(d);
+  if ((via !== 'sms' && via !== 'notification') || typeof postedAt !== 'number') return null;
+  return format(postedAt, 'yyyy-MM-dd') === d.occurredOn ? postedAt : null;
 }
 
 export function dismissDrafts(db: AppDB, ids: readonly string[]) {
@@ -193,7 +233,10 @@ export const dismissDraft = (db: AppDB, id: string) => dismissDrafts(db, [id]);
 /** Undo a dismissal or a link. */
 export function restoreDrafts(db: AppDB, ids: readonly string[]) {
   db.transaction((tx) => {
-    for (const id of ids) tx.update(drafts).set({ status: 'pending', resultId: null }).where(eq(drafts.id, id)).run();
+    for (const id of ids) {
+      tx.update(drafts).set({ status: 'pending', resultId: null }).where(eq(drafts.id, id)).run();
+      noteOnDraft(tx, id, { whole: undefined }); // that was about the entry it was linked to
+    }
   });
   emitChange('drafts');
 }

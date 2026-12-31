@@ -1,14 +1,16 @@
 /**
  * Bills → Inbox: payments found in bank messages, payment notifications and shared receipts, and "remind me"
  * bills, waiting for a tap. When one looks like something that is already in Hisaab, its card says which
- * entry, and the person links it, picks another one, or says it's new. Nothing is linked by itself.
+ * entry, and the person links it, picks another one, or says it's new. Payments that add up to one bill
+ * share a card, and so do several to one place within the hour. Nothing is linked or put together by itself.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import { getDb } from '../../db/client';
-import { linkDrafts, matchDrafts, sayNotSame, settleHints, type HisaabEntry, type SettleWith } from '../../db/repo/draftMatch';
-import { dismissDrafts, ingestSmsText, listDrafts, restoreDrafts, type DraftListItem } from '../../db/repo/drafts';
+import { linkDrafts, matchDrafts, oneNewBill, sayApart, sayNotSame, settleHints, type HisaabEntry, type SettleWith } from '../../db/repo/draftMatch';
+import { dismissDrafts, draftTime, ingestSmsText, listDrafts, restoreDrafts, type DraftListItem } from '../../db/repo/drafts';
+import { formatClock } from '../../domain/clock';
 import type { Match } from '../../domain/matchPayment';
 import { formatMoney, minorToDecimalString } from '../../domain/money';
 import { useDbQuery } from '../../hooks/useDbQuery';
@@ -19,8 +21,8 @@ import { font, space, useTheme } from '../../ui/theme';
 import { AutocaptureBanner } from '../autocapture/AutocaptureBanner';
 import { hasSmsPermission, smsCaptureAvailable } from '../smscapture/native';
 import { OlderMessages } from '../smscapture/OlderMessages';
-import { byMonth, differenceWords } from './inboxList';
-import { say, useNotice } from './notice';
+import { byMonth, compact, coveredWords, differenceWords, inUnits, newExpense, payeeWords, plural, sourceWords, type Unit } from './inboxList';
+import { say, sayLinked, useNotice } from './notice';
 
 /** From here on the list is folded into months: a year of messages is hundreds of cards. */
 const LONG = 12;
@@ -40,9 +42,11 @@ export function Inbox() {
     return () => sub.remove();
   }, []);
 
-  const { drafts, matches, hints } = useDbQuery((db, me) => {
+  const { drafts, units, hints } = useDbQuery((db, me) => {
     const list = listDrafts(db);
-    return { drafts: list, matches: matchDrafts(db, me, list), hints: settleHints(db, me, list) };
+    const matches = matchDrafts(db, me, list);
+    const friends = settleHints(db, me, list);
+    return { drafts: list, units: inUnits(list, matches, oneNewBill(list, matches, friends)), hints: friends };
   });
 
   return (
@@ -81,7 +85,7 @@ export function Inbox() {
           }
         />
       ) : (
-        <Review drafts={drafts} matches={matches} hints={hints} />
+        <Review units={units} hints={hints} />
       )}
 
       <HowItWorks granted={granted} />
@@ -149,9 +153,16 @@ export function NoticeBar() {
       accessibilityLiveRegion="polite"
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, paddingRight: space.sm, paddingVertical: space.xs, backgroundColor: t.chipActive, borderTopWidth: Math.max(1, t.rule), borderTopColor: t.border }}
     >
-      <T style={{ flex: 1 }} numberOfLines={2}>
+      <T style={{ flex: 1 }} numberOfLines={3}>
         {notice.text}
       </T>
+      {notice.bill ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="See" accessibilityHint={`Shows the payments for ${notice.bill.title}`} hitSlop={10} onPress={() => router.push({ pathname: '/bill-payments', params: { id: notice.bill!.id } })}>
+          <T variant="h3" color={t.primary}>
+            See
+          </T>
+        </Pressable>
+      ) : null}
       {notice.undo ? (
         <Pressable
           accessibilityRole="button"
@@ -173,10 +184,11 @@ export function NoticeBar() {
 
 // ---- going through them -------------------------------------------------------------------------
 
-type Matches = Map<string, Match<HisaabEntry>>;
+type InboxCard = Unit<DraftListItem, Match<HisaabEntry>>;
 type Hints = Map<string, SettleWith>;
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Messages on some cards: what the numbers on this page count. */
+const messages = (units: readonly InboxCard[]): DraftListItem[] => units.flatMap((u) => u.items);
 
 function dismiss(list: readonly DraftListItem[]) {
   dismissDrafts(getDb().db, list.map((d) => d.id));
@@ -184,29 +196,30 @@ function dismiss(list: readonly DraftListItem[]) {
   say({ text: list.length === 1 ? `Dismissed ${formatMoney(d.amountMinor, d.currency)}${d.merchant ? ` · ${d.merchant}` : ''}` : `Dismissed ${plural(list.length, 'message')}`, undo: list.map((x) => x.id) });
 }
 
-function Review({ drafts, matches, hints }: { drafts: DraftListItem[]; matches: Matches; hints: Hints }) {
+function Review({ units, hints }: { units: InboxCard[]; hints: Hints }) {
   const [picked, setShow] = useState<Show>('all');
-  const found = drafts.filter((d) => matches.has(d.id));
+  const found = units.filter((u) => u.match);
+  const fresh = units.filter((u) => !u.match);
   // The filter goes when there is nothing left to tell apart.
-  const show: Show = found.length === 0 || found.length === drafts.length ? 'all' : picked;
-  const list = show === 'all' ? drafts : show === 'found' ? found : drafts.filter((d) => !matches.has(d.id));
-  const sure = list.filter((d) => matches.get(d.id)?.sure);
+  const show: Show = found.length === 0 || fresh.length === 0 ? 'all' : picked;
+  const list = show === 'all' ? units : show === 'found' ? found : fresh;
+  const sure = list.filter((u) => u.match?.sure);
 
   const linkAll = () =>
     confirmAction(`Link ${plural(sure.length, 'message')}?`, 'Each one has the same amount as something you already added, on that day or one day apart. They leave your inbox, and nothing you added changes.', 'Link all', () => {
-      linkDrafts(getDb().db, sure.map((d) => ({ draftId: d.id, entryId: matches.get(d.id)!.entry.id })));
-      say({ text: `Linked ${plural(sure.length, 'message')}`, undo: sure.map((d) => d.id) });
+      linkDrafts(getDb().db, sure.map((u) => ({ draftId: u.items[0].id, entryId: u.match!.entry.id })));
+      say({ text: `Linked ${plural(sure.length, 'message')}`, undo: messages(sure).map((d) => d.id) });
     });
 
-  const card = (d: DraftListItem) => <DraftCard key={d.id} d={d} match={matches.get(d.id)} hint={hints.get(d.id)} />;
+  const card = (u: InboxCard) => (u.items.length > 1 ? <TogetherCard key={u.items[0].id} u={u} /> : <DraftCard key={u.items[0].id} d={u.items[0]} match={u.match} hint={hints.get(u.items[0].id)} />);
   const months = byMonth(list, todayIso());
   return (
     <View>
-      {found.length > 0 && found.length < drafts.length ? (
+      {found.length > 0 && fresh.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.xs }}>
-          <Chip label={`All ${drafts.length}`} active={show === 'all'} onPress={() => setShow('all')} />
-          <Chip label={`Already here? ${found.length}`} active={show === 'found'} onPress={() => setShow('found')} />
-          <Chip label={`New ${drafts.length - found.length}`} active={show === 'new'} onPress={() => setShow('new')} />
+          <Chip label={`All ${messages(units).length}`} active={show === 'all'} onPress={() => setShow('all')} />
+          <Chip label={`Already here? ${messages(found).length}`} active={show === 'found'} onPress={() => setShow('found')} />
+          <Chip label={`New ${messages(fresh).length}`} active={show === 'new'} onPress={() => setShow('new')} />
         </View>
       ) : null}
       {show !== 'new' && sure.length > 1 ? (
@@ -233,23 +246,24 @@ function Review({ drafts, matches, hints }: { drafts: DraftListItem[]; matches: 
   );
 }
 
-function Month({ label, items, startOpen, card }: { label: string; items: DraftListItem[]; startOpen: boolean; card: (d: DraftListItem) => ReactNode }) {
+function Month({ label, items, startOpen, card }: { label: string; items: InboxCard[]; startOpen: boolean; card: (u: InboxCard) => ReactNode }) {
   const t = useTheme();
   const [open, setOpen] = useState(startOpen);
   const [shown, setShown] = useState(PAGE);
   const rest = items.length - shown;
-  const dismissAll = () => confirmAction(`Dismiss ${plural(items.length, 'message')} from ${label}?`, 'They leave your inbox, and don’t come back when you look for older messages again.', 'Dismiss all', () => dismiss(items));
+  const all = messages(items);
+  const dismissAll = () => confirmAction(`Dismiss ${plural(all.length, 'message')} from ${label}?`, 'They leave your inbox, and don’t come back when you look for older messages again.', 'Dismiss all', () => dismiss(all));
   return (
     <View style={{ marginBottom: space.sm }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${label}, ${plural(items.length, 'message')}`}
+        accessibilityLabel={`${label}, ${plural(all.length, 'message')}`}
         onPress={() => setOpen(!open)}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderBottomWidth: Math.max(1, t.rule), borderBottomColor: t.border, marginBottom: open ? space.md : 0, opacity: pressed ? 0.6 : 1 })}
       >
         <T variant="h3">
-          {label} · {items.length}
+          {label} · {all.length}
         </T>
         <T color={t.primary}>{open ? 'Hide' : 'Show'}</T>
       </Pressable>
@@ -257,25 +271,105 @@ function Month({ label, items, startOpen, card }: { label: string; items: DraftL
         <>
           {items.slice(0, shown).map(card)}
           {rest > 0 ? <Button title={`Show ${Math.min(PAGE, rest)} more`} variant="secondary" onPress={() => setShown(shown + PAGE)} accessibilityLabel={`Show ${Math.min(PAGE, rest)} more from ${label}`} /> : null}
-          <Button title={`Dismiss all ${items.length}`} variant="ghost" onPress={dismissAll} accessibilityLabel={`Dismiss all ${items.length} from ${label}`} />
+          <Button title={`Dismiss all ${all.length}`} variant="ghost" onPress={dismissAll} accessibilityLabel={`Dismiss all ${all.length} from ${label}`} />
         </>
       ) : null}
     </View>
   );
 }
 
-function DraftCard({ d, match, hint }: { d: DraftListItem; match?: Match<HisaabEntry>; hint?: SettleWith }) {
+/** Who, when and how much, on top of a card. */
+function CardHead({ title, meta, minor, d }: { title: string; meta: string; minor: number; d: DraftListItem }) {
   const t = useTheme();
   const credit = d.direction === 'credit';
-  const title = d.merchant ?? (credit ? 'Money received' : 'Payment');
-  const meta = [prettyDate(d.occurredOn), d.account ? `A/c ••${d.account}` : null, draftSourceLabel(d), d.reference ? `Ref ${d.reference}` : null].filter(Boolean);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
+      <View style={{ flex: 1 }}>
+        <T variant="h3" numberOfLines={1}>
+          {title}
+        </T>
+        <T variant="small" muted numberOfLines={1}>
+          {meta}
+        </T>
+      </View>
+      <T variant="h3" color={credit ? t.owed : t.text} style={font.money}>
+        {credit ? '+' : '−'}
+        {formatMoney(minor, d.currency)}
+      </T>
+    </View>
+  );
+}
+
+/** Several payments as one: they add up to a bill that is here, or nothing is here yet and they were to one place. */
+function TogetherCard({ u }: { u: InboxCard }) {
+  const { items, match, total } = u;
+  const [first] = items;
+  const n = items.length;
+  const ids = items.map((d) => d.id);
+  const named = items.find((d) => d.merchant) ?? first;
+  const title = payeeWords(named);
+  const find = () => router.push({ pathname: '/match', params: { draftId: ids.join() } });
+  const link = (e: HisaabEntry) => {
+    const { db, me } = getDb();
+    linkDrafts(db, ids.map((draftId) => ({ draftId, entryId: e.id })));
+    sayLinked(db, me, ids, e);
+  };
+  const add = () => router.push({ pathname: '/expense/new', params: newExpense(items) });
+  const apart = <Button title="They’re separate" variant="ghost" onPress={() => sayApart(getDb().db, ids)} style={{ flex: 1 }} accessibilityLabel={`${title}: these ${n} payments are separate`} />;
+
+  return (
+    <Card style={{ marginBottom: space.md }}>
+      <CardHead title={title} meta={`${n} payments · ${prettyDate(first.occurredOn)}`} minor={total} d={first} />
+      <View style={{ marginTop: space.sm, gap: 2 }}>
+        {items.map((d) => {
+          const time = draftTime(d);
+          return (
+            <View key={d.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+              <T muted numberOfLines={1} style={{ flex: 1 }}>
+                {[time ? formatClock(time) : prettyDate(d.occurredOn), payeeWords(d) === title ? null : payeeWords(d)].filter(Boolean).join(' · ')}
+              </T>
+              <T muted style={font.money}>
+                {formatMoney(d.amountMinor, d.currency)}
+              </T>
+            </View>
+          );
+        })}
+      </View>
+      {match ? (
+        <>
+          <Suggested ask="Do these add up to this one, already in Hisaab?" bank={{ amountMinor: total, occurredOn: first.occurredOn }} match={match} />
+          <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
+            <Button title={n === 2 ? 'Yes, link both' : `Yes, link all ${n}`} onPress={() => link(match.entry)} style={{ flex: 1 }} accessibilityLabel={`Yes, link ${n} payments to ${match.entry.title}`} />
+            <Button title="Pick another" variant="secondary" onPress={find} accessibilityLabel={`Pick another entry for these ${n} payments`} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
+            <Button title="It’s new" variant="ghost" onPress={() => sayNotSame(getDb().db, ids, match.entry.id)} style={{ flex: 1 }} accessibilityLabel={`${title} is new, not ${match.entry.title}`} />
+            {apart}
+          </View>
+        </>
+      ) : (
+        <>
+          <T variant="small" style={{ marginTop: space.md }}>
+            {n} payments to one place {items.every(draftTime) ? 'within an hour' : 'on one day'}. Was it one bill?
+          </T>
+          <Button title="Add as one expense" onPress={add} style={{ marginTop: space.sm }} accessibilityLabel={`Add ${title}, ${formatMoney(total, 'INR')}, as one expense`} />
+          <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
+            {apart}
+            <Button title="Already added?" variant="ghost" onPress={find} style={{ flex: 1 }} accessibilityLabel={`Find these ${n} payments in Hisaab`} />
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function DraftCard({ d, match, hint }: { d: DraftListItem; match?: Match<HisaabEntry>; hint?: SettleWith }) {
+  const credit = d.direction === 'credit';
+  const title = payeeWords(d);
+  const meta = [prettyDate(d.occurredOn), d.account ? `A/c ••${d.account}` : null, sourceWords(d), d.reference ? `Ref ${d.reference}` : null].filter(Boolean);
   const amount = minorToDecimalString(d.amountMinor, d.currency);
 
-  const addExpense = () =>
-    router.push({
-      pathname: '/expense/new',
-      params: compact({ amount, description: d.merchant ?? '', spentOn: d.occurredOn, categoryId: d.suggestedCategoryId, groupId: d.suggestedGroupId, draftId: d.id }),
-    });
+  const addExpense = () => router.push({ pathname: '/expense/new', params: newExpense([d]) });
   const addIncome = () =>
     router.push({
       pathname: '/income/new',
@@ -283,38 +377,26 @@ function DraftCard({ d, match, hint }: { d: DraftListItem; match?: Match<HisaabE
     });
   const find = () => router.push({ pathname: '/match', params: { draftId: d.id } });
   const link = (e: HisaabEntry) => {
-    linkDrafts(getDb().db, [{ draftId: d.id, entryId: e.id }]);
-    say({ text: `Linked to ${e.title}`, undo: [d.id] });
+    const { db, me } = getDb();
+    linkDrafts(db, [{ draftId: d.id, entryId: e.id }]);
+    sayLinked(db, me, [d.id], e);
   };
   const settle = (w: SettleWith) =>
     router.push({ pathname: '/settle', params: { groupId: w.groupId, from: w.from, to: w.to, amount: String(w.debtMinor), currency: 'INR', draftId: d.id } });
 
   return (
     <Card style={{ marginBottom: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
-        <View style={{ flex: 1 }}>
-          <T variant="h3" numberOfLines={1}>
-            {title}
-          </T>
-          <T variant="small" muted numberOfLines={1}>
-            {meta.join(' · ')}
-          </T>
-        </View>
-        <T variant="h3" color={credit ? t.owed : t.text} style={font.money}>
-          {credit ? '+' : '−'}
-          {formatMoney(d.amountMinor, d.currency)}
-        </T>
-      </View>
+      <CardHead title={title} meta={meta.join(' · ')} minor={d.amountMinor} d={d} />
 
       {match ? (
         <>
-          <Suggested d={d} e={match.entry} />
+          <Suggested ask={match.rest ? 'Is it the rest of this one, already in Hisaab?' : 'Is it this one, already in Hisaab?'} bank={d} match={match} />
           <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
             <Button title="Yes, link it" onPress={() => link(match.entry)} style={{ flex: 1 }} accessibilityLabel={`Yes, link ${title} to ${match.entry.title}`} />
             <Button title="Pick another" variant="secondary" onPress={find} accessibilityLabel={`Pick another entry for ${title}`} />
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
-            <Button title="It’s new" variant="ghost" onPress={() => sayNotSame(getDb().db, d.id, match.entry.id)} style={{ flex: 1 }} accessibilityLabel={`${title} is new, not ${match.entry.title}`} />
+            <Button title="It’s new" variant="ghost" onPress={() => sayNotSame(getDb().db, [d.id], match.entry.id)} style={{ flex: 1 }} accessibilityLabel={`${title} is new, not ${match.entry.title}`} />
             <Button title="Dismiss" variant="ghost" onPress={() => dismiss([d])} style={{ flex: 1 }} accessibilityLabel={`Dismiss ${title}`} />
           </View>
         </>
@@ -351,13 +433,14 @@ function DraftCard({ d, match, hint }: { d: DraftListItem; match?: Match<HisaabE
   );
 }
 
-/** The entry it could be, and how that one differs from the bank's message. */
-function Suggested({ d, e }: { d: DraftListItem; e: HisaabEntry }) {
+/** The entry it could be, and how that one differs from what the bank says (or what of it is still open). */
+function Suggested({ ask, bank, match }: { ask: string; bank: { amountMinor: number; occurredOn: string }; match: Match<HisaabEntry> }) {
   const t = useTheme();
+  const e = match.entry;
   return (
     <View style={{ marginTop: space.md, padding: space.md, borderRadius: t.radius.md, borderWidth: Math.max(1, t.rule), borderColor: t.inputBorder, gap: 2 }}>
       <T variant="small" muted>
-        Is it this one, already in Hisaab?
+        {ask}
       </T>
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <T variant="h3" numberOfLines={2} style={{ flex: 1 }}>
@@ -370,7 +453,7 @@ function Suggested({ d, e }: { d: DraftListItem; e: HisaabEntry }) {
       <T variant="small" muted>
         {[e.groupName ?? (e.kind === 'income' ? 'Income' : 'Personal'), prettyDate(e.on)].join(' · ')}
       </T>
-      <T variant="small">{differenceWords(d, e)}</T>
+      <T variant="small">{match.rest ? coveredWords({ entry: e, payments: [], openMinor: e.amountMinor - (e.linkedMinor ?? 0) }) : differenceWords(bank, e)}</T>
     </View>
   );
 }
@@ -388,6 +471,8 @@ function HowItWorks({ granted }: { granted: boolean }) {
             </T>
           ) : null}
           <T muted>• When a message has the same or a similar amount as something you added around that day, it’s shown beside it. You decide: link it, pick another one, or say it’s new. Linking only clears the message; what you added stays as it is.</T>
+          <T muted>• A bill you paid in two or three goes is still one bill. Payments that add up to it are shown together, and if only a part is linked, Hisaab says what is still open. Open the bill to see its bank payments, or to take one off.</T>
+          <T muted>• No message for a small payment? From January 2027 banks may leave out the text for payments of ₹500 or less, so it never comes in. {smsCaptureAvailable ? 'Auto-capture can still pick it up from your payment app’s notification.' : 'Add that one by hand.'}</T>
           <T muted>• Paste works on every phone. Messages are read on the phone; the text never syncs and is wiped once you add, link or dismiss it.</T>
           <T muted>• On Android, turn on Auto-capture (You & settings → Auto-capture payments) to pick up payment notifications from Google Pay, PhonePe, bank apps and bank SMS automatically, without SMS permission. iOS doesn’t allow this, so paste stays the way there.</T>
           <T muted>• Food and grocery orders (Swiggy, Zomato, Zepto, Blinkit…) show up through your bank or UPI SMS. We deliberately don’t ask for your logins to those apps: that would mean holding your session tokens.</T>
@@ -397,23 +482,4 @@ function HowItWorks({ granted }: { granted: boolean }) {
       </Fold>
     </View>
   );
-}
-
-/** Drop null/undefined/empty values so the editors receive only real params. */
-function compact(o: Record<string, string | null | undefined>): Record<string, string> {
-  return Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => !!e[1]));
-}
-
-/** Where a draft came from, for its card: recurring rule, share, payment-app notification or SMS. */
-function draftSourceLabel(d: DraftListItem): string {
-  if (d.source === 'recurring') return '🔁 Recurring';
-  if (d.source === 'share') return '📤 Shared';
-  try {
-    const p = d.payloadJson ? (JSON.parse(d.payloadJson) as { via?: string; app?: string; sender?: string }) : {};
-    if (p.via === 'notification') return `🔔 ${p.app ?? 'Notification'}`;
-    if (p.via === 'sms') return `📩 Bank SMS${p.sender ? ` (${p.sender})` : ''}`;
-  } catch {
-    // Old or hand-edited payloads: fall through to the plain label.
-  }
-  return '✉️ SMS';
 }

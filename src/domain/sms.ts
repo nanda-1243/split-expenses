@@ -162,6 +162,8 @@ const NAME = String.raw`((?:[A-Za-z0-9&'*_/-]|\.(?=[A-Za-z0-9])|[ ](?=[A-Za-z0-9
 const NAME_END = String.raw`(?=\s+(?:on|via|ref|refno|avl|bal|for|dated|using|with|txn|upi|info|not|if|thru|through|at|by|is|was|has|from|to|in|successful|successfully|failed|done|completed)\b|\s*[.,;:(]|\s*-\s|\s*$)`;
 const CREDITED_NAME_RE = new RegExp(String.raw`;\s*${NAME}\s+credited\b`, 'gi');
 const VPA_RE = /\b(?:to|from|vpa|by)\s*:?\s*([a-z0-9][a-z0-9._-]{1,60})@([a-z][a-z0-9]{1,20})\b/i;
+const TO_VPA_RE = /\bto\s*:?\s*(?:vpa\s*:?\s*)?([a-z0-9][a-z0-9._-]{1,60}@[a-z][a-z0-9]{1,20})\b/i;
+const FROM_VPA_RE = /\b(?:from|by)\s*:?\s*(?:vpa\s*:?\s*)?([a-z0-9][a-z0-9._-]{1,60}@[a-z][a-z0-9]{1,20})\b/i;
 const AT_RE = new RegExp(String.raw`\bat\s+${NAME}${NAME_END}`, 'gi');
 const TO_RE = new RegExp(String.raw`\b(?:trf to|transferred to|paid to|sent to|to)\s+${NAME}${NAME_END}`, 'gi');
 const FROM_RE = new RegExp(String.raw`\b(?:from|by)\s+${NAME}${NAME_END}`, 'gi');
@@ -192,6 +194,11 @@ function cleanName(raw: string | undefined): string | null {
 /** Payment-gateway tokens that pad merchant VPAs ("netflix.upi@hdfcbank", "zomato.rzp@icici"). */
 const VPA_NOISE = /\b(?:upi|rzp|razorpay|payu|cashfree|billdesk|pg|bqr|qr|pos|merchant)\b/gi;
 
+/** The other side's UPI ID: some banks write mine in the same text ("from VPA me@okhdfc to VPA shop@ybl"). */
+export function theirVpa(text: string, dir: 'debit' | 'credit'): string | null {
+  return (dir === 'debit' ? TO_VPA_RE : FROM_VPA_RE).exec(text)?.[1].toLowerCase() ?? null;
+}
+
 function vpaName(local: string): string | null {
   if (/\d{4,}/.test(local) || /^(?:paytmqr|q\d|bharatpe|upi)/i.test(local)) return null; // phone numbers & QR ids
   return cleanName(local.replace(/[._-]+/g, ' ').replace(/\d+/g, ' ').replace(VPA_NOISE, ' '));
@@ -217,9 +224,9 @@ function merchant(text: string, dir: 'debit' | 'credit'): string | null {
     const n = firstName(CREDITED_NAME_RE, text);
     if (n) return n;
   }
-  const vpa = VPA_RE.exec(text);
+  const vpa = theirVpa(text, dir) ?? VPA_RE.exec(text)?.[1];
   if (vpa) {
-    const n = vpaName(vpa[1]);
+    const n = vpaName(vpa.split('@')[0]);
     if (n) return n;
   }
   const order = dir === 'debit' ? [AT_RE, TO_RE, INFO_RE] : [PAID_YOU_RE, FROM_RE, INFO_RE, AT_RE];
@@ -231,6 +238,14 @@ function merchant(text: string, dir: 'debit' | 'credit'): string | null {
 }
 
 // ---- dedupe ----------------------------------------------------------------
+
+/** A UPI payment has one 12-digit number in every message about it, so two numbers are two payments. */
+export function otherPayment(refA: string | null | undefined, refB: string | null | undefined): boolean {
+  return !!refA && !!refB && refA !== refB && [refA, refB].every((r) => /^\d{12}$/.test(r));
+}
+
+/** "AX-HDFCBK-S" → "HDFCBK". The route it came by and the kind of message say nothing about who sent it. */
+export const bankOf = (sender: string): string => sender.trim().toUpperCase().replace(/^[A-Z]{2}-/, '').replace(/-[A-Z]$/, '');
 
 /** 64-bit FNV-1a (two 32-bit lanes) as hex. Stable across platforms. */
 export function stableHash(s: string): string {

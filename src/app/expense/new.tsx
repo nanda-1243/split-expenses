@@ -6,6 +6,7 @@
  *
  * Params: id (edit), groupId, and for prefill from the Bills inbox / deep
  * links: amount, description, merchant, spentOn, categoryId, draftId, repeat.
+ * draftId can be several messages, "a,b", when they were one bill.
  * A draft created by a "remind me" recurring bill prefills the full template
  * (payers and split included).
  *
@@ -23,7 +24,7 @@ import { suggestCategory } from '../../db/queries/merchantLearning';
 import { getSetting, setSetting } from '../../db/repo/common';
 import { getBaseCurrency } from '../../db/repo/fx';
 import { listCategories } from '../../db/repo/categories';
-import { draftTime, getDraft, markDraftResolved } from '../../db/repo/drafts';
+import { draftTime, getDraft, resolveDrafts } from '../../db/repo/drafts';
 import { depositPairs, markExpenseAsDeposit } from '../../db/repo/deposits';
 import { deleteExpense, editorPeople, getExpense, saveExpense, type ExpenseDraft } from '../../db/repo/expenses';
 import { listGroupMembers, listGroups } from '../../db/repo/groups';
@@ -37,6 +38,8 @@ import { formatMoney, minorToDecimalString, parseAmountToMinor } from '../../dom
 import { computeSplits, describeSplitError, validatePayers, type SplitInput, type SplitType } from '../../domain/splits';
 import { useDbQuery } from '../../hooks/useDbQuery';
 import { prettyDate, todayIso } from '../../lib/dates';
+import { draftIds } from '../../features/bills/inboxList';
+import { LinkedPayments } from '../../features/bills/LinkedPayments';
 import { DiscountBills } from '../../features/group/DiscountBills';
 import { discountShares } from '../../domain/discount';
 import { confirmAction } from '../../features/group/shared';
@@ -183,7 +186,8 @@ function initialState(p: Params): Init {
     if (e) return { ...base, ...fromPrefill({ ...e, splits: e.splits.map((s) => ({ ...s, value: s.inputValue })) }, me), keptFxFactor: e.fxRateToBase };
   }
   const groupIds = new Set(listGroups(db, { includeDirect: true }).map((g) => g.id));
-  const draft = p.draftId ? getDraft(db, p.draftId) : undefined;
+  const [firstDraft] = draftIds(p.draftId);
+  const draft = firstDraft ? getDraft(db, firstDraft) : undefined;
 
   // A "remind me" recurring bill: prefill the whole template (payers, split…).
   let payload: { template?: unknown } | null = null;
@@ -250,6 +254,7 @@ export default function ExpenseEditor() {
     discount: str(raw.discount),
   };
   const isEdit = !!params.id;
+  const fromDrafts = draftIds(params.draftId);
   const [s, setS] = useState<Init>(() => initialState(params));
   const [savedTime] = useState(s.spentTime);
   const [receiptUri, setReceiptUri] = useState<string | null>(() => (params.id ? getExpense(getDb().db, params.id)?.receiptUri ?? null : null));
@@ -258,7 +263,8 @@ export default function ExpenseEditor() {
   const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const { groups, categories, me, rules, fromRecurringDraft, linkedRuleId, baseCurrency } = useDbQuery(
     (db, me) => {
-      const d = params.draftId ? getDraft(db, params.draftId) : undefined;
+      const [firstDraft] = draftIds(params.draftId);
+      const d = firstDraft ? getDraft(db, firstDraft) : undefined;
       let ruleId: string | undefined;
       try {
         ruleId = d?.source === 'recurring' && d.payloadJson ? (JSON.parse(d.payloadJson) as { ruleId?: string }).ruleId : undefined;
@@ -379,7 +385,7 @@ export default function ExpenseEditor() {
       return;
     }
     if (s.groupId) setSetting(db, 'last_group_id', s.groupId);
-    if (params.draftId) markDraftResolved(db, params.draftId, 'added', res.value.id);
+    resolveDrafts(db, fromDrafts.map((id) => ({ id, resultId: res.value.id })), 'added');
     if (canRepeat && s.repeat !== 'never') {
       try {
         // Each occurrence snapshots the rate of its own date, so the template carries none.
@@ -527,6 +533,8 @@ export default function ExpenseEditor() {
           onTime={(spentTime) => set({ spentTime, timeIsNow: false })}
         />
       </View>
+
+      {isEdit ? <LinkedPayments entryId={params.id!} /> : null}
 
       {/* Repeat */}
       {canRepeat ? (
