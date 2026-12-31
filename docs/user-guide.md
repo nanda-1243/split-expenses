@@ -175,7 +175,9 @@ The **Summary** tab opens with what the group spent and **your share** of it:
 
 A trip opens on All time, any other group on its latest month. Deposits and settle-ups aren't spending, so they're left out, and discounts come off.
 
-Below that you see spending day by day, and **Cost per member**:
+Below that, **Day-wise spending** has a total for each day. Tap a day to see the bills it adds up, with who paid and discounts taken off. Tap a bill there to open it, or the day again to close the list.
+
+**Cost per member** comes next:
 
 - **Total cost** is that person's share of everything, whoever paid.
 - **Paid** is what they paid in bills.

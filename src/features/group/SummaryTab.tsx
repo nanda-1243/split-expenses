@@ -12,6 +12,7 @@ import { Card, Chip, Field, Labelled, Money, SectionHeader, T } from '../../ui/c
 import { Segmented } from '../../ui/Segmented';
 import { usePeopleColors } from '../../ui/peopleColors';
 import { space, useTheme } from '../../ui/theme';
+import { DayRow } from './DayRow';
 import { MonthSpending, type SpendingView } from './MonthSpending';
 import { Bar, CheckRow, dayLabel, memberBalancePhrase, type GroupCtx } from './shared';
 import { depositNote, spendingRows } from './spendingShare';
@@ -62,6 +63,7 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
   const days = dayWiseTotals(s.dayRows, range);
   const visibleDays = rangeKind === 'all' && !showAllDays ? days.slice(-ALL_TIME_VISIBLE_DAYS) : days;
   const maxDay = Math.max(1, ...days.map((d) => d.amountMinor));
+  const spentDays = new Set(s.dayRows.map((r) => r.spentOn));
   const rangeTotal = days.reduce((a, d) => a + d.amountMinor, 0);
   const mine = s.members.find((m) => m.personId === me);
   const others = s.members.filter((m) => m.personId !== me);
@@ -111,15 +113,15 @@ export function SummaryTab({ ctx }: { ctx: GroupCtx }) {
               {formatMoney(rangeTotal, cur)} over {days.length} {days.length === 1 ? 'day' : 'days'}
             </T>
             {visibleDays.map((d, i) => (
-              <View key={d.date} style={{ paddingVertical: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <T variant="small">{rangeKind === 'trip' ? `Day ${i + 1} · ${dayLabel(d.date)}` : dayLabel(d.date)}</T>
-                  <T variant="small" muted={d.amountMinor === 0}>
-                    {formatMoney(d.amountMinor, cur)}
-                  </T>
-                </View>
-                <Bar ratio={d.amountMinor / maxDay} style={{ marginTop: 4 }} />
-              </View>
+              <DayRow
+                key={d.date}
+                ctx={ctx}
+                day={d}
+                label={rangeKind === 'trip' ? `Day ${i + 1} · ${dayLabel(d.date)}` : dayLabel(d.date)}
+                currency={cur}
+                ratio={d.amountMinor / maxDay}
+                hasExpenses={spentDays.has(d.date)}
+              />
             ))}
             {rangeKind === 'all' && days.length > ALL_TIME_VISIBLE_DAYS && (
               <Pressable accessibilityRole="button" onPress={() => setShowAllDays((v) => !v)} style={{ paddingTop: space.sm }}>

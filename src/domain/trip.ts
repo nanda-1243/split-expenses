@@ -61,14 +61,13 @@ export interface DayTotal {
 /**
  * Totals per day. 'trip' and 'custom' are gap-filled over [from, to] (days
  * with no spend show 0, so you see the quiet days); 'all' is sparse, only
- * days with spend, oldest first. Rows outside the range are ignored.
+ * days with rows, oldest first. Rows outside the range are ignored.
  */
 export function dayWiseTotals(rows: { spentOn: string; amountMinor: number }[], range: DayRange): DayTotal[] {
   const byDay = new Map<string, number>();
   for (const r of rows) byDay.set(r.spentOn, (byDay.get(r.spentOn) ?? 0) + r.amountMinor);
   if (range.kind === 'all') {
     return [...byDay.entries()]
-      .filter(([, v]) => v !== 0)
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([date, amountMinor]) => ({ date, amountMinor }));
   }

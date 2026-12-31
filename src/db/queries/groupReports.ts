@@ -13,6 +13,7 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { toCsv } from '../../domain/csv';
 import { minorToDecimalString } from '../../domain/money';
+import { listExpenses, type ExpenseListItem } from '../repo/expenses';
 import { categories, expensePayers, expenseSplits, expenses, groupMembers, groups, people, settlements } from '../schema';
 import type { AppDB } from '../types';
 
@@ -47,7 +48,7 @@ export interface GroupSummary {
   totalSpendMinor: number;
   expenseCount: number;
   byCategory: CategoryTotal[];
-  /** Spend per day (feed to dayWiseTotals for trip/all/custom views). */
+  /** Spend per day (feed to dayWiseTotals for trip/all/custom views); dayExpenses has what is behind one. */
   dayRows: { spentOn: string; amountMinor: number }[];
   members: MemberStatement[];
 }
@@ -182,6 +183,14 @@ export function groupSummary(db: AppDB, groupId: string, currency?: string): Gro
     dayRows: dayRows.map((r) => ({ spentOn: r.spentOn, amountMinor: Number(r.amountMinor) })),
     members,
   };
+}
+
+/**
+ * The expenses behind one of groupSummary's dayRows. They add up to its amount: discounts are in with
+ * their minus, payments and deposits aren't spending and are in neither.
+ */
+export function dayExpenses(db: AppDB, me: string, groupId: string, currency: string, date: string): ExpenseListItem[] {
+  return listExpenses(db, me, { groupId, currency, spentOn: date, limit: 5000 });
 }
 
 export interface GroupMonth {
