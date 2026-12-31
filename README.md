@@ -2,6 +2,8 @@
 
 A free, offline-first expense tracker and bill splitter. Every feature is unlocked: analytics, multi-payer splits, debt simplification and UPI settle-up. No ads, no subscriptions, and your data stays on your phone unless you choose to sync.
 
+> **© 2026 nanda-1243. All rights reserved.** This is not open-source software. You may not use, copy, change or distribute this code without written permission: see [Licence](#licence).
+
 ## Quick start
 
 ```bash
@@ -119,3 +121,12 @@ docs/                  spec, architecture, schema, UX, roadmap, sync, Android re
 8. [Android builds & Google Play release](docs/08-android-release.md)
 9. [Direct capture: SMS, notifications, share](docs/09-data-capture.md)
 10. [Group chat & expense comments](docs/10-chat.md) · [chat rules](docs/chat-rules.md)
+
+## Licence
+
+Copyright © 2026 nanda-1243. All rights reserved.
+
+- **The code:** no part of this repository may be used, copied, changed, built, published or distributed without written permission. The full terms are in [LICENSE](LICENSE).
+- **To ask:** write to **nandagopal1000gb@gmail.com** with who you are, which part you want and what for. Only a written yes gives permission.
+- **The app:** anyone may install Hisaab from Google Play or from this repository's releases, and use it for their own expenses.
+- **Made by others:** the starter code, icons, fonts and packages keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
