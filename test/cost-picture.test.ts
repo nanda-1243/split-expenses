@@ -4,9 +4,11 @@ import { formatMoney } from '../src/domain/money';
 import { costPicture, type CostPicture } from '../src/features/group/picture/costPicture';
 import type { PicNode } from '../src/features/group/picture/node';
 import { SCENES, sceneFor } from '../src/features/group/picture/scenes';
+import { photoScene } from '../src/features/group/picture/scenes/photo';
 import type { Scene } from '../src/features/group/picture/scenes/scene';
 import { textWidth, wrap, type PicFont } from '../src/features/group/picture/text';
 import { balanceNote, depositNote, spendingRows, type MemberSpendingInput } from '../src/features/group/spendingShare';
+import { contrast, rgb } from './support/colour';
 import { placedTexts, type PlacedText } from './support/pictureSvg';
 
 const person = (name: string, shareMinor: number, paidMinor: number, depositPaidMinor = 0, depositReceivedMinor = 0): MemberSpendingInput => ({
@@ -27,7 +29,7 @@ const cases = (scene: Scene): [string, CostPicture][] => [
   ['a currency without a sign of its own', draw(TRIP, { scene, currency: 'KWD' })],
   ['other scripts and emoji', draw([person('అనన్య శర్మ', 500000, 0, 100000), person('प्रियंका चतुर्वेदी 🏔️', 500000, 1000000, 0, 100000)], { scene, name: '🎉 Meera & Kabir’s <wedding>' })],
 ];
-const CASES = SCENES.flatMap((s) => cases(s).map(([name, p]): [string, string, CostPicture, Scene] => [s.id, name, p, s]));
+const CASES = [...SCENES, photoScene('file:///own.jpg')].flatMap((s) => cases(s).map(([name, p]): [string, string, CostPicture, Scene] => [s.id, name, p, s]));
 
 const box = (t: PlacedText) => {
   const w = textWidth(t.text, t.font as PicFont, t.size);
@@ -194,12 +196,6 @@ function corners(d: string): number[][] {
   return out;
 }
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const luminance = (c: number[]) => c.map((v) => v / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0);
-const contrast = (a: string | number[], b: string | number[]) => {
-  const [hi, lo] = [a, b].map((c) => luminance(typeof c === 'string' ? rgb(c) : c)).sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
 function colourAt(gradient: Scene['sky'], at: number): number[] {
   const stops = gradient.map(([o, c]) => ({ o, c: rgb(c) }));
   const i = Math.max(1, stops.findIndex((s) => s.o >= at));

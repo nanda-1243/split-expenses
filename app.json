@@ -66,8 +66,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Hisaab uses your photos only when you attach a receipt to an expense.",
-          "cameraPermission": "Hisaab uses the camera only when you photograph a receipt.",
+          "photosPermission": "Hisaab uses only the photos you choose: a receipt for an expense, or a background for a shared picture.",
+          "cameraPermission": "Hisaab uses the camera only when you take a photo in it: of a receipt, or for the background of a shared picture.",
           "microphonePermission": false
         }
       ],
@@ -95,7 +95,8 @@
         }
       ],
       "./plugins/withReleaseSigning",
-      "./plugins/withShareIntent"
+      "./plugins/withShareIntent",
+      "./plugins/withoutPhotoBackup"
     ],
     "scheme": "hisaab"
   }

@@ -3,8 +3,8 @@ import type { CostPicture } from '../../src/features/group/picture/costPicture';
 import type { PicNode } from '../../src/features/group/picture/node';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-/** gradientUnits and viewBox keep their capitals in SVG; the attributes used here don't. */
-const kebab = (k: string) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+/** Most attributes used here are written with dashes in SVG; this one keeps its capitals. */
+const kebab = (k: string) => (k === 'preserveAspectRatio' ? k : k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
 const xml = (n: PicNode): string =>
   `<${n.tag}${Object.entries(n.attrs).map(([k, v]) => ` ${kebab(k)}="${esc(String(v))}"`).join('')}>${typeof n.children === 'string' ? esc(n.children) : (n.children ?? []).map(xml).join('')}</${n.tag}>`;
 

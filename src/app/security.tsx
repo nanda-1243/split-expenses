@@ -10,7 +10,7 @@ import { useDbQuery } from '../hooks/useDbQuery';
 import { authenticate, checkLockAvailability } from '../features/lock/device';
 import { LOCK_TIMEOUTS, LOCK_TIMEOUT_LABELS, unlockAction, withLockEnabled, type LockAvailability } from '../features/lock/logic';
 import { setLockNotice, setLockPrefs, useLockNotice, useLockPrefs } from '../features/lock/store';
-import { eraseLocalDataAndReset } from '../sync/account';
+import { erasePhone } from '../sync/erase';
 import { signOut, useAuth } from '../sync/auth';
 import { Button, Card, Chip, Field, Screen, SectionHeader, T, Toggle } from '../ui/components';
 import { notify } from '../ui/confirm';
@@ -82,7 +82,7 @@ export default function SecurityScreen() {
     try {
       // Signed in: stop syncing first, or the next pull would bring everything straight back.
       if (auth.user) await signOut();
-      eraseLocalDataAndReset(getDb().db);
+      erasePhone(getDb().db);
       setEraseText('');
       notify('Erased', 'Everything on this phone has been deleted.');
       router.replace('/');

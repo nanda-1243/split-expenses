@@ -8,7 +8,7 @@
 | Permission | From | Variant | Why Hisaab needs it |
 |---|---|---|---|
 | `INTERNET` | app, expo-file-system | both | Exchange rates; optional sync |
-| `CAMERA` | expo-image-picker | both | Photograph a receipt; asked only when you tap *Take photo* |
+| `CAMERA` | expo-image-picker | both | Photograph a receipt, or take a photo for the background of a shared picture; asked only when you tap *Take photo* |
 | `POST_NOTIFICATIONS` | expo-notifications | both | Bill, budget and settle-up reminders the user turns on (Android 13+ asks at that moment) |
 | `RECEIVE_BOOT_COMPLETED` | expo-notifications, expo-task-manager | both | Re-schedule reminders and the daily background task after a reboot |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` | expo-local-authentication | both | Optional app lock |

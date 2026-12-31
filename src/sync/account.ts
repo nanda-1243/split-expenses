@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { emitChange } from '../db/events';
 import { getSelfPersonId, getSetting, setSetting } from '../db/repo/common';
 import { getPerson } from '../db/repo/people';
+import { OWN_PHOTO_KEY } from '../db/repo/sceneChoice';
 import { seed } from '../db/seed';
 import type { AppDB } from '../db/types';
 import { uuidv7 } from '../lib/id';
@@ -72,11 +73,12 @@ const DATA_TABLES_IN_DELETE_ORDER = [
 ] as const;
 
 /** Device-local settings that describe the erased data (everything else, like base currency, stays). */
-const SETTINGS_TO_CLEAR = [...Object.values(SYNC_KEYS), ACCOUNT_EMAIL_KEY, 'last_group_id'];
+const SETTINGS_TO_CLEAR = [...Object.values(SYNC_KEYS), ACCOUNT_EMAIL_KEY, 'last_group_id', OWN_PHOTO_KEY];
 
 /**
  * Wipe every ledger row on this phone and start fresh, so a different account
- * can sign in. Irreversible: the UI must get a typed confirmation first.
+ * can sign in. Irreversible: the UI must get a typed confirmation first, and goes through
+ * erasePhone (erase.ts), which deletes the photos too.
  *
  * The self person keeps its id (the running app caches it), but its profile and
  * sync identity are reset so the next sign-in registers it as a brand-new person.

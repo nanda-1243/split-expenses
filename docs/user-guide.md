@@ -186,10 +186,11 @@ Below that you see spending day by day, and **Cost per member**:
 <img src="guide/13-cost.webp" width="240" alt="Cost per member">
 </p>
 
-**Share with the group** makes a picture of this list for your chat, with a drawn background:
+**Share with the group** makes a picture of this list for your chat, with a drawn background or your own photo:
 
 1. Swipe through the backgrounds and tap one. The big picture below shows what you'll send, and Hisaab remembers your choice for the next trip.
-2. Tap **Send picture** and pick the chat.
+2. For a photo of your own, tap **Your photo**, then **Take photo** or **Choose photo**. You can change or remove it there later. The photo stays on your phone: only the finished picture is shared.
+3. Tap **Send picture** and pick the chat.
 
 **Send as text** has the same in words, to copy or to have read out. Your friends don't need the app for either.
 

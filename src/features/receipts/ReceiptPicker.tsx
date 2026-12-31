@@ -2,9 +2,9 @@
  * Attach a receipt photo to an expense: camera or library → resized JPEG in
  * the app's documents folder. Uploading happens later, during sync.
  */
-import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
+import { pickPhoto, type PhotoSource } from '../../lib/photos';
 import { getSupabase } from '../../lib/supabase';
 import { useAuth } from '../../sync/auth';
 import { Button, Labelled, T } from '../../ui/components';
@@ -28,18 +28,9 @@ export function ReceiptPicker({ value, onChange, expenseId }: { value: string | 
     ) : null;
   }
 
-  const pick = async (source: 'camera' | 'library') => {
+  const pick = async (source: PhotoSource) => {
     try {
-      if (source === 'camera') {
-        const perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm.granted) {
-          notify('Camera access needed', 'Allow camera access in your phone’s settings to photograph receipts.');
-          return;
-        }
-      }
-      const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsEditing: false };
-      const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-      const asset = res.canceled ? undefined : res.assets[0];
+      const asset = await pickPhoto(source);
       if (!asset) return;
       setBusy(true);
       onChange(await processReceipt(asset.uri, asset.width, asset.height));

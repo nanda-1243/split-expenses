@@ -8,11 +8,12 @@ This policy covers the Hisaab Android app (`app.maarugang.mobile`).
 
 ## 1. What Hisaab stores, and where
 
-Everything you enter is stored **only in a database on your phone**:
+Everything you enter is stored **only on your phone**:
 - expenses and incomes;
 - groups and the people in them (names, and optionally phone, email or UPI ID that *you* type);
 - settle-ups and balances;
 - categories, budgets, recurring bills, rules and receipt photos;
+- a photo for the background of pictures you share, if you add one. Hisaab keeps a smaller copy without the place it was taken. The copy is never uploaded, synced or exported, and Android's own backup leaves it out. It's deleted when you change or remove it;
 - group chat messages and expense comments, plus who you've blocked and what you've reported;
 - your app settings.
 
@@ -53,7 +54,7 @@ Only in these cases, and only when you use the feature:
 | **Sync & shared groups.** Off unless you sign in under *Account & sync*. | Your email address, used for sign-in. Then your groups, people, expenses, settle-ups, categories, incomes, rules, recurring bills, budgets, activity history, receipt photos and group chat messages. Group data, including chat messages and expense comments, is visible to members of that group. A deleted message keeps no text on the server. While a chat is open, the app keeps a live connection to the same service to hear about new messages. Raw notification and SMS text is **never** synced. | The Supabase project that runs that build's sync service, operated by the Hisaab developer, who can technically access the data stored there. Other people see only the groups they share with you. Data is encrypted in transit (HTTPS). |
 | **Instant notifications.** Only while you're signed in to sync, in builds that have them. | A device token that lets our server reach this phone, kept with your account until you sign out, delete the account or uninstall. When someone changes a shared group, an **empty** "sync now" message is sent to the other members' phones: no names, amounts or text. | The Supabase project above, and Google (Firebase Cloud Messaging), which delivers the message |
 | **Reporting a chat message.** Only when you tap *Report*, and only with sync on. | The message id, its group, your account id, the reason and any note you add | The Hisaab developer, through the same Supabase project. Other members can't see reports. |
-| **Sharing and exporting.** Exports, statements, reminders and logs. | Whatever you choose to share | Whoever you share it with, through Android's share sheet |
+| **Sharing and exporting.** Exports, statements, reminders, logs, and a group's costs as a picture (with your photo in it, if you chose one). | Whatever you choose to share | Whoever you share it with, through Android's share sheet |
 | **Email or UPI apps you open from Hisaab** (e.g. *Pay via UPI*). | The payee, amount and note you see before confirming | The app you pick |
 
 Hisaab includes **no** advertising, analytics or crash-reporting SDKs.
@@ -69,7 +70,7 @@ To help fix problems, Hisaab keeps a small log of app events and errors **on you
 | Permission | Why |
 |---|---|
 | Internet | Exchange rates and optional sync |
-| Camera | Only when you photograph a receipt |
+| Camera | Only when you take a photo in Hisaab: of a receipt, or for the background of a picture you share |
 | Notifications | Reminders for bills, budgets and settle-ups that you turn on, and friends' changes and messages in groups you share |
 | Biometrics | Only if you turn on *App lock* |
 | Notification access | Only for Auto-capture (§2), and only if you grant it |

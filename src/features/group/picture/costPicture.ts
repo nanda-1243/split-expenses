@@ -8,7 +8,7 @@
 import { formatMoney } from '../../../domain/money';
 import { balanceNote, depositNote, type MemberSpendingRow } from '../spendingShare';
 import { at, el, fade, rect, type PicNode } from './node';
-import { FOOT, type Heading, type Scene } from './scenes/scene';
+import { CARD_TOP, FOOT, type Heading, type Scene } from './scenes/scene';
 import { textWidth, wrap, type PicFont } from './text';
 
 export interface CostPictureInput {
@@ -24,6 +24,8 @@ export interface CostPicture {
   /** Size of the image file, in pixels. */
   pixels: { width: number; height: number };
   nodes: PicNode[];
+  /** The address of the photo in it, if it has one. */
+  photo?: string;
 }
 
 /** Past this a picture gets too tall to read in a chat, and the text goes instead. */
@@ -32,7 +34,6 @@ export const MAX_PICTURE_ROWS = 40;
 const PHONE = 360;
 /** Up to this many members the picture is a phone's width; past it, wide, with a line per member. */
 const PHONE_ROWS = 10;
-const CARD_TOP = 196;
 const MARGIN = 14;
 const PAD = 16;
 const GAP = 14;
@@ -116,6 +117,7 @@ export function costPicture(input: CostPictureInput, scene: Scene): CostPicture 
   return {
     width,
     height,
+    photo: scene.photo,
     pixels: { width: Math.round(width * (wide ? 2.4 : 3)), height: Math.round(height * (wide ? 2.4 : 3)) },
     nodes: [
       defs,

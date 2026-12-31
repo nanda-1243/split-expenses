@@ -1,8 +1,8 @@
 /**
  * A drawing as plain data: SVG elements with their attributes. The app turns it into
- * react-native-svg (CostPicture.tsx), the tests into an .svg file, so both show the same picture.
+ * react-native-svg (PictureSvg.tsx), the tests into an .svg file, so both show the same picture.
  */
-export type Tag = 'g' | 'defs' | 'linearGradient' | 'stop' | 'path' | 'rect' | 'circle' | 'ellipse' | 'text';
+export type Tag = 'g' | 'defs' | 'linearGradient' | 'stop' | 'path' | 'rect' | 'circle' | 'ellipse' | 'image' | 'text';
 
 export interface PicNode {
   tag: Tag;
@@ -22,6 +22,6 @@ export const rect = (x: number, y: number, width: number, height: number, fill: 
 export const at = (x: number, y: number, children: PicNode[], scale = 1) =>
   el('g', { transform: `translate(${x} ${y})${scale === 1 ? '' : ` scale(${scale})`}` }, children);
 
-/** Top-to-bottom gradient; use it as fill="url(#id)". */
-export const fade = (id: string, stops: [number, string][]): PicNode =>
-  el('linearGradient', { id, x1: '0', y1: '0', x2: '0', y2: '1' }, stops.map(([offset, stopColor]) => el('stop', { offset: String(offset), stopColor })));
+/** Top-to-bottom gradient; use it as fill="url(#id)". A stop is its place, its colour and, unless it's solid, its opacity. */
+export const fade = (id: string, stops: [number, string, number?][]): PicNode =>
+  el('linearGradient', { id, x1: '0', y1: '0', x2: '0', y2: '1' }, stops.map(([offset, stopColor, stopOpacity = 1]) => el('stop', { offset: String(offset), stopColor, ...(stopOpacity < 1 ? { stopOpacity } : {}) })));

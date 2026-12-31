@@ -13,7 +13,8 @@ import { restoreLocalReceipts } from '../features/receipts/restore';
 import { uploadPendingReceipts } from '../features/receipts/upload';
 import { registerForPush, reportChanges, unregisterFromPush } from '../features/notifications/push';
 import { getSupabase, isSyncConfigured } from '../lib/supabase';
-import { bindAccount, checkAccount, detachAccount, eraseLocalDataAndReset } from './account';
+import { bindAccount, checkAccount, detachAccount } from './account';
+import { erasePhone } from './erase';
 import { configureSync, startSync, stopSync, syncNow, whenSyncIdle } from './index';
 import { createSupabaseTransport } from './supabaseTransport';
 
@@ -142,7 +143,7 @@ export function eraseAndUseCurrentAccount(): void {
   if (!user) return;
   const { db } = getDb();
   stopSync();
-  eraseLocalDataAndReset(db);
+  erasePhone(db);
   bindAccount(db, user.id, user.email ?? null);
   setState({ blocked: null });
   startSync();

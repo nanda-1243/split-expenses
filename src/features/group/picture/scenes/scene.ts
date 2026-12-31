@@ -20,6 +20,8 @@
 import type { PicNode } from '../node';
 import type { PicFont } from '../text';
 
+/** Where the card starts, unless the heading moves it. */
+export const CARD_TOP = 196;
 /** Height of the drawing under the card. */
 export const FOOT = 104;
 
@@ -36,6 +38,8 @@ export interface Scene {
   look: SceneLook;
   /** Draws the name and total its own way, like a station sign. Most scenes don't need it. */
   heading?: (name: string, total: string) => Heading;
+  /** The address of the photo on it, for someone's own (photo.ts). */
+  photo?: string;
 }
 
 export interface SceneLook {

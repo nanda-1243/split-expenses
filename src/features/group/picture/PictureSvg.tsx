@@ -1,19 +1,36 @@
 import { createElement, type ComponentType, type ReactNode, type Ref } from 'react';
-import { PixelRatio, Platform } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop, Text } from 'react-native-svg';
+import { Image, PixelRatio, Platform, View } from 'react-native';
+import Svg, { Circle, Defs, Ellipse, G, Image as SvgImage, LinearGradient, Path, Rect, Stop, Text } from 'react-native-svg';
 import type { CostPicture } from './costPicture';
 import type { PicNode, Tag } from './node';
 
-const PARTS: Record<Tag, ComponentType<any>> = { g: G, defs: Defs, linearGradient: LinearGradient, stop: Stop, path: Path, rect: Rect, circle: Circle, ellipse: Ellipse, text: Text };
+const PARTS: Record<Tag, ComponentType<any>> = { g: G, defs: Defs, linearGradient: LinearGradient, stop: Stop, path: Path, rect: Rect, circle: Circle, ellipse: Ellipse, image: SvgImage, text: Text };
 
-const draw = (n: PicNode, key: number): ReactNode => createElement(PARTS[n.tag], { key, ...n.attrs }, typeof n.children === 'string' ? n.children : n.children?.map(draw));
+/** A photo gets a part of its own for each address: Android doesn't redraw one whose address changes. */
+const draw = (n: PicNode, i: number): ReactNode => createElement(PARTS[n.tag], { key: n.attrs.href ?? i, ...n.attrs }, typeof n.children === 'string' ? n.children : n.children?.map(draw));
 
-/** The picture on screen, as wide as asked. */
-export function PictureSvg({ picture, width, svgRef }: { picture: CostPicture; width: number; svgRef?: Ref<Svg> }) {
-  return (
-    <Svg ref={svgRef} width={width} height={(width * picture.height) / picture.width} viewBox={`0 0 ${picture.width} ${picture.height}`}>
+/**
+ * The picture on screen, as wide as asked. `onPhoto` says when the photo in it can be drawn, or that
+ * it can't be.
+ *
+ * On Android a drawing only has a photo that is in the phone's memory at that moment, and leaves it
+ * out otherwise, without a word: also from the PNG. So the same photo is shown behind the drawing,
+ * unseen: that says when it is loaded, and keeps it in memory. It has to be loaded whole ("scale"),
+ * as the drawing does: one shrunk to its place on screen counts as another photo.
+ */
+export function PictureSvg({ picture, width, svgRef, onPhoto }: { picture: CostPicture; width: number; svgRef?: Ref<Svg>; onPhoto?: (ok: boolean) => void }) {
+  const height = (width * picture.height) / picture.width;
+  const svg = (
+    <Svg ref={svgRef} width={width} height={height} viewBox={`0 0 ${picture.width} ${picture.height}`}>
       {picture.nodes.map(draw)}
     </Svg>
+  );
+  if (!picture.photo || !onPhoto) return svg;
+  return (
+    <View style={{ width, height }}>
+      <Image key={picture.photo} source={{ uri: picture.photo }} resizeMethod="scale" style={{ position: 'absolute', width, height }} onLoad={() => onPhoto(true)} onError={() => onPhoto(false)} />
+      {svg}
+    </View>
   );
 }
 
